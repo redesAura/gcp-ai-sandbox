@@ -1,3 +1,17 @@
+locals {
+  mlops = {
+    llave_artifactregistry = local.llaves["artifactregistry"]
+    llave_storage          = local.llaves["storage"]
+    llave_aiplatform       = local.llaves["aiplatform"]
+  }
+
+  guardrails = {
+    carpeta        = var.carpeta_ai_sandbox
+    dias_retencion = var.prompt_log_retention_days
+    llave_bigquery = local.llaves["bigquery"]
+  }
+}
+
 module "modelos" {
   source = "../../modules/vertex-models"
 
@@ -11,9 +25,9 @@ module "mlops" {
   proyecto               = module.proyecto["ai-platform"].project_id
   nombre                 = "${var.prefijo_empresa}-mlops"
   region                 = var.region
-  llave_artifactregistry = local.llaves["artifactregistry"]
-  llave_storage          = local.llaves["storage"]
-  llave_aiplatform       = local.llaves["aiplatform"]
+  llave_artifactregistry = local.mlops.llave_artifactregistry
+  llave_storage          = local.mlops.llave_storage
+  llave_aiplatform       = local.mlops.llave_aiplatform
   etiquetas              = local.etiquetas
 
   depends_on = [module.proyecto]
@@ -25,9 +39,9 @@ module "guardrails" {
   proyecto       = module.proyecto["ai-platform"].project_id
   nombre         = "${var.prefijo_empresa}-guardrails"
   region         = var.region
-  carpeta        = var.carpeta_ai_sandbox
-  dias_retencion = var.prompt_log_retention_days
-  llave_bigquery = local.llaves["bigquery"]
+  carpeta        = local.guardrails.carpeta
+  dias_retencion = local.guardrails.dias_retencion
+  llave_bigquery = local.guardrails.llave_bigquery
   etiquetas      = local.etiquetas
 
   depends_on = [module.proyecto]
