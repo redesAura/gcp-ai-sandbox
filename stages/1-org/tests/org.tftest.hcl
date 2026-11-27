@@ -337,8 +337,8 @@ run "roles_de_4_ai_platform_fuera_de_la_organizacion" {
   }
 
   assert {
-    condition     = length(google_folder_iam_member.pipeline_ai_sandbox) == 1 && one(values(google_folder_iam_member.pipeline_ai_sandbox)).role == "roles/resourcemanager.projectCreator"
-    error_message = "sa-4-ai-platform debe crear proyectos solo dentro de ai-sandbox."
+    condition     = toset([for m in google_folder_iam_member.pipeline_ai_sandbox : m.role]) == toset(["roles/resourcemanager.projectCreator", "roles/modelarmor.floorSettingsAdmin"])
+    error_message = "En ai-sandbox, sa-4-ai-platform solo crea proyectos y administra el piso de Model Armor."
   }
 
   assert {

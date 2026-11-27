@@ -49,7 +49,10 @@ locals {
   }
 
   roles_pipeline_ai_sandbox = {
-    "4-ai-platform" = ["roles/resourcemanager.projectCreator"]
+    "4-ai-platform" = [
+      "roles/resourcemanager.projectCreator",
+      "roles/modelarmor.floorSettingsAdmin",
+    ]
   }
 
   # Etapas que asignan la tag sensibilidad a buckets y datasets

@@ -59,7 +59,7 @@ Los grupos de Cloud Identity se crean a mano y se pasan en la variable `grupos`:
 - **auditoria** puede leer y consultar los logs del proyecto de logging.
 - **facturacion** puede ver la facturación y el dataset `facturacion`.
 
-Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben aquí los roles que solo necesitan sobre un proyecto de `common`, en lugar de tenerlos en toda la organización. `sa-2-security` recibe en `security` los de Cloud KMS, Secret Manager y Service Usage, `sa-3-networks` recibe en `net-hub` los de red, firewall, Cloud DNS, Network Connectivity Center y Service Networking, y `sa-4-ai-platform` recibe permiso para crear proyectos solo dentro de `ai-sandbox`, para usar la tag `sensibilidad` y para dar al agente de GKE su rol en `net-hub`.
+Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben aquí los roles que solo necesitan sobre un proyecto de `common`, en lugar de tenerlos en toda la organización. `sa-2-security` recibe en `security` los de Cloud KMS, Secret Manager y Service Usage, `sa-3-networks` recibe en `net-hub` los de red, firewall, Cloud DNS, Network Connectivity Center y Service Networking, y `sa-4-ai-platform` recibe permiso para crear proyectos y administrar el piso de Model Armor solo dentro de `ai-sandbox`, para usar la tag `sensibilidad` y para dar al agente de GKE su rol en `net-hub`.
 
 Los permisos dentro de cada sandbox (científico de datos, ingeniero ML, líder de equipo y revisor) se definen aquí en el output `roles_por_perfil`, pero los asigna `5-sandboxes`. Ningún perfil puede modificar IAM ni crear redes.
 
