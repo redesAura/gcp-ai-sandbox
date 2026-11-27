@@ -2,6 +2,8 @@
 
 La base de MLOps de la plataforma compartida: repositorios de artefactos, el bucket de los pipelines, el registro de linaje y Feature Store. `4-ai-platform` lo instancia una vez en `<prefijo>-ai-platform`.
 
+Los repositorios son compartidos (los sandboxes sacan de `docker` las imágenes de entrenamiento y de agentes), pero el bucket de pipelines, la cuenta de servicio de pipelines y el metadata store de `ai-platform` son del equipo de plataforma. Los sandboxes corren sus pipelines en su propio proyecto, con el bucket de staging, la cuenta de entrenamiento y el metadata store que crea `vertex-training` en `5-sandboxes`, así el linaje y los artefactos de un equipo no se mezclan con los de otro.
+
 ## Qué crea
 
 - Repositorios de Artifact Registry con CMEK, uno por formato de `formatos` (por defecto `DOCKER` para imágenes de entrenamiento y servicio, y `KFP` para plantillas de pipelines). Se llaman `<nombre>-docker`, `<nombre>-kfp`. En docker las etiquetas son inmutables: `v1` siempre apunta a la misma imagen.
@@ -15,7 +17,7 @@ La tienda en línea de Feature Store está apagada por defecto porque el recurso
 ## Qué no se crea con Terraform
 
 - **Model Registry** no tiene recurso en Terraform. Un modelo entra al registro cuando un trabajo de entrenamiento o un pipeline lo sube (`aiplatform.Model.upload`, o el componente `ModelUploadOp`). Para una versión nueva se pasa `parent_model` con el modelo anterior, y Vertex AI le pone número de versión y alias (`default`, `produccion-candidato`).
-- **Ejecuciones de pipelines.** El equipo compila su pipeline, sube la plantilla al repositorio `kfp` y la lanza con `aiplatform.PipelineJob(template_path=..., pipeline_root="gs://<bucket_pipelines>", service_account=<cuenta_pipelines>, encryption_spec_key_name=<llave aiplatform>)`. Cada ejecución queda en el metadata store con sus artefactos de entrada y salida.
+- **Ejecuciones de pipelines.** Plataforma compila su pipeline, sube la plantilla al repositorio `kfp` y la lanza con `aiplatform.PipelineJob(template_path=..., pipeline_root="gs://<bucket_pipelines>", service_account=<cuenta_pipelines>, encryption_spec_key_name=<llave aiplatform>)`. Cada ejecución queda en el metadata store con sus artefactos de entrada y salida. Un sandbox hace lo mismo en su proyecto, con `pipeline_root` en su bucket de staging y su cuenta de entrenamiento.
 - **Versiones de datasets.** Los datasets viven en la zona curated del lago (`data-lake`), con versionado de objetos y time travel de BigQuery. Un pipeline los registra como artefactos con su ruta y generación, y así el linaje dice qué versión exacta usó cada modelo.
 - **Feature views.** Si la tienda está prendida, cada equipo crea las suyas sobre ella (`google_vertex_ai_feature_online_store_featureview`) apuntando a su tabla de BigQuery.
 
