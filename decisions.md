@@ -241,3 +241,13 @@ A pull request can edit the workflow files, so tying accounts to branches or to 
 Prompt log retention depends on how Vertex AI creates its table
 
 Vertex AI insists on creating the request and response log table itself, so we can't create it with a 90-day setting. The log datasets delete each day's data after 90 days, which works if Vertex creates the table split by day on logging_time. We couldn't confirm that without an account. Expiring the whole table after 90 days instead would delete recent logs too and likely break logging. So the first real deployment has to check the created table: if it isn't split by day, add a scheduled query that deletes rows older than 90 days.
+
+
+The allowed model list needs a review every quarter
+
+Google retires model versions on fixed dates: every Gemini 2.x version in the first list was retired on October 20, 2026, which would have blocked every Gemini call. The list now uses the current versions (gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, plus the embedding models). Someone on the platform team has to check Google's model versions page every quarter and update it, otherwise teams lose access to Gemini when the next retirement date passes.
+
+
+Vector Search indexes are created through the API, not Terraform
+
+Because the Terraform provider can't set our key on Vector Search, 5-sandboxes doesn't create indexes. A team that lists vector-search gets the permissions, and creates its index and private endpoint with our key through the Vertex AI REST API (encryptionSpec), as the 5-sandboxes and vector-search READMEs show. The module stays in the repo for when the provider supports the key. The Feature Store has the same problem, so it's off by default.
