@@ -321,6 +321,20 @@ run "sin_cuentas_de_plan_no_hay_regla_abierta" {
   }
 }
 
+run "perimetro_admite_avisos_de_presupuesto" {
+  command = plan
+
+  assert {
+    condition     = local.reglas_ingreso["avisos-presupuesto"].identidades == ["serviceAccount:billing-budget-alert@system.gserviceaccount.com"]
+    error_message = "Cloud Billing debe poder publicar los avisos de presupuesto dentro del perímetro."
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["avisos-presupuesto"].servicios == ["pubsub.googleapis.com"] && local.reglas_ingreso["avisos-presupuesto"].recursos_destino == ["projects/222222222222"]
+    error_message = "Los avisos de presupuesto solo deben entrar a Pub/Sub del proyecto ai-platform."
+  }
+}
+
 run "perimetro_sin_storage_falla" {
   command = plan
 
@@ -379,6 +393,11 @@ run "sin_proyectos_de_ia_todavia" {
   assert {
     condition     = length(local.encriptadores["aiplatform"]) == 0 && length(local.encriptadores["secretmanager"]) == 1
     error_message = "Sin proyectos de IA solo el agente de Secret Manager recibe permisos sobre las llaves."
+  }
+
+  assert {
+    condition     = !contains(keys(local.reglas_ingreso), "avisos-presupuesto")
+    error_message = "Sin ai-platform no hay tópico de cost-guard al que dejar entrar los avisos de presupuesto."
   }
 }
 

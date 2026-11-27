@@ -23,7 +23,19 @@ locals {
     }
   } : {}
 
-  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_plan)
+  # Cloud Billing publica los avisos de presupuesto en el tópico de cost-guard (4-ai-platform)
+  # desde fuera del perímetro. La alerta de GPU ociosa no necesita regla: la publica el agente
+  # de Monitoring del mismo proyecto, dentro del perímetro
+  regla_presupuestos = contains(keys(var.proyectos_ia), "ai-platform") ? {
+    avisos-presupuesto = {
+      identidades      = ["serviceAccount:billing-budget-alert@system.gserviceaccount.com"]
+      niveles_acceso   = ["*"]
+      recursos_destino = ["projects/${var.proyectos_ia["ai-platform"].numero}"]
+      servicios        = ["pubsub.googleapis.com"]
+    }
+  } : {}
+
+  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_plan, local.regla_presupuestos)
 }
 
 module "vpc_sc" {
