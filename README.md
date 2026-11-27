@@ -16,12 +16,18 @@ gcp-ai-sandbox/
 ├── docs/
 │   └── adr/                      # registros de decisiones de arquitectura (ADRs)
 ├── modules/                      # módulos reutilizables de Terraform
+│   ├── data-lake/                # zonas raw y curated con CMEK
+│   ├── dlp-pipeline/             # anonimización de raw a curated con Sensitive Data Protection
 │   ├── firewall/                 # política de firewall jerárquica
+│   ├── gke-gpu/                  # clúster privado con node pools de GPU que escalan a cero
 │   ├── hybrid-connectivity/      # HA VPN hacia on-premises
 │   ├── kms/                      # key rings y llaves CMEK por región
 │   ├── network-hub/              # VPC hub, NCC, DNS privado
 │   ├── network-spoke/            # VPC spoke, PSA, PSC, Cloud NAT
-│   └── vpc-sc/                   # access policy, access level y perímetro de VPC-SC
+│   ├── project-factory/          # proyecto con APIs, agentes de servicio y Shared VPC
+│   ├── tpu/                      # TPU VM sin IP pública
+│   ├── vpc-sc/                   # access policy, access level y perímetro de VPC-SC
+│   └── workbench/                # instancia de Workbench con apagado por inactividad
 ├── policies/                     # políticas como código (sprints posteriores)
 ├── tests/                        # pruebas compartidas (sprints posteriores)
 └── stages/                       # cada etapa es una configuración de Terraform independiente
