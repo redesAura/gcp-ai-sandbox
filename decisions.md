@@ -76,3 +76,38 @@ Admin activity is logged for every service. Data reads and writes are only logge
 Billing account permissions assume the billing account belongs to the organization
 
 0-bootstrap gives the pipeline accounts billing.user at the organization level. That only works if the billing account is owned by the organization. If it isn't, that role has to be granted directly on the billing account instead.
+
+
+No Dataflow for anonymization
+
+The PDF lists Dataflow next to Sensitive Data Protection. We don't need it. A scheduled DLP job reads new files in the raw bucket, masks personal data and writes the clean copy into the curated bucket by itself. Dataflow would add workers, a network and another key to manage for no gain. A second DLP job scans curated and saves anything it finds to BigQuery, and an empty table is how we prove no unmasked personal data got through.
+
+
+Backups are versioning and soft delete, not copy jobs
+
+The PDF wants datasets and models backed up with at most 24 hours of possible data loss. Buckets keep old versions and deleted files for a while, and BigQuery can restore tables from up to 7 days back. That already covers it, so there are no extra transfer jobs.
+
+
+People who load raw data can't read it
+
+Whoever writes into the raw zone gets a custom BigQuery role that can create and fill tables but not read them, and only upload rights on the raw bucket. The only thing that reads raw is the DLP service. That keeps the "sandboxes and people only see curated" rule true even for the people feeding the lake.
+
+
+High-sensitivity data approval happens when access is granted
+
+Datasets get a sensibilidad tag (baja, media, alta) from the org-level tag 1-org creates. The tag itself doesn't stop anyone. The check that alta data needs the data owner's approval lives where sandbox access is granted, in the team file policy for 5-sandboxes.
+
+
+Workbench can't use Spot VMs
+
+The PDF wants Spot for test Workbench instances, but the Workbench resource in the Google provider we use (6.50) has no Spot or scheduling setting at all. So Workbench cost is controlled by the automatic shutdown after 60 idle minutes and by the sandbox budget.
+
+
+TPU boot disks use Google's encryption
+
+The TPU VM resource has no setting for our own key on its boot disk. Training data and models live in buckets that do use our keys, so the TPU only has the OS and the runtime on a disk we can't control the key for.
+
+
+GKE uses the compute key for disks and secrets
+
+2-security doesn't create a separate key for GKE. The cluster uses the compute key both for node disks and for encrypting Kubernetes secrets. Adding a key just for GKE means changing 2-security, and nothing in the PDF asks for it.
