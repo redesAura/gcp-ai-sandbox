@@ -19,6 +19,7 @@ jobs:
           - stages/2-security
           - stages/3-networks
           - stages/4-ai-platform
+          - stages/5-sandboxes
           - modules/kms
           - modules/vpc-sc
           - modules/firewall
@@ -38,6 +39,9 @@ jobs:
           - modules/mlops
           - modules/ai-guardrails
           - modules/agents
+          - modules/cost-guard
+          - modules/cost-guard/presupuesto
+          - modules/observability
     steps:
       - uses: actions/checkout@v4
 
@@ -70,6 +74,23 @@ jobs:
         run: |
           tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
           tflint --config "$GITHUB_WORKSPACE/.tflint.hcl"
+
+  funcion-cost-guard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: modules/cost-guard/funcion
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: pytest
+        run: |
+          pip install -r requirements.txt pytest==8.3.4
+          python -m pytest -q
 
   checkov:
     runs-on: ubuntu-latest
