@@ -66,6 +66,20 @@ run "agentes_de_ia_pueden_cifrar" {
   }
 }
 
+run "llave_de_cloud_run" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for u in ["us-central1", "us-east4"] : contains(keys(module.kms.llaves[u]), "run")])
+    error_message = "Debe existir la llave run en ambas regiones para los servicios de Cloud Run."
+  }
+
+  assert {
+    condition     = contains(local.encriptadores["run"], "serviceAccount:service-222222222222@serverless-robot-prod.iam.gserviceaccount.com")
+    error_message = "El agente de Cloud Run debe poder usar la llave run."
+  }
+}
+
 run "agente_de_secret_manager_se_crea" {
   command = plan
 
