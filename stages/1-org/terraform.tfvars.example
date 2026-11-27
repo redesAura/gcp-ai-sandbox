@@ -15,5 +15,6 @@ grupos = {
 
 # Salida cuentas_por_etapa de 0-bootstrap
 cuentas_pipeline = {
+  "2-security" = "sa-2-security@redesaura-seed.iam.gserviceaccount.com"
   "3-networks" = "sa-3-networks@redesaura-seed.iam.gserviceaccount.com"
 }

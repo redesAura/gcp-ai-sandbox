@@ -272,31 +272,37 @@ run "grupo_invalido_falla" {
   expect_failures = [var.grupos]
 }
 
-run "roles_de_red_solo_en_net_hub" {
+run "roles_del_pipeline_solo_en_su_proyecto" {
   command = plan
 
   variables {
     cuentas_pipeline = {
+      "2-security" = "sa-2-security@redesaura-seed.iam.gserviceaccount.com"
       "3-networks" = "sa-3-networks@redesaura-seed.iam.gserviceaccount.com"
     }
   }
 
   assert {
-    condition     = length(google_project_iam_member.pipeline_net_hub) == 5
-    error_message = "sa-3-networks debe recibir sus 5 roles de red."
+    condition     = length([for m in google_project_iam_member.pipeline : m if m.project == "redesaura-net-hub" && m.member == "serviceAccount:sa-3-networks@redesaura-seed.iam.gserviceaccount.com"]) == 6
+    error_message = "sa-3-networks debe recibir sus 6 roles solo en net-hub."
   }
 
   assert {
-    condition     = alltrue([for m in google_project_iam_member.pipeline_net_hub : m.project == "redesaura-net-hub" && m.member == "serviceAccount:sa-3-networks@redesaura-seed.iam.gserviceaccount.com"])
-    error_message = "Los roles de red se dan solo en el proyecto net-hub."
+    condition     = length([for m in google_project_iam_member.pipeline : m if m.project == "redesaura-security" && m.member == "serviceAccount:sa-2-security@redesaura-seed.iam.gserviceaccount.com"]) == 3
+    error_message = "sa-2-security debe recibir sus 3 roles solo en security."
+  }
+
+  assert {
+    condition     = length(google_project_iam_member.pipeline) == 9
+    error_message = "No debe haber roles del pipeline en otros proyectos."
   }
 }
 
-run "sin_cuentas_no_hay_roles_de_red" {
+run "sin_cuentas_no_hay_roles_del_pipeline" {
   command = plan
 
   assert {
-    condition     = length(google_project_iam_member.pipeline_net_hub) == 0
+    condition     = length(google_project_iam_member.pipeline) == 0
     error_message = "Sin cuentas_pipeline no debe asignarse ningún rol."
   }
 }

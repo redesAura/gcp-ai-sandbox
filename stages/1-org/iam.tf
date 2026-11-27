@@ -27,14 +27,25 @@ locals {
     facturacion = ["roles/bigquery.dataViewer"]
   }
 
-  roles_net_hub_por_etapa = {
-    "3-networks" = [
-      "roles/dns.admin",
-      "roles/networkconnectivity.hubAdmin",
-      "roles/networkconnectivity.spokeAdmin",
-      "roles/servicenetworking.networksAdmin",
-      "roles/servicedirectory.editor",
-    ]
+  # Roles de las cuentas del pipeline que solo hacen falta en un proyecto de common
+  roles_pipeline_por_proyecto = {
+    net-hub = {
+      "3-networks" = [
+        "roles/compute.networkAdmin",
+        "roles/compute.securityAdmin",
+        "roles/dns.admin",
+        "roles/networkconnectivity.hubAdmin",
+        "roles/networkconnectivity.spokeAdmin",
+        "roles/servicenetworking.networksAdmin",
+      ]
+    }
+    security = {
+      "2-security" = [
+        "roles/cloudkms.admin",
+        "roles/secretmanager.admin",
+        "roles/serviceusage.serviceUsageAdmin",
+      ]
+    }
   }
 
   # Roles que 5-sandboxes asigna a los grupos de cada equipo dentro de su proyecto aisbx-<equipo>
@@ -77,9 +88,11 @@ locals {
 
   asignaciones_org     = flatten([for g, roles in local.roles_org_por_grupo : [for r in roles : { grupo = g, rol = r }]])
   asignaciones_logging = flatten([for g, roles in local.roles_logging_por_grupo : [for r in roles : { grupo = g, rol = r }]])
-  asignaciones_net_hub = flatten([
-    for etapa, roles in local.roles_net_hub_por_etapa : [
-      for r in roles : { etapa = etapa, rol = r } if contains(keys(var.cuentas_pipeline), etapa)
+  asignaciones_pipeline = flatten([
+    for proyecto, etapas in local.roles_pipeline_por_proyecto : [
+      for etapa, roles in etapas : [
+        for r in roles : { proyecto = proyecto, etapa = etapa, rol = r } if contains(keys(var.cuentas_pipeline), etapa)
+      ]
     ]
   ])
   asignaciones_facturacion = flatten([for g, roles in local.roles_facturacion_por_grupo : [for r in roles : { grupo = g, rol = r }]])
@@ -110,10 +123,10 @@ resource "google_bigquery_dataset_iam_member" "grupos" {
   member     = "group:${var.grupos[each.value.grupo]}"
 }
 
-resource "google_project_iam_member" "pipeline_net_hub" {
-  for_each = { for a in local.asignaciones_net_hub : "${a.etapa}/${a.rol}" => a }
+resource "google_project_iam_member" "pipeline" {
+  for_each = { for a in local.asignaciones_pipeline : "${a.proyecto}/${a.etapa}/${a.rol}" => a }
 
-  project = google_project.common["net-hub"].project_id
+  project = google_project.common[each.value.proyecto].project_id
   role    = each.value.rol
   member  = "serviceAccount:${var.cuentas_pipeline[each.value.etapa]}"
 }
