@@ -19,7 +19,7 @@ locals {
       "roles/compute.orgSecurityResourceAdmin",
     ]
     "3-networks"    = ["roles/compute.xpnAdmin"]
-    "4-ai-platform" = ["roles/resourcemanager.projectCreator", "roles/aiplatform.admin", "roles/container.admin"]
+    "4-ai-platform" = ["roles/compute.xpnAdmin", "roles/billing.user"]
     "5-sandboxes"   = ["roles/resourcemanager.projectCreator", "roles/billing.user"]
   }
 
