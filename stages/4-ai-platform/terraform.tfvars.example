@@ -1,0 +1,69 @@
+prefijo_empresa = "redesaura"
+region          = "us-central1"
+billing_account = "0123AB-4567CD-89EF01"
+
+# Salida carpetas["ai_sandbox"] de 1-org
+carpeta_ai_sandbox = "folders/555555555555"
+
+# Salida valores_tags de 1-org; se usan sensibilidad/alta (raw) y sensibilidad/baja (curated)
+valores_tags = {
+  "sensibilidad/alta" = "tagValues/111111111111"
+  "sensibilidad/baja" = "tagValues/333333333333"
+}
+
+# Salida llaves_cmek de 2-security; se usan storage, bigquery y compute de la región principal
+llaves_cmek = {
+  us-central1 = {
+    storage  = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
+    bigquery = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+    compute  = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
+  }
+}
+
+# Salida proyecto_host de 3-networks
+proyecto_host = "redesaura-net-hub"
+
+# Salida red_spoke de 3-networks
+red_spoke = {
+  nombre    = "redesaura-vpc-spoke"
+  id        = "projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+  self_link = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+}
+
+# Salida subredes de 3-networks; se usan snet-ai-platform-usc1, snet-ai-platform-use4 y snet-ai-data-usc1
+subredes = {
+  snet-ai-platform-usc1 = {
+    id                 = "projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-ai-platform-usc1"
+    self_link          = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-ai-platform-usc1"
+    region             = "us-central1"
+    cidr               = "10.10.32.0/22"
+    rangos_secundarios = { gke-pods-usc1 = "10.10.64.0/19", gke-services-usc1 = "10.10.36.0/22" }
+  }
+  snet-ai-platform-use4 = {
+    id                 = "projects/redesaura-net-hub/regions/us-east4/subnetworks/snet-ai-platform-use4"
+    self_link          = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/regions/us-east4/subnetworks/snet-ai-platform-use4"
+    region             = "us-east4"
+    cidr               = "10.20.32.0/22"
+    rangos_secundarios = { gke-pods-use4 = "10.20.64.0/20", gke-services-use4 = "10.20.36.0/22" }
+  }
+  snet-ai-data-usc1 = {
+    id                 = "projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-ai-data-usc1"
+    self_link          = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-ai-data-usc1"
+    region             = "us-central1"
+    cidr               = "10.10.44.0/24"
+    rangos_secundarios = {}
+  }
+}
+
+# Salidas rangos_control_plane_gke y bloque_sandboxes de 3-networks
+rangos_control_plane_gke = { us-central1 = "10.10.40.0/28", us-east4 = "10.20.40.0/28" }
+bloque_sandboxes         = { us-central1 = "10.10.128.0/17", us-east4 = "10.20.128.0/17" }
+
+gpu_node_pools = {
+  l4 = { machine_type = "g2-standard-8", accelerator_type = "nvidia-l4", max = 8, spot = true }
+}
+
+# Quién carga datos a raw (sin poder leerlos) y quién lee curated. Los sandboxes reciben
+# lectura de curated desde 5-sandboxes, no aquí
+escritores_raw   = [] # por ejemplo ["serviceAccount:ingesta@redesaura-ai-data.iam.gserviceaccount.com"]
+lectores_curated = []
