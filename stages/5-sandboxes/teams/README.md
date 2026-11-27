@@ -42,6 +42,6 @@ CODEOWNERS solo dice quién tiene que aprobar cada archivo; el número de aproba
 Mientras no exista la cuenta de GCP, solo corren los checks estáticos, las políticas y los avisos de vencimiento. Para activar plan, apply, drift y borrado:
 
 - Variable `GCP_HABILITADO` = `true`.
-- Variables `WIF_PROVIDER` (output `proveedor_wif` de 0-bootstrap), `CUENTAS_POR_ETAPA` (`terraform output -json cuentas_por_etapa`), `TF_STATE_BUCKET` y una `TFVARS_<ETAPA>` por etapa con el contenido de su `terraform.tfvars` (por ejemplo `TFVARS_1_ORG`, `TFVARS_5_SANDBOXES`).
+- Variables `WIF_PROVIDER` (output `proveedor_wif` de 0-bootstrap), `CUENTAS_POR_ETAPA` (`terraform output -json cuentas_por_etapa`, cuentas que aplican cambios y solo se pueden usar desde `main`), `CUENTAS_PLAN_POR_ETAPA` (`terraform output -json cuentas_plan_por_etapa`, cuentas de solo lectura para el plan de los PR), `TF_STATE_BUCKET` y una `TFVARS_<ETAPA>` por etapa con el contenido de su `terraform.tfvars` (por ejemplo `TFVARS_1_ORG`, `TFVARS_5_SANDBOXES`).
 - Secreto `INFRACOST_API_KEY` para la estimación de costo.
 - Secreto opcional `PR_TOKEN` (token de una GitHub App con permiso de contenido y PR) para que los PR de borrado disparen los checks; con el token por defecto de Actions el PR se abre pero los checks no corren. También hay que permitir en el repositorio que Actions cree PR.

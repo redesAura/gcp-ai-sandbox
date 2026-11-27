@@ -1,8 +1,10 @@
 # Flujo reutilizable: plan, apply o detección de drift de una etapa.
-# Entra a GCP con Workload Identity Federation usando la cuenta de servicio de la etapa.
+# Entra a GCP con Workload Identity Federation. El plan y el drift usan la cuenta de solo
+# lectura de la etapa; solo el apply, que corre en main, usa la cuenta que cambia recursos.
 # Variables del repositorio que necesita (salen de 0-bootstrap):
-#   WIF_PROVIDER       output proveedor_wif
-#   CUENTAS_POR_ETAPA  output cuentas_por_etapa en JSON (terraform output -json cuentas_por_etapa)
+#   WIF_PROVIDER            output proveedor_wif
+#   CUENTAS_POR_ETAPA       output cuentas_por_etapa en JSON (terraform output -json cuentas_por_etapa)
+#   CUENTAS_PLAN_POR_ETAPA  output cuentas_plan_por_etapa en JSON
 #   TF_STATE_BUCKET    bucket del estado
 #   TFVARS_<ETAPA>     contenido de terraform.tfvars de cada etapa (TFVARS_1_ORG, TFVARS_5_SANDBOXES...)
 # Secreto opcional: INFRACOST_API_KEY.
@@ -44,7 +46,7 @@ jobs:
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ fromJSON(vars.CUENTAS_POR_ETAPA)[inputs.etapa] }}
+          service_account: ${{ inputs.accion == 'apply' && fromJSON(vars.CUENTAS_POR_ETAPA)[inputs.etapa] || fromJSON(vars.CUENTAS_PLAN_POR_ETAPA)[inputs.etapa] }}
 
       - name: terraform.tfvars
         env:
@@ -58,10 +60,15 @@ jobs:
           BUCKET: ${{ vars.TF_STATE_BUCKET }}
         run: terraform init -input=false -backend-config="bucket=$BUCKET"
 
+      # La cuenta de plan no puede escribir el estado, así que el plan de un PR no lo bloquea
       - name: terraform plan
         if: inputs.accion != 'drift'
+        env:
+          ACCION: ${{ inputs.accion }}
         run: |
-          terraform plan -input=false -out=tfplan
+          bloqueo=""
+          if [ "$ACCION" = "plan" ]; then bloqueo="-lock=false"; fi
+          terraform plan -input=false $bloqueo -out=tfplan
           {
             echo "### Plan de $ETAPA"
             echo '```'
