@@ -113,6 +113,12 @@ variable "cuentas_pipeline" {
   type        = map(string)
 }
 
+variable "cuentas_plan" {
+  description = "Correos de las cuentas de solo lectura del plan de PR y del drift (salida cuentas_plan_por_etapa de 0-bootstrap)"
+  type        = map(string)
+  default     = {}
+}
+
 variable "encriptadores_adicionales" {
   description = "Miembros extra por llave, por ejemplo la cuenta de Cloud Logging para la llave logging"
   type        = map(list(string))

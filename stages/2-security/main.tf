@@ -43,6 +43,7 @@ locals {
   }
 
   identidades_pipeline = [for correo in values(var.cuentas_pipeline) : "serviceAccount:${correo}"]
+  identidades_plan     = [for correo in values(var.cuentas_plan) : "serviceAccount:${correo}"]
 
   proyectos_perimetro = merge(
     { security = var.proyecto_seguridad.numero },

@@ -291,6 +291,36 @@ run "perimetro_admite_notificaciones_scc" {
   }
 }
 
+run "perimetro_admite_cuentas_de_plan" {
+  command = plan
+
+  variables {
+    cuentas_plan = {
+      "2-security"  = "sa-plan-2-security@redesaura-seed.iam.gserviceaccount.com"
+      "5-sandboxes" = "sa-plan-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"
+    }
+  }
+
+  assert {
+    condition     = toset(local.reglas_ingreso["plan-terraform"].identidades) == toset(["serviceAccount:sa-plan-2-security@redesaura-seed.iam.gserviceaccount.com", "serviceAccount:sa-plan-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"])
+    error_message = "Las cuentas de plan deben poder entrar al perímetro para el plan de los PR y el drift."
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["plan-terraform"].servicios == ["*"]
+    error_message = "Las cuentas de plan deben poder leer todos los servicios restringidos."
+  }
+}
+
+run "sin_cuentas_de_plan_no_hay_regla_abierta" {
+  command = plan
+
+  assert {
+    condition     = !contains(keys(local.reglas_ingreso), "plan-terraform")
+    error_message = "Sin cuentas de plan no debe existir una regla de ingreso sin identidades."
+  }
+}
+
 run "perimetro_sin_storage_falla" {
   command = plan
 

@@ -1,5 +1,5 @@
 locals {
-  reglas_ingreso = {
+  reglas_ingreso_base = {
     pipeline-terraform = {
       identidades    = local.identidades_pipeline
       niveles_acceso = ["*"]
@@ -12,6 +12,18 @@ locals {
       servicios        = ["pubsub.googleapis.com"]
     }
   }
+
+  # El módulo vpc-sc no filtra por método: lo que limita a estas cuentas es que su IAM es de solo
+  # lectura. Sin cuentas no hay regla, porque una regla sin identidades admite a cualquiera
+  regla_plan = length(local.identidades_plan) > 0 ? {
+    plan-terraform = {
+      identidades    = local.identidades_plan
+      niveles_acceso = ["*"]
+      servicios      = ["*"]
+    }
+  } : {}
+
+  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_plan)
 }
 
 module "vpc_sc" {

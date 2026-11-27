@@ -13,7 +13,7 @@ Controles de seguridad de la landing zone: llaves CMEK, Secret Manager, perímet
 | `kms.tf` | Rol personalizado `concesorLlaves` (leer llaves y cambiar su política de IAM) en el proyecto `security`, asignado a `sa-5-sandboxes` solo en las llaves que usan los sandboxes (storage, bigquery, compute, aiplatform, artifactregistry, pubsub y run), con una condición que solo le deja dar `cryptoKeyEncrypterDecrypter` | CMEK en los sandboxes sin esperar a esta etapa |
 | `kms.tf` | Agente de servicio de Secret Manager del proyecto `security` (`google_project_service_identity`) | CMEK en todo |
 | `secrets.tf` | Secretos `<prefijo>-vpn-psk` y `<prefijo>-huggingface-token`, replicados solo en la región principal y cifrados con la llave `secretmanager` | Secret Manager, sin secretos en código |
-| `vpc-sc.tf` | Perímetro `<prefijo>_aisbx` con los proyectos security, ai-platform, ai-data y net-hub; restringe Storage, BigQuery, Vertex AI y el resto de `servicios_restringidos`; desde la VPC solo se alcanzan los servicios restringidos y `servicios_accesibles_vpc` (STS, IAM Credentials, OS Login, Resource Manager, Service Usage, streaming de imágenes de GKE y Cloud Trace); desde fuera solo entran las cuentas del pipeline y el agente de notificaciones de SCC (Pub/Sub en `security`) | Perímetro VPC-SC alrededor de IA y datos, 0 copias fuera del perímetro |
+| `vpc-sc.tf` | Perímetro `<prefijo>_aisbx` con los proyectos security, ai-platform, ai-data y net-hub; restringe Storage, BigQuery, Vertex AI y el resto de `servicios_restringidos`; desde la VPC solo se alcanzan los servicios restringidos y `servicios_accesibles_vpc` (STS, IAM Credentials, OS Login, Resource Manager, Service Usage, streaming de imágenes de GKE y Cloud Trace); desde fuera solo entran las cuentas del pipeline, las cuentas de solo lectura del plan de PR y del drift, y el agente de notificaciones de SCC (Pub/Sub en `security`) | Perímetro VPC-SC alrededor de IA y datos, 0 copias fuera del perímetro |
 | `firewall.tf` | Política de firewall jerárquica asociada a `ai-sandbox` y a `common` | Firewall jerárquico, salida a Internet solo a dominios permitidos, sin rutas a producción |
 
 Los módulos están en [`modules/kms`](../../modules/kms), [`modules/vpc-sc`](../../modules/vpc-sc) y [`modules/firewall`](../../modules/firewall), cada uno con sus propias pruebas.
@@ -47,6 +47,7 @@ Los valores vienen de etapas anteriores; ver [`terraform.tfvars.example`](terraf
 | `carpeta_ai_sandbox` | Salida `carpetas.ai_sandbox` de 1-org |
 | `carpeta_common` | Salida `carpetas.common` de 1-org (contiene `net-hub`, host de la Shared VPC) |
 | `cuentas_pipeline` | Salida `cuentas_por_etapa` de 0-bootstrap |
+| `cuentas_plan` | Salida `cuentas_plan_por_etapa` de 0-bootstrap. Entran al perímetro con todos los servicios restringidos porque el módulo `vpc-sc` no filtra por método; lo que las limita es su IAM de solo lectura. Vacío no crea la regla |
 | `access_policy_id` | Access policy de la organización; si se deja en `null` se crea una (solo puede haber una por organización) |
 
 ## Salidas para otras etapas
