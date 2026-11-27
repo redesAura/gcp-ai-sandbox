@@ -91,6 +91,30 @@ run "raw_no_la_leen_los_lectores_de_curated" {
   }
 }
 
+run "raw_solo_lo_leen_las_cuentas_dlp" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for m in google_storage_bucket_iam_member.zona : m.role == "roles/storage.objectCreator" if m.bucket == "redesaura-aisbx-datos-raw" && !contains(var.cuentas_dlp, m.member)])
+    error_message = "Fuera de las cuentas de DLP, en el bucket raw solo se puede crear objetos."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_bigquery_dataset_iam_member.zona : m.role == "projects/redesaura-ai-data/roles/cargaDatosRaw" if m.dataset_id == "redesaura_aisbx_datos_raw" && !contains(var.cuentas_dlp, m.member)])
+    error_message = "Fuera de las cuentas de DLP, en el dataset raw solo se puede cargar datos."
+  }
+
+  assert {
+    condition     = !contains(google_project_iam_custom_role.carga_raw.permissions, "bigquery.tables.getData") && contains(google_project_iam_custom_role.carga_raw.permissions, "bigquery.tables.updateData")
+    error_message = "El rol de carga debe poder escribir tablas pero no leer sus datos."
+  }
+
+  assert {
+    condition     = toset([for m in google_project_iam_member.trabajos_carga_raw : m.role]) == toset(["roles/bigquery.jobUser"]) && length(google_project_iam_member.trabajos_carga_raw) == length(var.escritores_raw)
+    error_message = "Los escritores de raw necesitan bigquery.jobUser para los trabajos de carga."
+  }
+}
+
 run "curated_solo_lo_escribe_dlp" {
   command = plan
 

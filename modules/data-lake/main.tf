@@ -10,9 +10,11 @@ locals {
     raw     = { for m in var.escritores_raw : m => "roles/storage.objectCreator" }
     curated = { for m in var.cuentas_dlp : m => "roles/storage.objectUser" }
   }
+  # Quien carga raw no puede leerlo: rol propio sin bigquery.tables.getData
+  rol_carga_raw = "projects/${var.proyecto}/roles/${google_project_iam_custom_role.carga_raw.role_id}"
   escritores_dataset = {
-    raw     = var.escritores_raw
-    curated = var.cuentas_dlp
+    raw     = { for m in var.escritores_raw : m => local.rol_carga_raw }
+    curated = { for m in var.cuentas_dlp : m => "roles/bigquery.dataEditor" }
   }
 
   permisos_bucket = merge(
@@ -22,7 +24,7 @@ locals {
 
   permisos_dataset = merge(
     { for par in flatten([for zona, miembros in local.lectores_bucket : [for m in miembros : { zona = zona, miembro = m, rol = "roles/bigquery.dataViewer" }]]) : "${par.zona}/${par.rol}/${par.miembro}" => par },
-    { for par in flatten([for zona, miembros in local.escritores_dataset : [for m in miembros : { zona = zona, miembro = m, rol = "roles/bigquery.dataEditor" }]]) : "${par.zona}/${par.rol}/${par.miembro}" => par },
+    { for par in flatten([for zona, miembros in local.escritores_dataset : [for m, rol in miembros : { zona = zona, miembro = m, rol = rol }]]) : "${par.zona}/${par.rol}/${par.miembro}" => par },
   )
 }
 
@@ -75,6 +77,27 @@ resource "google_bigquery_dataset" "zona" {
   default_encryption_configuration {
     kms_key_name = var.llave_bigquery
   }
+}
+
+resource "google_project_iam_custom_role" "carga_raw" {
+  project     = var.proyecto
+  role_id     = "cargaDatosRaw"
+  title       = "Carga de datos a raw"
+  description = "Crea tablas y carga datos en el dataset raw sin poder leerlos"
+  permissions = [
+    "bigquery.tables.create",
+    "bigquery.tables.get",
+    "bigquery.tables.update",
+    "bigquery.tables.updateData",
+  ]
+}
+
+resource "google_project_iam_member" "trabajos_carga_raw" {
+  for_each = toset(var.escritores_raw)
+
+  project = var.proyecto
+  role    = "roles/bigquery.jobUser"
+  member  = each.value
 }
 
 resource "google_storage_bucket_iam_member" "zona" {
