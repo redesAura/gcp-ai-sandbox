@@ -18,6 +18,7 @@ module "cost_guard" {
   proyecto               = module.proyecto["ai-platform"].project_id
   nombre                 = "${var.prefijo_empresa}-cost-guard"
   region                 = var.region
+  prefijo_sandbox        = "${var.prefijo_empresa}-aisbx-"
   llave_pubsub           = local.cost_guard.llave_pubsub
   llave_storage          = local.cost_guard.llave_storage
   llave_artifactregistry = local.cost_guard.llave_artifactregistry
