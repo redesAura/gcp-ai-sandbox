@@ -23,6 +23,9 @@ locals {
 
   llaves = concat(keys(local.agentes), ["secretmanager", "logging"])
 
+  # Llaves cuyo acceso da 5-sandboxes a los agentes de cada sandbox
+  llaves_sandboxes = ["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub", "run"]
+
   encriptadores_ia = {
     for llave, plantillas in local.agentes : llave => distinct(flatten([
       for p in values(var.proyectos_ia) : [

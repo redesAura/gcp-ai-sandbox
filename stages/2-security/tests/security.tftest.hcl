@@ -146,8 +146,18 @@ run "sandboxes_conceden_llaves_sin_ser_admin" {
   }
 
   assert {
-    condition     = toset(keys(google_kms_key_ring_iam_member.concesor_sandboxes)) == toset(["us-central1", "us-east4"]) && alltrue([for m in google_kms_key_ring_iam_member.concesor_sandboxes : m.member == "serviceAccount:sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"])
-    error_message = "sa-5-sandboxes debe recibir el rol concesor en cada key ring."
+    condition     = length(google_kms_crypto_key_iam_member.concesor_sandboxes) == 14 && alltrue([for m in google_kms_crypto_key_iam_member.concesor_sandboxes : m.member == "serviceAccount:sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"])
+    error_message = "sa-5-sandboxes debe recibir el rol concesor en las 7 llaves de los sandboxes de cada región."
+  }
+
+  assert {
+    condition     = alltrue([for k in keys(google_kms_crypto_key_iam_member.concesor_sandboxes) : !contains(["secretmanager", "logging", "dataflow"], split("/", k)[1])])
+    error_message = "sa-5-sandboxes no debe poder tocar el IAM de las llaves de Secret Manager, logging ni Dataflow."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_kms_crypto_key_iam_member.concesor_sandboxes : m.condition[0].expression == "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/cloudkms.cryptoKeyEncrypterDecrypter'])"])
+    error_message = "sa-5-sandboxes solo debe poder dar cryptoKeyEncrypterDecrypter sobre las llaves."
   }
 }
 
@@ -161,7 +171,7 @@ run "sin_cuenta_de_sandboxes_no_hay_concesor" {
   }
 
   assert {
-    condition     = length(google_kms_key_ring_iam_member.concesor_sandboxes) == 0
+    condition     = length(google_kms_crypto_key_iam_member.concesor_sandboxes) == 0
     error_message = "Sin la cuenta de 5-sandboxes no debe darse el rol concesor."
   }
 }

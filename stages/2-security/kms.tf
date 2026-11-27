@@ -33,10 +33,18 @@ resource "google_project_iam_custom_role" "concesor_llaves" {
   ]
 }
 
-resource "google_kms_key_ring_iam_member" "concesor_sandboxes" {
-  for_each = contains(keys(var.cuentas_pipeline), "5-sandboxes") ? toset(var.ubicaciones_kms) : toset([])
+# Solo las llaves que usan los sandboxes; nunca secretmanager, logging ni dataflow
+resource "google_kms_crypto_key_iam_member" "concesor_sandboxes" {
+  for_each = contains(keys(var.cuentas_pipeline), "5-sandboxes") ? {
+    for par in setproduct(var.ubicaciones_kms, local.llaves_sandboxes) : "${par[0]}/${par[1]}" => module.kms.llaves[par[0]][par[1]]
+  } : {}
 
-  key_ring_id = module.kms.anillos[each.key]
-  role        = google_project_iam_custom_role.concesor_llaves.name
-  member      = "serviceAccount:${var.cuentas_pipeline["5-sandboxes"]}"
+  crypto_key_id = each.value
+  role          = google_project_iam_custom_role.concesor_llaves.name
+  member        = "serviceAccount:${var.cuentas_pipeline["5-sandboxes"]}"
+
+  condition {
+    title      = "solo-encrypter-decrypter"
+    expression = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/cloudkms.cryptoKeyEncrypterDecrypter'])"
+  }
 }
