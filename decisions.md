@@ -56,3 +56,8 @@ The VPN tells on-prem about the platform and data subnets and Google's API range
 The VPN key ends up in Terraform state
 
 The tunnels read the pre-shared key from Secret Manager, and Terraform stores it in state. Terraform 1.9 doesn't have ephemeral values, which is what would avoid that. The state bucket is private and encrypted with our own key, so we're living with it. The VPN stays off until we know the on-prem gateway IPs anyway.
+
+
+Pipeline accounts only get org-wide roles when they really need them
+
+0-bootstrap gives each stage's service account its roles across the whole organization. That's fine for things that only exist at that level (folders, org policies, Shared VPC admin), but most roles only matter in one project. Those get granted on that project by the stage that creates it instead. For example, 1-org creates net-hub, so 1-org gives sa-3-networks its DNS, Network Connectivity Center and Service Networking roles on net-hub only. Later stages follow the same rule.
