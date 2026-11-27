@@ -1,0 +1,86 @@
+# 5-sandboxes
+
+La fábrica de sandboxes. Cada archivo `teams/<equipo>.yaml` es un proyecto `<prefijo>-aisbx-<equipo>` con su red, sus llaves, su presupuesto, sus permisos y los servicios que pidió. Agregar un archivo crea el sandbox; borrarlo lo destruye.
+
+Se aplica con la cuenta `sa-5-sandboxes` que crea `0-bootstrap`, y el estado vive en `gs://<bucket>/5-sandboxes/`: `terraform init -backend-config="bucket=redesaura-tfstate"`. Es la última etapa del orden de aplicación de [`docs/contratos-entre-etapas.md`](../../docs/contratos-entre-etapas.md).
+
+## Cómo pide un equipo su sandbox
+
+Con un PR que agrega su archivo en `teams/`. El paso a paso, quién aprueba y los límites están en [`teams/README.md`](teams/README.md); el formato, en el [contrato](../../docs/contratos-entre-etapas.md#archivo-de-equipo). Las políticas de `policies/` revisan el archivo en el PR y esta etapa lo vuelve a validar antes de aplicar (`terraform_data.archivo_equipo`): campos obligatorios, `team` igual al nombre del archivo, fecha `AAAA-MM-DD`, presupuesto entero mayor que 0, `subnet_index` de 0 a 31 y sin repetir, servicios y perfiles válidos y `data_access` solo con rutas `curated/`.
+
+## Qué se crea por equipo
+
+Todo con `for_each` por nombre de equipo, así que cada dirección lleva `["<equipo>"]` (lo usa la revisión de costo contra presupuesto del pipeline).
+
+| Pieza | Detalle |
+|---|---|
+| Proyecto | `<prefijo>-aisbx-<equipo>` en la carpeta `equipos` de `ai-sandbox`, con `deletion_policy = DELETE`, conectado a la Shared VPC de `net-hub` y con las etiquetas `team`, `owner` (parte local de `owner_group`), `cost_center`, `expires` y `managed_by` |
+| APIs | Siempre compute, iam, logging, monitoring, cloudquotas, aiplatform, modelarmor, storage y bigquery; notebooks con `workbench`, run con `agents` y tpu con cuota de TPU aprobada |
+| Cuotas de GPU | `gpu_quota` sin `tpu`, bajo demanda y Spot, en la región |
+| Subred | `<prefijo>-aisbx-<equipo>-snet-<región>` en la spoke: el `/22` número `subnet_index` de `bloque_sandboxes` (`cidrsubnet(bloque, 5, subnet_index)`), con Private Google Access y flow logs. Solo el proyecto del equipo es usuario de red de esa subred |
+| Firewall | Allow de su `/22` a su `/22` con prioridad 800, antes del deny entre sandboxes (900) de la spoke |
+| CMEK | `cryptoKeyEncrypterDecrypter` en las llaves de 2-security para los agentes de las APIs que el sandbox activa: storage, bigquery, compute (y notebooks con Workbench), aiplatform y run (con agents) |
+| VPC-SC | El proyecto entra al perímetro de 2-security (al dry-run si `vpc_sc_modo_prueba`) |
+| Presupuesto | `monthly_budget_usd` (o `default_sandbox_budget_usd`) con avisos al 50, 80 y 100 % en el tópico de `cost-guard`; al 100 % la función apaga GPU, Workbench y endpoints |
+| Monitoreo | El proyecto entra al alcance de métricas de `ai-platform`, donde están el tablero de GPU y tokens y la alerta de GPU ociosa |
+
+Servicios, solo si están en `allowed_services`:
+
+- `workbench`: una instancia `<prefijo>-aisbx-<equipo>-workbench` sin IP pública en la subred del equipo, discos con la llave de compute, apagado tras `workbench_idle_minutes` (60) y su propia cuenta `sa-workbench`.
+- `vertex-training`: bucket de staging, TensorBoard, metadata store y la cuenta de entrenamiento, con imágenes del repositorio docker compartido.
+- `vertex-endpoints`: un endpoint privado por PSC al que solo llega el propio proyecto, más un dataset `<prefijo>_aisbx_<equipo>_registro` en el sandbox con la llave de bigquery y `prompt_log_retention_days` (90) días por partición, donde Vertex AI guarda las peticiones y respuestas. El registro queda en cada sandbox para que ningún equipo vea los prompts de otro; `lectores_registro` da lectura a plataforma. El lado consumidor de PSC se agrega después de desplegar un modelo (ver el README de `vertex-endpoints`).
+- `vector-search`: índice, index endpoint por PSC e IP en la subred del equipo.
+- `agents`: servicio de Cloud Run con salida a la subred del equipo, la llave run e invocable solo por los grupos del equipo. La imagen sale de `imagenes_agentes` (si no hay, una imagen de prueba) y las APIs internas que puede llamar, de `servicios_aprobados_agentes`; las dos las decide plataforma.
+- `gke-gpu`: no hay clúster por equipo. Los ingenieros ML reciben `roles/container.clusterViewer` en `ai-platform`, suficiente para sacar credenciales del clúster compartido por su endpoint DNS. El acceso a un namespace del equipo se da con RBAC de Kubernetes (un `RoleBinding` al grupo de Google del equipo, con Google Groups for RBAC), fuera de Terraform.
+- TPU: solo si `gpu_quota.tpu > 0` y hay `accelerator_approval`. Una VM `v5litepod-<tpu>` Spot en la subred del equipo con su cuenta `sa-tpu`.
+
+## Roles por perfil
+
+Los roles de cada perfil salen de `roles_por_perfil` de 1-org y se dan sobre el proyecto del sandbox:
+
+| Perfil | Quién | Roles |
+|---|---|---|
+| `lider_equipo` | `owner_group` | Ver el proyecto, Vertex AI, logs y métricas |
+| `cientifico_datos` | `groups.cientifico_datos` | Vertex AI, Workbench, BigQuery, objetos de Storage, leer Artifact Registry, usar cuentas de servicio, logs y métricas |
+| `ingeniero_ml` | `groups.ingeniero_ml` | Lo anterior más escribir en Artifact Registry y GKE |
+| `revisor` | `groups.revisor` | Solo lectura |
+
+Ningún perfil cambia IAM ni crea redes.
+
+Datos: cada ruta `curated/<x>` de `data_access` da `roles/storage.objectViewer` sobre el bucket curated con una condición que solo deja leer y listar bajo `<x>/`, al líder, a los científicos de datos, a los ingenieros ML y a las cuentas de Workbench y de entrenamiento del equipo. El revisor no lee datos. No se da acceso al dataset curated de BigQuery, porque un permiso a nivel de dataset no respeta `data_access`: para consultar con BigQuery, el equipo crea en su sandbox tablas externas sobre los prefijos que puede leer.
+
+El agente de Vertex AI del sandbox recibe `roles/modelarmor.user` en su proyecto, y los agentes de Vertex AI y de Cloud Run leen el repositorio docker compartido.
+
+## Vencimiento y borrado
+
+`expires` queda como etiqueta del proyecto y en la salida `sandboxes`. El flujo programado avisa a los 14 y 3 días y, 7 días después de vencido, abre un PR que borra el archivo ([`teams/README.md`](teams/README.md)). Al hacer merge, el apply destruye todo lo del equipo: servicios, permisos, presupuesto, subred, firewall, la entrada del perímetro y el proyecto (`DELETE`, que lo deja 30 días en papelera antes de borrarlo del todo).
+
+## Entradas
+
+Todas salen de otras etapas por variables; [`terraform.tfvars.example`](terraform.tfvars.example) dice de qué output sale cada una.
+
+| Variable | Origen |
+|---|---|
+| `carpeta_equipos`, `roles_por_perfil` | 1-org |
+| `llaves_cmek`, `perimetro_vpc_sc`, `vpc_sc_modo_prueba` | 2-security |
+| `proyecto_host`, `red_spoke`, `bloque_sandboxes` | 3-networks |
+| `proyecto_ai_platform`, `lago_datos`, `repositorios`, `cost_guard` | 4-ai-platform |
+| `proyecto_cuota` | `proyecto_semilla` de 0-bootstrap; ahí se cobran Billing Budgets y las llamadas sin proyecto (los proveedores usan `user_project_override`) |
+| `default_sandbox_budget_usd`, `workbench_idle_minutes`, `prompt_log_retention_days` | Variables del reto (2000, 60, 90) |
+| `directorio_equipos` | `teams` por defecto; las pruebas apuntan a `tests/equipos/` |
+
+## Salidas
+
+`sandboxes`: equipo => `{ proyecto, numero, subred, expira }`.
+
+## Límites conocidos
+
+- Todos los sandboxes van en una región (`region`); el archivo de equipo no la elige.
+- Vector Search no acepta CMEK en el proveedor 6.50 y la política de CMEK de `ai-sandbox` puede rechazarlo (ver `decisions.md`).
+- La cuota de TPU no se fija aquí: se pide a Google y la VM solo se crea con la aprobación en el archivo. La cuota de GPU de Vertex AI Training tampoco se maneja.
+- Workbench no usa Spot (el proveedor no lo permite); el costo lo controlan el apagado por inactividad y el presupuesto.
+- El servicio de agentes nace con una imagen de prueba hasta que plataforma pone la del equipo en `imagenes_agentes`.
+
+## Pruebas
+
+`terraform test` con proveedores simulados y archivos de equipo de prueba en `tests/equipos/`.
