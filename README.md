@@ -77,7 +77,7 @@ El workflow `.github/workflows/terraform-ci.yml` corre en cada pull request a `m
 1. `terraform fmt -check -recursive` en cada directorio de la matriz
 2. `terraform init -backend=false`, `validate` y `test` en cada directorio de la matriz (cada etapa con recursos y cada módulo)
 3. `tflint` en cada directorio de la matriz
-4. `checkov` sobre todo el repositorio; los hallazgos que no aplican se justifican en el recurso con `#checkov:skip=<ID>:<razón>`
+4. `checkov` sobre todo el repositorio, una sola vez en su propio job; los hallazgos que no aplican se justifican en el recurso con `#checkov:skip=<ID>:<razón>`
 
 ## Cómo contribuir
 
