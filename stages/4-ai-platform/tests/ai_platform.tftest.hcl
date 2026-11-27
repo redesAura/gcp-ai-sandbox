@@ -21,14 +21,18 @@ variables {
 
   llaves_cmek = {
     us-central1 = {
-      storage  = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
-      bigquery = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery"
-      compute  = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
+      storage          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
+      bigquery         = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+      compute          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
+      aiplatform       = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/aiplatform"
+      artifactregistry = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/artifactregistry"
     }
     us-east4 = {
-      storage  = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/storage"
-      bigquery = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/bigquery"
-      compute  = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/compute"
+      storage          = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/storage"
+      bigquery         = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+      compute          = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/compute"
+      aiplatform       = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/aiplatform"
+      artifactregistry = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/artifactregistry"
     }
   }
 
@@ -226,6 +230,131 @@ run "pool_sin_spot_explicito_queda_spot" {
   }
 }
 
+run "apis_de_servicios_de_ia" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for api in ["modelarmor.googleapis.com", "storage.googleapis.com", "bigquery.googleapis.com", "aiplatform.googleapis.com", "artifactregistry.googleapis.com"] : contains(local.proyectos["ai-platform"].apis, api)])
+    error_message = "ai-platform debe activar las APIs de Model Armor, Storage, BigQuery, Vertex AI y Artifact Registry."
+  }
+
+  assert {
+    condition     = alltrue([for api in ["aiplatform.googleapis.com", "artifactregistry.googleapis.com"] : contains(local.proyectos["ai-platform"].identidades, api)])
+    error_message = "Deben crearse los agentes de Vertex AI y Artifact Registry para los permisos CMEK."
+  }
+}
+
+run "modelos_permitidos_en_ai_sandbox" {
+  command = plan
+
+  assert {
+    condition     = module.modelos.politica == "folders/555555555555/policies/vertexai.allowedModels"
+    error_message = "La política de modelos debe aplicarse sobre la carpeta ai-sandbox."
+  }
+
+  assert {
+    condition     = var.allowed_models == tolist(["gemini", "gemma", "llama"])
+    error_message = "Por defecto se permiten las familias gemini, gemma y llama."
+  }
+
+  assert {
+    condition = alltrue([for v in [
+      "publishers/google/models/gemini-2.5-flash:predict",
+      "publishers/google/models/gemma3:deploy",
+      "publishers/meta/models/llama3-3:deploy",
+    ] : contains(module.modelos.valores_permitidos, v)])
+    error_message = "La política debe incluir modelos de gemini, gemma y llama."
+  }
+
+  assert {
+    condition     = length([for v in module.modelos.valores_permitidos : v if startswith(v, "publishers/mistralai/")]) == 0
+    error_message = "mistral no está en las familias por defecto."
+  }
+}
+
+run "modelos_permitidos_vacio_falla" {
+  command = plan
+
+  variables {
+    allowed_models = []
+  }
+
+  expect_failures = [var.allowed_models]
+}
+
+run "mlops_con_llaves_de_la_region" {
+  command = plan
+
+  assert {
+    condition = local.mlops == {
+      llave_artifactregistry = var.llaves_cmek["us-central1"]["artifactregistry"]
+      llave_storage          = var.llaves_cmek["us-central1"]["storage"]
+      llave_aiplatform       = var.llaves_cmek["us-central1"]["aiplatform"]
+    }
+    error_message = "MLOps debe usar las llaves artifactregistry, storage y aiplatform de la región principal."
+  }
+}
+
+run "servicios_de_ia_en_region_alterna" {
+  command = plan
+
+  variables {
+    region = "us-east4"
+  }
+
+  assert {
+    condition     = local.mlops.llave_aiplatform == var.llaves_cmek["us-east4"]["aiplatform"] && local.mlops.llave_artifactregistry == var.llaves_cmek["us-east4"]["artifactregistry"]
+    error_message = "Con region = us-east4, MLOps debe usar las llaves de us-east4."
+  }
+
+  assert {
+    condition     = local.guardrails.llave_bigquery == var.llaves_cmek["us-east4"]["bigquery"]
+    error_message = "Con region = us-east4, el registro de peticiones debe usar la llave bigquery de us-east4."
+  }
+}
+
+run "guardrails_por_defecto" {
+  command = plan
+
+  assert {
+    condition     = local.guardrails.dias_retencion == 90
+    error_message = "El registro de peticiones debe guardarse 90 días por defecto."
+  }
+
+  assert {
+    condition     = local.guardrails.carpeta == "folders/555555555555"
+    error_message = "El piso de Model Armor debe aplicarse sobre la carpeta ai-sandbox."
+  }
+
+  assert {
+    condition     = local.guardrails.llave_bigquery == var.llaves_cmek["us-central1"]["bigquery"]
+    error_message = "El registro de peticiones debe usar la llave bigquery de la región principal."
+  }
+}
+
+run "retencion_configurable" {
+  command = plan
+
+  variables {
+    prompt_log_retention_days = 30
+  }
+
+  assert {
+    condition     = local.guardrails.dias_retencion == 30
+    error_message = "prompt_log_retention_days debe llegar al módulo de guardrails."
+  }
+}
+
+run "retencion_invalida_falla" {
+  command = plan
+
+  variables {
+    prompt_log_retention_days = 0
+  }
+
+  expect_failures = [var.prompt_log_retention_days]
+}
+
 run "contrato_de_salidas" {
   command = apply # con mock es simulado, no crea nada
 
@@ -256,6 +385,29 @@ run "contrato_de_salidas" {
   assert {
     condition     = toset(keys(output.gke)) == toset(["nombre", "region", "id"]) && output.gke.nombre == "redesaura-gke-gpu"
     error_message = "gke debe tener la forma { nombre, region, id }."
+  }
+
+  assert {
+    condition     = toset(keys(output.repositorios)) == toset(["docker", "kfp"]) && output.repositorios["docker"] != null
+    error_message = "repositorios debe tener la forma formato => ID, con docker y kfp."
+  }
+
+  assert {
+    condition = toset(keys(output.vertex)) == toset([
+      "metadata_store", "feature_store", "bucket_pipelines", "cuenta_pipelines",
+      "plantilla_model_armor", "piso_model_armor", "dataset_registro", "tabla_registro", "modelos_permitidos",
+    ])
+    error_message = "vertex debe exponer metadata store, feature store, pipelines, Model Armor, registro de peticiones y modelos permitidos."
+  }
+
+  assert {
+    condition     = output.vertex.tabla_registro == "bq://redesaura-ai-platform.redesaura_guardrails_registro.peticiones_respuestas"
+    error_message = "tabla_registro debe ser bq://<ai-platform>.<dataset>.peticiones_respuestas para los endpoints de 5-sandboxes."
+  }
+
+  assert {
+    condition     = output.vertex.plantilla_model_armor != null && output.vertex.bucket_pipelines == "redesaura-mlops-pipelines"
+    error_message = "vertex debe incluir la plantilla de Model Armor y el bucket de pipelines."
   }
 }
 
@@ -323,4 +475,20 @@ run "pool_con_minimo_negativo_falla" {
   }
 
   expect_failures = [var.gpu_node_pools]
+}
+
+run "sin_llave_de_vertex_falla" {
+  command = plan
+
+  variables {
+    llaves_cmek = {
+      us-central1 = {
+        storage  = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
+        bigquery = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+        compute  = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
+      }
+    }
+  }
+
+  expect_failures = [var.llaves_cmek]
 }
