@@ -19,16 +19,7 @@ locals {
       "roles/compute.orgFirewallPolicyAdmin",
       "roles/compute.orgSecurityResourceAdmin",
     ]
-    "3-networks" = [
-      "roles/compute.xpnAdmin",
-      "roles/compute.networkAdmin",
-      "roles/compute.securityAdmin",
-      "roles/dns.admin",
-      "roles/networkconnectivity.hubAdmin",
-      "roles/networkconnectivity.spokeAdmin",
-      "roles/servicenetworking.networksAdmin",
-      "roles/servicedirectory.editor",
-    ]
+    "3-networks"    = ["roles/compute.xpnAdmin", "roles/compute.networkAdmin", "roles/compute.securityAdmin"]
     "4-ai-platform" = ["roles/resourcemanager.projectCreator", "roles/aiplatform.admin", "roles/container.admin"]
     "5-sandboxes"   = ["roles/resourcemanager.projectCreator", "roles/billing.user"]
   }
