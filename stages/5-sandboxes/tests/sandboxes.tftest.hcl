@@ -275,8 +275,8 @@ run "iam_por_perfil" {
   }
 
   assert {
-    condition     = keys(google_project_iam_member.gke_compartido) == ["alfa/gcp-ai-alfa-ml@empresa.com"] && google_project_iam_member.gke_compartido["alfa/gcp-ai-alfa-ml@empresa.com"].project == "redesaura-ai-platform"
-    error_message = "Con gke-gpu los ingenieros ML usan el clúster compartido de ai-platform."
+    condition     = keys(google_project_iam_member.gke_compartido) == ["alfa/gcp-ai-alfa-ml@empresa.com"] && google_project_iam_member.gke_compartido["alfa/gcp-ai-alfa-ml@empresa.com"].project == "redesaura-ai-platform" && google_project_iam_member.gke_compartido["alfa/gcp-ai-alfa-ml@empresa.com"].role == "roles/container.clusterViewer"
+    error_message = "Con gke-gpu los ingenieros ML solo ven el clúster compartido; su namespace se da con RBAC de Kubernetes."
   }
 
   assert {

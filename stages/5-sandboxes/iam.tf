@@ -60,7 +60,8 @@ locals {
     { for n, e in local.equipos : "${n}/run" => local.agente_run[n] if contains(e.allowed_services, "agents") },
   )
 
-  # gke-gpu no crea un clúster por equipo: los ingenieros ML usan el compartido de ai-platform
+  # gke-gpu no crea un clúster por equipo: los ingenieros ML usan el compartido de ai-platform. Con
+  # clusterViewer obtienen credenciales por el endpoint DNS; el acceso a su namespace es RBAC de Kubernetes
   desarrolladores_gke = merge([
     for n, e in local.equipos : {
       for g in lookup(e.groups, "ingeniero_ml", []) : "${n}/${g}" => "group:${g}"
@@ -127,7 +128,7 @@ resource "google_project_iam_member" "gke_compartido" {
   for_each = local.desarrolladores_gke
 
   project = var.proyecto_ai_platform
-  role    = "roles/container.developer"
+  role    = "roles/container.clusterViewer"
   member  = each.value
 }
 
