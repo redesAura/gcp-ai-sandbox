@@ -1,0 +1,197 @@
+locals {
+  roles_nodos = [
+    "roles/logging.logWriter",
+    "roles/monitoring.metricWriter",
+    "roles/monitoring.viewer",
+    "roles/stackdriver.resourceMetadata.writer",
+    "roles/artifactregistry.reader",
+  ]
+
+  oauth_scopes = ["https://www.googleapis.com/auth/cloud-platform"]
+}
+
+resource "google_service_account" "nodos" {
+  project      = var.proyecto
+  account_id   = "${var.nombre}-nodos"
+  display_name = "Nodos de GKE ${var.nombre}"
+}
+
+resource "google_project_iam_member" "nodos" {
+  for_each = toset(local.roles_nodos)
+
+  project = var.proyecto
+  role    = each.value
+  member  = "serviceAccount:${google_service_account.nodos.email}"
+}
+
+resource "google_container_cluster" "cluster" {
+  #checkov:skip=CKV_GCP_12:Dataplane V2 aplica las NetworkPolicy; el bloque network_policy no se usa con ADVANCED_DATAPATH
+  #checkov:skip=CKV_GCP_24:PodSecurityPolicy ya no existe en GKE
+  #checkov:skip=CKV_GCP_65:Los grupos de Google para RBAC se configuran a nivel de organización
+  #checkov:skip=CKV_GCP_66:Binary Authorization queda fuera del alcance del sandbox
+  #checkov:skip=CKV_GCP_13:El certificado de cliente está deshabilitado por defecto; se entra con IAM
+  name     = var.nombre
+  project  = var.proyecto
+  location = var.region
+
+  network    = var.red
+  subnetwork = var.subred
+
+  remove_default_node_pool = true
+  initial_node_count       = 1
+  deletion_protection      = var.proteccion_borrado
+
+  datapath_provider           = "ADVANCED_DATAPATH"
+  enable_shielded_nodes       = true
+  enable_intranode_visibility = true
+  resource_labels             = var.etiquetas
+
+  ip_allocation_policy {
+    cluster_secondary_range_name  = var.rango_pods
+    services_secondary_range_name = var.rango_services
+  }
+
+  private_cluster_config {
+    enable_private_nodes    = true
+    enable_private_endpoint = true
+    master_ipv4_cidr_block  = var.rango_control_plane
+  }
+
+  master_authorized_networks_config {
+    dynamic "cidr_blocks" {
+      for_each = var.redes_autorizadas
+      content {
+        display_name = cidr_blocks.key
+        cidr_block   = cidr_blocks.value
+      }
+    }
+  }
+
+  workload_identity_config {
+    workload_pool = "${var.proyecto}.svc.id.goog"
+  }
+
+  database_encryption {
+    state    = "ENCRYPTED"
+    key_name = var.llave_compute
+  }
+
+  release_channel {
+    channel = var.canal_versiones
+  }
+
+  node_config {
+    service_account   = google_service_account.nodos.email
+    oauth_scopes      = local.oauth_scopes
+    boot_disk_kms_key = var.llave_compute
+
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+  }
+}
+
+resource "google_container_node_pool" "sistema" {
+  name     = "sistema"
+  project  = var.proyecto
+  location = var.region
+  cluster  = google_container_cluster.cluster.name
+
+  initial_node_count = 1
+
+  autoscaling {
+    total_min_node_count = 1
+    total_max_node_count = 3
+  }
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  node_config {
+    machine_type      = "e2-standard-4"
+    image_type        = "COS_CONTAINERD"
+    service_account   = google_service_account.nodos.email
+    oauth_scopes      = local.oauth_scopes
+    boot_disk_kms_key = var.llave_compute
+    labels            = var.etiquetas
+    resource_labels   = var.etiquetas
+
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+  }
+}
+
+resource "google_container_node_pool" "gpu" {
+  for_each = var.gpu_node_pools
+
+  name           = each.key
+  project        = var.proyecto
+  location       = var.region
+  cluster        = google_container_cluster.cluster.name
+  node_locations = each.value.zonas
+
+  initial_node_count = each.value.min
+
+  # Límites totales del pool, no por zona; ANY busca capacidad Spot en cualquier zona
+  autoscaling {
+    total_min_node_count = each.value.min
+    total_max_node_count = each.value.max
+    location_policy      = "ANY"
+  }
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  node_config {
+    machine_type      = each.value.machine_type
+    image_type        = "COS_CONTAINERD"
+    spot              = each.value.spot
+    service_account   = google_service_account.nodos.email
+    oauth_scopes      = local.oauth_scopes
+    boot_disk_kms_key = var.llave_compute
+    labels            = var.etiquetas
+    resource_labels   = var.etiquetas
+
+    dynamic "guest_accelerator" {
+      for_each = each.value.accelerator_type == null ? [] : [each.value]
+      content {
+        type  = guest_accelerator.value.accelerator_type
+        count = guest_accelerator.value.accelerator_count
+
+        gpu_driver_installation_config {
+          gpu_driver_version = "LATEST"
+        }
+      }
+    }
+
+    taint {
+      key    = "nvidia.com/gpu"
+      value  = "present"
+      effect = "NO_SCHEDULE"
+    }
+
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+  }
+}
