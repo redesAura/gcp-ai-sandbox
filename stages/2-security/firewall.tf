@@ -103,7 +103,7 @@ module "firewall" {
   source = "../../modules/firewall"
 
   nombre       = "${var.prefijo_empresa}-aisbx"
-  padre        = var.carpeta_ai_sandbox
+  padre        = "organizations/${var.org_id}"
   descripcion  = "Firewall jerárquico de ai-sandbox y common"
   asociaciones = local.asociaciones_firewall
   reglas       = merge({ for k, v in local.reglas_produccion : k => v if length(var.rangos_produccion) > 0 }, local.reglas_base)

@@ -30,7 +30,7 @@ Los módulos están en [`modules/kms`](../../modules/kms), [`modules/vpc-sc`](..
 | 1021 | egreso | allow | `dominios_permitidos` (PyPI, Hugging Face, GitHub, Anaconda) en 443 |
 | 65000 / 65001 | ingreso / egreso | deny | `0.0.0.0/0` |
 
-La política se asocia a las dos carpetas porque, con Shared VPC, las VMs de los proyectos de servicio usan redes de `net-hub` y Google evalúa las políticas jerárquicas de los ancestros del proyecto host (`common`), no las del proyecto de servicio. En la VPC del hub no hay VMs: el tráfico de on-premises por HA VPN y el reenvío de DNS hacia los resolvers de on-premises van por rangos internos y quedan delegados (`goto_next`) al firewall de la VPC.
+La política se crea a nivel organización para poder asociarla a dos carpetas hermanas, y se asocia a las dos porque, con Shared VPC, las VMs de los proyectos de servicio usan redes de `net-hub` y Google evalúa las políticas jerárquicas de los ancestros del proyecto host (`common`), no las del proyecto de servicio. En la VPC del hub no hay VMs: el tráfico de on-premises por HA VPN y el reenvío de DNS hacia los resolvers de on-premises van por rangos internos y quedan delegados (`goto_next`) al firewall de la VPC.
 
 La prioridad identifica a cada regla dentro de la política, así que no puede repetirse ni siquiera entre ingreso y egreso: ingreso usa números pares y egreso el siguiente impar. El módulo `firewall` lo valida.
 
