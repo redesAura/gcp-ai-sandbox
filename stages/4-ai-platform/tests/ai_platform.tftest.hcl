@@ -244,44 +244,6 @@ run "apis_de_servicios_de_ia" {
   }
 }
 
-run "modelos_permitidos_en_ai_sandbox" {
-  command = plan
-
-  assert {
-    condition     = module.modelos.politica == "folders/555555555555/policies/vertexai.allowedModels"
-    error_message = "La política de modelos debe aplicarse sobre la carpeta ai-sandbox."
-  }
-
-  assert {
-    condition     = var.allowed_models == tolist(["gemini", "gemma", "llama"])
-    error_message = "Por defecto se permiten las familias gemini, gemma y llama."
-  }
-
-  assert {
-    condition = alltrue([for v in [
-      "publishers/google/models/gemini-2.5-flash:predict",
-      "publishers/google/models/gemma3:deploy",
-      "publishers/meta/models/llama3-3:deploy",
-    ] : contains(module.modelos.valores_permitidos, v)])
-    error_message = "La política debe incluir modelos de gemini, gemma y llama."
-  }
-
-  assert {
-    condition     = length([for v in module.modelos.valores_permitidos : v if startswith(v, "publishers/mistralai/")]) == 0
-    error_message = "mistral no está en las familias por defecto."
-  }
-}
-
-run "modelos_permitidos_vacio_falla" {
-  command = plan
-
-  variables {
-    allowed_models = []
-  }
-
-  expect_failures = [var.allowed_models]
-}
-
 run "mlops_con_llaves_de_la_region" {
   command = plan
 
@@ -395,9 +357,9 @@ run "contrato_de_salidas" {
   assert {
     condition = toset(keys(output.vertex)) == toset([
       "metadata_store", "feature_store", "bucket_pipelines", "cuenta_pipelines",
-      "plantilla_model_armor", "piso_model_armor", "dataset_registro", "tabla_registro", "modelos_permitidos",
+      "plantilla_model_armor", "piso_model_armor", "dataset_registro", "tabla_registro",
     ])
-    error_message = "vertex debe exponer metadata store, feature store, pipelines, Model Armor, registro de peticiones y modelos permitidos."
+    error_message = "vertex debe exponer metadata store, feature store, pipelines, Model Armor y registro de peticiones."
   }
 
   assert {

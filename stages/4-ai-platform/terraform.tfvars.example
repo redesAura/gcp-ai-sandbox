@@ -71,8 +71,5 @@ gpu_node_pools = {
 escritores_raw   = [] # por ejemplo ["serviceAccount:ingesta@redesaura-ai-data.iam.gserviceaccount.com"]
 lectores_curated = []
 
-# Familias de Model Garden permitidas en ai-sandbox; un modelo nuevo requiere revisión de licencia y seguridad
-allowed_models = ["gemini", "gemma", "llama"]
-
 # Días que se guarda el registro de peticiones y respuestas en BigQuery
 prompt_log_retention_days = 90

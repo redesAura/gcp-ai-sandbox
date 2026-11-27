@@ -145,17 +145,6 @@ variable "gpu_node_pools" {
   }
 }
 
-variable "allowed_models" {
-  description = "Familias de modelos de Model Garden permitidas en ai-sandbox (gemini, gemma, llama, mistral) o valores publishers/<editor>/models/<modelo>:<acción>"
-  type        = list(string)
-  default     = ["gemini", "gemma", "llama"]
-
-  validation {
-    condition     = length(var.allowed_models) > 0
-    error_message = "allowed_models no puede estar vacía: la política bloquearía todos los modelos."
-  }
-}
-
 variable "prompt_log_retention_days" {
   description = "Días que se guarda el registro de peticiones y respuestas de los modelos"
   type        = number

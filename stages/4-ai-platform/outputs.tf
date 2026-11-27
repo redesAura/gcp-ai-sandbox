@@ -37,6 +37,5 @@ output "vertex" {
     piso_model_armor      = module.guardrails.piso_model_armor
     dataset_registro      = module.guardrails.dataset_registro
     tabla_registro        = module.guardrails.tabla_registro
-    modelos_permitidos    = module.modelos.valores_permitidos
   }
 }
