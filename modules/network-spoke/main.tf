@@ -159,7 +159,7 @@ resource "google_compute_firewall" "deny_sandbox_a_datos" {
   direction          = "INGRESS"
   priority           = 910
   source_ranges      = var.rangos_sandboxes
-  destination_ranges = [for n in var.subredes_sin_acceso_sandbox : var.subredes[n].cidr]
+  destination_ranges = flatten([for n in var.subredes_sin_acceso_sandbox : concat([var.subredes[n].cidr], values(var.subredes[n].rangos_secundarios))])
 
   deny {
     protocol = "all"

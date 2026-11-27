@@ -197,6 +197,38 @@ run "sandboxes_aislados" {
   }
 }
 
+run "sandboxes_llegan_a_plataforma_y_psa" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for c in ["10.10.32.0/22", "10.10.64.0/19", "10.10.36.0/22", "10.20.32.0/22", "10.10.16.0/20"] :
+      !contains(google_compute_firewall.deny_sandbox_a_datos[0].destination_ranges, c)
+    ])
+    error_message = "Los sandboxes deben seguir llegando a la plataforma (GKE) y a PSA (Vector Search)."
+  }
+}
+
+run "deny_a_datos_incluye_rangos_secundarios" {
+  command = plan
+
+  variables {
+    subredes = {
+      snet-ai-platform-usc1 = { region = "us-central1", cidr = "10.10.32.0/22" }
+      snet-ai-data-usc1 = {
+        region             = "us-central1"
+        cidr               = "10.10.44.0/24"
+        rangos_secundarios = { dataflow-usc1 = "10.10.46.0/24" }
+      }
+    }
+  }
+
+  assert {
+    condition     = google_compute_firewall.deny_sandbox_a_datos[0].destination_ranges == toset(["10.10.44.0/24", "10.10.46.0/24"])
+    error_message = "El deny hacia datos debe cubrir también los rangos secundarios de la subred."
+  }
+}
+
 run "sin_bloque_de_sandboxes_no_hay_deny" {
   command = plan
 
