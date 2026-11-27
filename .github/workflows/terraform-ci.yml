@@ -18,6 +18,7 @@ jobs:
           - stages/1-org
           - stages/2-security
           - stages/3-networks
+          - stages/4-ai-platform
           - modules/kms
           - modules/vpc-sc
           - modules/firewall
