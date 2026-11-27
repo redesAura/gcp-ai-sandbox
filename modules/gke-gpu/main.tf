@@ -26,10 +26,9 @@ resource "google_project_iam_member" "nodos" {
 
 resource "google_container_cluster" "cluster" {
   #checkov:skip=CKV_GCP_12:Dataplane V2 aplica las NetworkPolicy; el bloque network_policy no se usa con ADVANCED_DATAPATH
-  #checkov:skip=CKV_GCP_24:PodSecurityPolicy ya no existe en GKE
   #checkov:skip=CKV_GCP_65:Los grupos de Google para RBAC se configuran a nivel de organización
   #checkov:skip=CKV_GCP_66:Binary Authorization queda fuera del alcance del sandbox
-  #checkov:skip=CKV_GCP_13:El certificado de cliente está deshabilitado por defecto; se entra con IAM
+  #checkov:skip=CKV_GCP_21:Las etiquetas llegan por variable y su validación exige las obligatorias
   name     = var.nombre
   project  = var.proyecto
   location = var.region
@@ -78,6 +77,12 @@ resource "google_container_cluster" "cluster" {
 
   release_channel {
     channel = var.canal_versiones
+  }
+
+  master_auth {
+    client_certificate_config {
+      issue_client_certificate = false
+    }
   }
 
   node_config {
