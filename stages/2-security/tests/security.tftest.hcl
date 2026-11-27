@@ -490,3 +490,17 @@ run "carpeta_common_invalida_falla" {
 
   expect_failures = [var.carpeta_common]
 }
+
+run "sink_de_auditoria_entra_al_perimetro" {
+  command = plan
+
+  assert {
+    condition     = local.reglas_ingreso["sink-auditoria"].identidades == ["serviceAccount:service-org-123456789012@gcp-sa-logging.iam.gserviceaccount.com"]
+    error_message = "El sink de auditoría de la organización debe poder escribir en el proyecto logging."
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["sink-auditoria"].servicios == ["logging.googleapis.com"] && local.reglas_ingreso["sink-auditoria"].recursos_destino == ["projects/777777777777"]
+    error_message = "La regla del sink solo debe abrir Cloud Logging hacia el proyecto logging."
+  }
+}
