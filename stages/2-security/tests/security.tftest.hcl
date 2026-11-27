@@ -157,6 +157,25 @@ run "perimetro_sin_storage_falla" {
   expect_failures = [var.servicios_restringidos]
 }
 
+run "vpc_alcanza_apis_de_identidad" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for s in ["RESTRICTED-SERVICES", "iamcredentials.googleapis.com", "sts.googleapis.com", "containerfilesystem.googleapis.com"] : contains(var.servicios_accesibles_vpc, s)])
+    error_message = "Desde la VPC deben alcanzarse los servicios restringidos y las APIs de identidad e imágenes que usan las cargas."
+  }
+}
+
+run "vpc_sin_servicios_restringidos_falla" {
+  command = plan
+
+  variables {
+    servicios_accesibles_vpc = ["sts.googleapis.com"]
+  }
+
+  expect_failures = [var.servicios_accesibles_vpc]
+}
+
 run "access_policy_existente" {
   command = plan
 

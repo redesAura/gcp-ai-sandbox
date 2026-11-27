@@ -189,6 +189,26 @@ variable "servicios_restringidos" {
   }
 }
 
+variable "servicios_accesibles_vpc" {
+  description = "APIs que se pueden llamar desde las redes del perímetro: los servicios restringidos más los que usan las cargas para autenticarse, administrar y reportar"
+  type        = list(string)
+  default = [
+    "RESTRICTED-SERVICES",
+    "iamcredentials.googleapis.com",
+    "sts.googleapis.com",
+    "oslogin.googleapis.com",
+    "cloudresourcemanager.googleapis.com",
+    "serviceusage.googleapis.com",
+    "containerfilesystem.googleapis.com",
+    "cloudtrace.googleapis.com",
+  ]
+
+  validation {
+    condition     = contains(var.servicios_accesibles_vpc, "RESTRICTED-SERVICES") && alltrue([for s in var.servicios_accesibles_vpc : s == "RESTRICTED-SERVICES" || endswith(s, ".googleapis.com")])
+    error_message = "Debe incluir RESTRICTED-SERVICES y el resto deben ser APIs <nombre>.googleapis.com."
+  }
+}
+
 variable "rangos_internos" {
   description = "Rangos privados de la Shared VPC y de on-premises"
   type        = list(string)
