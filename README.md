@@ -17,7 +17,10 @@ gcp-ai-sandbox/
 │   └── adr/                      # registros de decisiones de arquitectura (ADRs)
 ├── modules/                      # módulos reutilizables de Terraform
 │   ├── firewall/                 # política de firewall jerárquica
+│   ├── hybrid-connectivity/      # HA VPN hacia on-premises
 │   ├── kms/                      # key rings y llaves CMEK por región
+│   ├── network-hub/              # VPC hub, NCC, DNS privado
+│   ├── network-spoke/            # VPC spoke, PSA, PSC, Cloud NAT
 │   └── vpc-sc/                   # access policy, access level y perímetro de VPC-SC
 ├── policies/                     # políticas como código (sprints posteriores)
 ├── tests/                        # pruebas compartidas (sprints posteriores)
@@ -30,7 +33,7 @@ gcp-ai-sandbox/
     └── 5-sandboxes/              # un sandbox por equipo (teams/)
 ```
 
-Cada etapa tiene su propio `versions.tf` (Terraform `>= 1.9.0, < 2.0.0`, proveedores `google` y `google-beta` `~> 6.0`) y su `.terraform.lock.hcl` versionado. Por ahora `0-bootstrap`, `1-org` y `2-security` tienen recursos y pruebas; las demás etapas se implementan en los siguientes sprints. Los módulos de `modules/` tienen sus propias pruebas en `tests/`.
+Cada etapa tiene su propio `versions.tf` (Terraform `>= 1.9.0, < 2.0.0`, proveedores `google` y `google-beta` `~> 6.0`) y su `.terraform.lock.hcl` versionado. Por ahora las etapas `0-bootstrap` a `3-networks` tienen recursos y pruebas; las demás se implementan en los siguientes sprints. Cada módulo de `modules/` tiene sus pruebas en su propia carpeta `tests/`. Los valores que una etapa toma de otra están en [`docs/contratos-entre-etapas.md`](docs/contratos-entre-etapas.md).
 
 Los recursos usan el prefijo `redesaura` (por ejemplo `redesaura-seed` y `redesaura-tfstate`). Va en minúsculas porque Google Cloud no acepta mayúsculas en IDs de proyecto ni nombres de bucket.
 
@@ -72,11 +75,9 @@ terraform providers lock -platform=darwin_arm64 -platform=darwin_amd64 -platform
 El workflow `.github/workflows/terraform-ci.yml` corre en cada pull request a `main`, sin secretos de Google:
 
 1. `terraform fmt -check -recursive` en cada directorio de la matriz
-2. `terraform init -backend=false`, `validate` y `test` en cada directorio de la matriz (hoy: `stages/0-bootstrap`, `stages/1-org`, `stages/2-security`, `modules/kms`, `modules/vpc-sc` y `modules/firewall`)
+2. `terraform init -backend=false`, `validate` y `test` en cada directorio de la matriz (cada etapa con recursos y cada módulo)
 3. `tflint` en cada directorio de la matriz
-4. `checkov` sobre todo el repositorio menos `stages/3-networks`; los hallazgos que no aplican se justifican en el recurso con `#checkov:skip=<ID>:<razón>`
-
-`stages/3-networks` queda fuera de `fmt`, `tflint` y `checkov` mientras siga siendo la copia sin adaptar del template: sus enlaces simbólicos rotos hacen fallar `terraform fmt -check -recursive` desde la raíz. Al adaptarla hay que agregarla a la matriz y quitar la excepción.
+4. `checkov` sobre todo el repositorio; los hallazgos que no aplican se justifican en el recurso con `#checkov:skip=<ID>:<razón>`
 
 ## Cómo contribuir
 
@@ -103,9 +104,6 @@ Después abre el pull request en GitHub, espera a que el pipeline esté en verde
 
 ## Código de terceros
 
-`1-org` adapta partes de [terraform-example-foundation](https://github.com/terraform-google-modules/terraform-example-foundation) (Google LLC, licencia Apache-2.0), versión `v7.0.0`. `3-networks` contiene código copiado **sin adaptar** del mismo template. Los encabezados de licencia originales se conservan en cada archivo. El origen exacto de cada archivo, la versión y el aviso de atribución están en:
+`1-org` adapta partes de [terraform-example-foundation](https://github.com/terraform-google-modules/terraform-example-foundation) (Google LLC, licencia Apache-2.0), versión `v7.0.0`. Los archivos adaptados conservan el encabezado de licencia original y la nota "Modificado por redesAura"; el texto completo de la licencia está en [`stages/1-org/LICENSE-terraform-example-foundation.txt`](stages/1-org/LICENSE-terraform-example-foundation.txt).
 
-- [`stages/1-org/LICENSE-terraform-example-foundation.txt`](stages/1-org/LICENSE-terraform-example-foundation.txt) (los archivos adaptados llevan el encabezado original y la nota "Modificado por redesAura")
-- [`stages/3-networks/TEMPLATE_SOURCE.md`](stages/3-networks/TEMPLATE_SOURCE.md)
-
-El código de `3-networks` todavía no está adaptado ni validado contra este repositorio. La etapa `2-security` ya no usa la copia del template: se reemplazó por código propio.
+Las demás etapas y módulos son código propio. Las decisiones que tomamos donde el reto era ambiguo están en [`decisions.md`](decisions.md).
