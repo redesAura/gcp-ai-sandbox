@@ -120,7 +120,7 @@ variable "bloque_sandboxes" {
 }
 
 variable "gpu_node_pools" {
-  description = "Node pools de GPU del clúster compartido; escalan desde min (0 por defecto) hasta max nodos"
+  description = "Node pools de GPU del clúster compartido; escalan desde min (0 por defecto) hasta max nodos. Sin zonas usan las zonas con L4 de la región"
   type = map(object({
     machine_type      = string
     accelerator_type  = optional(string)

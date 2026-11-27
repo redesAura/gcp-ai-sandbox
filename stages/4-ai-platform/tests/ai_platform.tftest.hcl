@@ -217,6 +217,40 @@ run "pools_gpu_por_defecto" {
   }
 }
 
+run "pools_gpu_en_zonas_con_l4" {
+  command = plan
+
+  variables {
+    gpu_node_pools = {
+      l4   = { machine_type = "g2-standard-8", accelerator_type = "nvidia-l4", max = 8 }
+      h100 = { machine_type = "a3-highgpu-8g", accelerator_type = "nvidia-h100-80gb", accelerator_count = 8, max = 1, zonas = ["us-central1-a"] }
+    }
+  }
+
+  assert {
+    condition     = toset(local.gpu_node_pools["l4"].zonas) == toset(["us-central1-a", "us-central1-b", "us-central1-c"])
+    error_message = "Un pool sin zonas debe fijarse a las zonas con L4 de us-central1."
+  }
+
+  assert {
+    condition     = local.gpu_node_pools["h100"].zonas == tolist(["us-central1-a"])
+    error_message = "Un pool con zonas propias debe conservarlas."
+  }
+}
+
+run "pools_gpu_en_zonas_con_l4_region_alterna" {
+  command = plan
+
+  variables {
+    region = "us-east4"
+  }
+
+  assert {
+    condition     = toset(local.gpu_node_pools["l4"].zonas) == toset(["us-east4-a", "us-east4-c"])
+    error_message = "En us-east4 el pool l4 debe usar las zonas con L4 (a y c)."
+  }
+}
+
 run "pool_sin_spot_explicito_queda_spot" {
   command = plan
 

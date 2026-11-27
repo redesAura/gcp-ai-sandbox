@@ -1,6 +1,18 @@
 locals {
   subred_gke = "snet-ai-platform-${local.sufijo_region}"
 
+  # Zonas con L4 por región; se usan en los pools sin zonas propias
+  zonas_gpu = {
+    us-central1 = ["us-central1-a", "us-central1-b", "us-central1-c"]
+    us-east4    = ["us-east4-a", "us-east4-c"]
+  }
+
+  gpu_node_pools = {
+    for nombre, p in var.gpu_node_pools : nombre => merge(p, {
+      zonas = p.zonas != null ? p.zonas : local.zonas_gpu[var.region]
+    })
+  }
+
   gke = {
     subred              = var.subredes[local.subred_gke].self_link
     rango_pods          = "gke-pods-${local.sufijo_region}"
@@ -27,7 +39,7 @@ module "gke" {
   rango_control_plane = local.gke.rango_control_plane
   redes_autorizadas   = local.gke.redes_autorizadas
   llave_compute       = local.llaves["compute"]
-  gpu_node_pools      = var.gpu_node_pools
+  gpu_node_pools      = local.gpu_node_pools
   etiquetas           = local.etiquetas
 
   depends_on = [module.proyecto]
