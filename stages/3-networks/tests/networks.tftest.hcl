@@ -130,8 +130,13 @@ run "vpn_encendida" {
   }
 
   assert {
-    condition     = alltrue([for r in ["10.10.32.0/22", "10.10.64.0/19", "10.20.32.0/22", "10.10.44.0/24", "10.10.16.0/20", "199.36.153.4/30", "35.199.192.0/19"] : contains(keys(local.rangos_anunciados), r)])
-    error_message = "La VPN debe anunciar la plataforma, datos, PSA, el VIP restricted y el rango de Cloud DNS."
+    condition     = alltrue([for r in ["10.10.32.0/22", "10.10.64.0/19", "10.20.32.0/22", "10.10.44.0/24", "199.36.153.4/30", "35.199.192.0/19"] : contains(keys(local.rangos_anunciados), r)])
+    error_message = "La VPN debe anunciar la plataforma, datos, el VIP restricted y el rango de Cloud DNS."
+  }
+
+  assert {
+    condition     = !contains(keys(local.rangos_anunciados), "10.10.16.0/20")
+    error_message = "La VPN no debe anunciar el rango PSA: on-premises no tiene camino hacia él a través de NCC."
   }
 
   assert {
