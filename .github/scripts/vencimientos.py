@@ -65,7 +65,11 @@ def main():
     reglas = reglas_codeowners(pathlib.Path(".github/CODEOWNERS"))
 
     salida = []
-    for archivo in sorted(carpeta.glob("*.yaml")) + sorted(carpeta.glob("*.yml")):
+    # 5-sandboxes solo lee .yaml y la política rechaza .yml
+    for archivo in sorted(carpeta.glob("*.yml")):
+        print(f"{archivo}: se ignora, los archivos de equipo usan la extensión .yaml", file=sys.stderr)
+
+    for archivo in sorted(carpeta.glob("*.yaml")):
         datos = yaml.safe_load(archivo.read_text()) or {}
         expira = fecha(datos["expires"])
         dias = (expira - hoy).days

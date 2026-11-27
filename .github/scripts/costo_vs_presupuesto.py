@@ -26,7 +26,7 @@ def main():
                 costos[m.group(1)] = costos.get(m.group(1), 0.0) + float(r["monthlyCost"])
 
     excedidos = 0
-    for archivo in sorted(carpeta.glob("*.yaml")) + sorted(carpeta.glob("*.yml")):
+    for archivo in sorted(carpeta.glob("*.yaml")):
         datos = yaml.safe_load(archivo.read_text()) or {}
         equipo = datos.get("team", archivo.stem)
         presupuesto = float(datos.get("monthly_budget_usd", 0))

@@ -9,6 +9,7 @@ gpu_quota:
 accelerator_approval: "CUOTA-1234"
 allowed_services: [workbench, vertex-training, vertex-endpoints, vector-search, agents, gke-gpu]
 data_access: [curated/ventas, curated/clientes_anon]
+data_approval: "DATOS-77"
 groups:
   cientifico_datos: [gcp-ai-alfa-ds@empresa.com]
   ingeniero_ml: [gcp-ai-alfa-ml@empresa.com]

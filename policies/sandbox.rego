@@ -12,7 +12,7 @@ required_keys := ["team", "owner_group", "expires", "monthly_budget_usd", "subne
 
 teams := [f | some f in input; is_object(f.contents)]
 
-file_team(path) := trim_suffix(trim_suffix(base, ".yaml"), ".yml") if {
+file_team(path) := trim_suffix(base, ".yaml") if {
 	parts := split(path, "/")
 	base := parts[count(parts) - 1]
 }
@@ -22,6 +22,12 @@ present(c, key) if object.get(c, key, null) != null
 valid_email(s) if {
 	is_string(s)
 	regex.match(`^[^@\s]+@[^@\s]+\.[^@\s]+$`, s)
+}
+
+# Mismo formato que acepta 5-sandboxes: minúsculas, para la etiqueta owner del proyecto
+valid_owner_group(s) if {
+	is_string(s)
+	regex.match(`^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$`, s)
 }
 
 valid_date(e) if {
@@ -45,6 +51,7 @@ non_negative_int(n) if {
 valid_budget(b) if {
 	is_number(b)
 	b > 0
+	b == round(b)
 }
 
 approved(c) if {
@@ -56,6 +63,12 @@ deny contains msg if {
 	some f in input
 	not is_object(f.contents)
 	msg := sprintf("%s: el archivo debe ser un mapa YAML", [f.path])
+}
+
+deny contains msg if {
+	some f in input
+	not endswith(f.path, ".yaml")
+	msg := sprintf("%s: los archivos de equipo usan la extensión .yaml (5-sandboxes no lee .yml)", [f.path])
 }
 
 deny contains msg if {
@@ -75,8 +88,8 @@ deny contains msg if {
 deny contains msg if {
 	some f in teams
 	present(f.contents, "team")
-	not regex.match(`^[a-z0-9-]{2,13}$`, sprintf("%v", [f.contents.team]))
-	msg := sprintf("%s: team debe tener de 2 a 13 caracteres [a-z0-9-]", [f.path])
+	not regex.match(`^[a-z][a-z0-9-]{0,11}[a-z0-9]$`, sprintf("%v", [f.contents.team]))
+	msg := sprintf("%s: team debe tener de 2 a 13 caracteres [a-z0-9-], empezar con letra y no terminar en guion", [f.path])
 }
 
 deny contains msg if {
@@ -89,8 +102,8 @@ deny contains msg if {
 deny contains msg if {
 	some f in teams
 	present(f.contents, "owner_group")
-	not valid_email(f.contents.owner_group)
-	msg := sprintf("%s: owner_group debe ser un correo de grupo", [f.path])
+	not valid_owner_group(f.contents.owner_group)
+	msg := sprintf("%s: owner_group debe ser un correo de grupo en minúsculas", [f.path])
 }
 
 deny contains msg if {
@@ -112,7 +125,7 @@ deny contains msg if {
 	some f in teams
 	present(f.contents, "monthly_budget_usd")
 	not valid_budget(f.contents.monthly_budget_usd)
-	msg := sprintf("%s: monthly_budget_usd debe ser un número mayor que 0", [f.path])
+	msg := sprintf("%s: monthly_budget_usd debe ser un entero mayor que 0", [f.path])
 }
 
 deny contains msg if {
@@ -185,6 +198,15 @@ deny contains msg if {
 
 deny contains msg if {
 	some f in teams
+	v := f.contents.gpu_quota.tpu
+	non_negative_int(v)
+	v > 0
+	not v in data.tpu_sizes
+	msg := sprintf("%s: gpu_quota.tpu debe ser un tamaño de TPU v5e: %v", [f.path, concat(", ", [sprintf("%v", [t]) | some t in data.tpu_sizes])])
+}
+
+deny contains msg if {
+	some f in teams
 	present(f.contents, "accelerator_approval")
 	not is_string(f.contents.accelerator_approval)
 	msg := sprintf("%s: accelerator_approval debe ser texto (ticket o referencia de aprobación)", [f.path])
@@ -208,8 +230,46 @@ deny contains msg if {
 deny contains msg if {
 	some f in teams
 	some d in f.contents.data_access
-	not startswith(sprintf("%v", [d]), "curated/")
-	msg := sprintf("%s: data_access solo admite rutas curated/: %v", [f.path, d])
+	not valid_data_path(d)
+	msg := sprintf("%s: data_access solo admite rutas curated/<carpeta>: %v", [f.path, d])
+}
+
+# Mismo formato que acepta 5-sandboxes
+valid_data_path(d) if {
+	is_string(d)
+	regex.match(`^curated/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$`, d)
+}
+
+sensitive(d) if {
+	some p in data.sensitive_prefixes
+	prefix := trim_suffix(p, "/")
+	d == prefix
+}
+
+sensitive(d) if {
+	some p in data.sensitive_prefixes
+	startswith(d, concat("", [trim_suffix(p, "/"), "/"]))
+}
+
+data_approved(c) if {
+	is_string(c.data_approval)
+	trim_space(c.data_approval) != ""
+}
+
+deny contains msg if {
+	some f in teams
+	some d in f.contents.data_access
+	is_string(d)
+	sensitive(d)
+	not data_approved(f.contents)
+	msg := sprintf("%s: data_access %v es sensible y requiere data_approval", [f.path, d])
+}
+
+deny contains msg if {
+	some f in teams
+	present(f.contents, "data_approval")
+	not is_string(f.contents.data_approval)
+	msg := sprintf("%s: data_approval debe ser texto (referencia de la aprobación del dueño de los datos)", [f.path])
 }
 
 deny contains msg if {

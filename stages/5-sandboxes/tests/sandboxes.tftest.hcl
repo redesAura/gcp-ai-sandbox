@@ -282,6 +282,11 @@ run "acceso_a_datos_solo_curated" {
   }
 
   assert {
+    condition     = local.equipos["alfa"].data_approval == "DATOS-77" && local.equipos["beta"].data_approval == ""
+    error_message = "data_approval (aprobación de datos sensibles que exige la política) se acepta en el archivo de equipo."
+  }
+
+  assert {
     condition     = length([for k in keys(google_storage_bucket_iam_member.curated) : k if startswith(k, "beta/")]) == 0
     error_message = "Un equipo sin data_access no recibe acceso a curated."
   }
@@ -534,6 +539,26 @@ run "campos_faltantes_y_raw_fallan" {
 
   variables {
     directorio_equipos = "tests/equipos/sin_campos"
+  }
+
+  expect_failures = [terraform_data.archivo_equipo]
+}
+
+run "owner_group_en_mayusculas_falla" {
+  command = plan
+
+  variables {
+    directorio_equipos = "tests/equipos/owner_mayusculas"
+  }
+
+  expect_failures = [terraform_data.archivo_equipo]
+}
+
+run "tamano_de_tpu_invalido_falla_aun_sin_aprobacion" {
+  command = plan
+
+  variables {
+    directorio_equipos = "tests/equipos/tpu_tamano"
   }
 
   expect_failures = [terraform_data.archivo_equipo]

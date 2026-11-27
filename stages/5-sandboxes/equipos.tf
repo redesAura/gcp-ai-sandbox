@@ -19,6 +19,7 @@ locals {
       accelerator_approval = try(coalesce(tostring(a.accelerator_approval), ""), "")
       allowed_services     = try([for s in a.allowed_services : tostring(s)], [])
       data_access          = try([for d in a.data_access : tostring(d)], [])
+      data_approval        = try(coalesce(tostring(a.data_approval), ""), "")
       groups               = try({ for p, g in a.groups : p => [for x in g : tostring(x)] }, {})
       faltantes            = [for c in ["team", "owner_group", "expires", "subnet_index"] : c if try(a[c], null) == null]
     }
@@ -32,6 +33,9 @@ locals {
 
   # Una cuota de TPU solo crea la VM si viene con aprobación
   con_tpu = { for n, e in local.equipos : n => lookup(e.gpu_quota, "tpu", 0) > 0 && e.accelerator_approval != "" }
+
+  # Igual a tpu_sizes de policies/data.yaml
+  tamanos_tpu = [1, 4, 8, 16, 32, 64, 128, 256]
 
   servicios_validos = ["workbench", "vertex-training", "vertex-endpoints", "vector-search", "gke-gpu", "agents"]
 }
@@ -49,13 +53,13 @@ resource "terraform_data" "archivo_equipo" {
     }
 
     precondition {
-      condition     = each.value.team == each.key && can(regex("^[a-z0-9-]{2,13}$", each.key))
-      error_message = "teams/${each.key}.yaml: team debe ser igual al nombre del archivo y tener de 2 a 13 caracteres [a-z0-9-]."
+      condition     = each.value.team == each.key && can(regex("^[a-z][a-z0-9-]{0,11}[a-z0-9]$", each.key))
+      error_message = "teams/${each.key}.yaml: team debe ser igual al nombre del archivo, tener de 2 a 13 caracteres [a-z0-9-], empezar con letra y no terminar en guion."
     }
 
     precondition {
-      condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$", each.value.owner_group))
-      error_message = "teams/${each.key}.yaml: owner_group debe ser un correo."
+      condition     = can(regex("^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$", each.value.owner_group))
+      error_message = "teams/${each.key}.yaml: owner_group debe ser un correo en minúsculas."
     }
 
     precondition {
@@ -94,7 +98,7 @@ resource "terraform_data" "archivo_equipo" {
     }
 
     precondition {
-      condition     = !local.con_tpu[each.key] || contains([1, 4, 8, 16, 32, 64, 128, 256], lookup(each.value.gpu_quota, "tpu", 0))
+      condition     = lookup(each.value.gpu_quota, "tpu", 0) == 0 || contains(local.tamanos_tpu, lookup(each.value.gpu_quota, "tpu", 0))
       error_message = "teams/${each.key}.yaml: la cuota de TPU debe ser un tamaño de v5e: 1, 4, 8, 16, 32, 64, 128 o 256."
     }
   }

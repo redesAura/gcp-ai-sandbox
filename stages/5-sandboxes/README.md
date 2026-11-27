@@ -6,7 +6,7 @@ Se aplica con la cuenta `sa-5-sandboxes` que crea `0-bootstrap`, y el estado viv
 
 ## Cómo pide un equipo su sandbox
 
-Con un PR que agrega su archivo en `teams/`. El paso a paso, quién aprueba y los límites están en [`teams/README.md`](teams/README.md); el formato, en el [contrato](../../docs/contratos-entre-etapas.md#archivo-de-equipo). Las políticas de `policies/` revisan el archivo en el PR y esta etapa lo vuelve a validar antes de aplicar (`terraform_data.archivo_equipo`): campos obligatorios, `team` igual al nombre del archivo, fecha `AAAA-MM-DD`, presupuesto entero mayor que 0, `subnet_index` de 0 a 31 y sin repetir, servicios y perfiles válidos y `data_access` solo con rutas `curated/`.
+Con un PR que agrega su archivo en `teams/`. El paso a paso, quién aprueba y los límites están en [`teams/README.md`](teams/README.md); el formato, en el [contrato](../../docs/contratos-entre-etapas.md#archivo-de-equipo). Las políticas de `policies/` revisan el archivo en el PR y esta etapa lo vuelve a validar antes de aplicar (`terraform_data.archivo_equipo`): campos obligatorios, `team` igual al nombre del archivo (`^[a-z][a-z0-9-]{0,11}[a-z0-9]$`), `owner_group` como correo en minúsculas, fecha `AAAA-MM-DD`, presupuesto entero mayor que 0, `subnet_index` de 0 a 31 y sin repetir, servicios y perfiles válidos, `data_access` solo con rutas `curated/<carpeta>` y la cuota de TPU como tamaño de v5e. Solo se leen archivos `.yaml`. La aprobación de datos sensibles (`data_approval` contra `sensitive_prefixes`) solo la revisa la política; la etapa acepta el campo. Los modelos de `models` son informativos: los hace cumplir la política de organización que aplica 1-org.
 
 ## Qué se crea por equipo
 

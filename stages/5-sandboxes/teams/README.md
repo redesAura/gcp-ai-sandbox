@@ -12,7 +12,7 @@ Cada archivo `<equipo>.yaml` de esta carpeta es un sandbox. `5-sandboxes` crea u
 
 2. El líder crea una rama, agrega `stages/5-sandboxes/teams/<equipo>.yaml` y abre un PR contra `main`. El nombre del archivo tiene que ser igual a `team`. Para elegir `subnet_index`, toma un número de 0 a 31 que no use otro archivo.
 3. El PR corre solo:
-   - las políticas (`policies/`): fecha de expiración futura, presupuesto, cuotas de GPU, servicios, modelos y que `data_access` solo tenga rutas `curated/`;
+   - las políticas (`policies/`): fecha de expiración futura, presupuesto, cuotas de GPU, servicios, modelos (informativo) y que `data_access` solo tenga rutas `curated/<carpeta>`, con `data_approval` si alguna está bajo un prefijo sensible de `policies/data.yaml`;
    - el plan de `5-sandboxes` con la estimación de Infracost publicada como comentario. Si el costo fijo estimado del sandbox supera `monthly_budget_usd`, el PR queda bloqueado.
 4. Lo aprueba el líder del equipo (dueño del archivo en CODEOWNERS). No hace falta plataforma, salvo que el PR toque otros archivos.
 5. Al hacer merge, el apply crea el proyecto.

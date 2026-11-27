@@ -70,18 +70,28 @@ test_team_format_rejected if {
 	denied(with_fields({"team": "a"}), "2 a 13 caracteres")
 	denied(with_fields({"team": "analitica-avanzada"}), "2 a 13 caracteres")
 	denied(with_fields({"team": "ana_litica"}), "2 a 13 caracteres")
+	denied(with_fields({"team": "1analitica"}), "empezar con letra")
+	denied(with_fields({"team": "analitica-"}), "no terminar en guion")
+}
+
+test_team_two_chars_allowed if {
+	c := object.union(base, {"team": "ab"})
+	count(denials([{"path": "stages/5-sandboxes/teams/ab.yaml", "contents": c}])) == 0
 }
 
 test_team_must_match_file_name if denied(with_fields({"team": "ventas"}), "nombre del archivo")
 
-test_yml_extension_matches if {
-	count(denials([{"path": "stages/5-sandboxes/teams/analitica.yml", "contents": base}])) == 0
+test_yml_extension_rejected if {
+	some m in denials([{"path": "stages/5-sandboxes/teams/analitica.yml", "contents": base}])
+	contains(m, "extensión .yaml")
 }
 
 test_owner_group_must_be_email if {
 	denied(with_fields({"owner_group": "gcp-ai-analitica"}), "owner_group")
 	denied(with_fields({"owner_group": 42}), "owner_group")
 }
+
+test_owner_group_must_be_lowercase if denied(with_fields({"owner_group": "GCP-AI-Analitica@empresa.com"}), "minúsculas")
 
 test_expires_format_rejected if {
 	denied(with_fields({"expires": "31/03/2027"}), "AAAA-MM-DD")
@@ -118,6 +128,8 @@ test_budget_must_be_positive if {
 	denied(with_fields({"monthly_budget_usd": -10}), "mayor que 0")
 	denied(with_fields({"monthly_budget_usd": "3000"}), "mayor que 0")
 }
+
+test_budget_must_be_integer if denied(with_fields({"monthly_budget_usd": 2500.5}), "entero mayor que 0")
 
 test_budget_above_max_rejected if denied(with_fields({"monthly_budget_usd": 10001}), "supera el máximo")
 
@@ -176,6 +188,12 @@ test_tpu_requires_approval if {
 	allowed(with_fields({"gpu_quota": {"tpu": 8}, "accelerator_approval": "REQ-1234"}))
 }
 
+test_tpu_size_must_match_stage if {
+	denied(with_fields({"gpu_quota": {"tpu": 2}, "accelerator_approval": "REQ-1234"}), "gpu_quota.tpu debe ser un tamaño de TPU v5e")
+	allowed(with_fields({"gpu_quota": {"tpu": 256}, "accelerator_approval": "REQ-1234"}))
+	allowed(with_fields({"gpu_quota": {"tpu": 0}}))
+}
+
 test_zero_h100_allowed_without_approval if allowed(with_fields({"gpu_quota": {"nvidia-h100": 0}}))
 
 test_unknown_accelerator_rejected if denied(with_fields({"gpu_quota": {"nvidia-t4": 1}}), "acelerador desconocido en gpu_quota: nvidia-t4")
@@ -201,7 +219,56 @@ test_lists_must_be_lists if {
 	denied(with_fields({"models": "gemini"}), "models debe ser una lista")
 }
 
-test_data_access_outside_curated_rejected if denied(with_fields({"data_access": ["landing/ventas"]}), "solo admite rutas curated/: landing/ventas")
+test_data_access_outside_curated_rejected if denied(with_fields({"data_access": ["landing/ventas"]}), "solo admite rutas curated/<carpeta>: landing/ventas")
+
+test_data_access_bare_curated_rejected if {
+	denied(with_fields({"data_access": ["curated/"]}), "curated/<carpeta>")
+	denied(with_fields({"data_access": ["curated"]}), "curated/<carpeta>")
+	denied(with_fields({"data_access": ["curated/ventas/"]}), "curated/<carpeta>")
+}
+
+test_data_access_nested_folder_allowed if allowed(with_fields({"data_access": ["curated/ventas/2026"]}))
+
+test_sensitive_prefixes_empty_by_default if allowed(with_fields({"data_access": ["curated/clientes_anon"]}))
+
+test_sensitive_data_requires_approval if {
+	some m in main.deny with input as [{"path": path, "contents": base}]
+		with time.now_ns as now
+		with data.sensitive_prefixes as ["curated/clientes_anon"]
+	contains(m, "curated/clientes_anon es sensible y requiere data_approval")
+}
+
+test_sensitive_subfolder_requires_approval if {
+	c := object.union(base, {"data_access": ["curated/clientes_anon/2026"]})
+	some m in main.deny with input as [{"path": path, "contents": c}]
+		with time.now_ns as now
+		with data.sensitive_prefixes as ["curated/clientes_anon/"]
+	contains(m, "requiere data_approval")
+}
+
+test_similar_prefix_is_not_sensitive if {
+	c := object.union(base, {"data_access": ["curated/clientes_anon_v2"]})
+	count(main.deny) == 0 with input as [{"path": path, "contents": c}]
+		with time.now_ns as now
+		with data.sensitive_prefixes as ["curated/clientes_anon"]
+}
+
+test_sensitive_data_allowed_with_approval if {
+	c := object.union(base, {"data_approval": "DATOS-77"})
+	count(main.deny) == 0 with input as [{"path": path, "contents": c}]
+		with time.now_ns as now
+		with data.sensitive_prefixes as ["curated/clientes_anon"]
+}
+
+test_blank_data_approval_does_not_count if {
+	c := object.union(base, {"data_approval": "  "})
+	some m in main.deny with input as [{"path": path, "contents": c}]
+		with time.now_ns as now
+		with data.sensitive_prefixes as ["curated/clientes_anon"]
+	contains(m, "requiere data_approval")
+}
+
+test_data_approval_must_be_text if denied(with_fields({"data_approval": 77}), "data_approval debe ser texto")
 
 test_data_access_raw_rejected if {
 	denied(with_fields({"data_access": ["raw/ventas"]}), "zona raw: raw/ventas")
