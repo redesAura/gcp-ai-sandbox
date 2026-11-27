@@ -1,0 +1,80 @@
+prefijo_empresa = "redesaura"
+region          = "us-central1"
+zona            = "us-central1-a"
+billing_account = "0123AB-4567CD-89EF01"
+
+# Salida proyecto_semilla de 0-bootstrap; ahí se cobran las llamadas a Billing Budgets
+proyecto_cuota = "redesaura-seed"
+
+# Salida carpetas["equipos"] de 1-org
+carpeta_equipos = "folders/666666666666"
+
+# Salida roles_por_perfil de 1-org
+roles_por_perfil = {
+  cientifico_datos = ["roles/aiplatform.user", "roles/notebooks.admin", "roles/bigquery.user", "roles/storage.objectUser", "roles/artifactregistry.reader", "roles/iam.serviceAccountUser", "roles/logging.viewer", "roles/monitoring.viewer"]
+  ingeniero_ml     = ["roles/aiplatform.user", "roles/notebooks.admin", "roles/bigquery.user", "roles/storage.objectUser", "roles/artifactregistry.writer", "roles/iam.serviceAccountUser", "roles/container.clusterAdmin", "roles/container.developer", "roles/logging.viewer", "roles/monitoring.viewer"]
+  lider_equipo     = ["roles/browser", "roles/aiplatform.viewer", "roles/logging.viewer", "roles/monitoring.viewer"]
+  revisor          = ["roles/browser", "roles/aiplatform.viewer", "roles/logging.viewer", "roles/monitoring.viewer"]
+}
+
+# Salida llaves_cmek de 2-security; se usan storage, bigquery, compute, aiplatform y run de la región
+llaves_cmek = {
+  us-central1 = {
+    storage    = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
+    bigquery   = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+    compute    = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
+    aiplatform = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/aiplatform"
+    run        = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/run"
+  }
+}
+
+# Salida perimetro_vpc_sc de 2-security; vpc_sc_modo_prueba debe ser igual al de 2-security
+perimetro_vpc_sc   = "accessPolicies/123456789/servicePerimeters/redesaura_aisbx"
+vpc_sc_modo_prueba = false
+
+# Salida proyecto_host de 3-networks
+proyecto_host = "redesaura-net-hub"
+
+# Salida red_spoke de 3-networks
+red_spoke = {
+  nombre    = "redesaura-vpc-spoke"
+  id        = "projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+  self_link = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+}
+
+# Salida bloque_sandboxes de 3-networks
+bloque_sandboxes = { us-central1 = "10.10.128.0/17", us-east4 = "10.20.128.0/17" }
+
+# Salida proyectos["ai-platform"].id de 4-ai-platform
+proyecto_ai_platform = "redesaura-ai-platform"
+
+# Salida lago_datos de 4-ai-platform
+lago_datos = {
+  proyecto = "redesaura-ai-data"
+  buckets  = { raw = "redesaura-ai-data-raw", curated = "redesaura-ai-data-curated" }
+  datasets = { curated = "curated" }
+}
+
+# Salida repositorios de 4-ai-platform; se usa docker
+repositorios = {
+  docker = "projects/redesaura-ai-platform/locations/us-central1/repositories/redesaura-mlops-docker"
+  kfp    = "projects/redesaura-ai-platform/locations/us-central1/repositories/redesaura-mlops-kfp"
+}
+
+# Salida vertex de 4-ai-platform; se usan dataset_registro y tabla_registro (el resto se ignora)
+vertex = {
+  dataset_registro = "registro_peticiones"
+  tabla_registro   = "bq://redesaura-ai-platform.registro_peticiones.peticiones"
+}
+
+# Salida cost_guard de 4-ai-platform; se usa topico
+cost_guard = {
+  topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard"
+}
+
+default_sandbox_budget_usd = 2000
+workbench_idle_minutes     = 60
+
+# Equipo => imagen del agente y APIs internas aprobadas como herramientas (las decide plataforma)
+imagenes_agentes            = {} # por ejemplo { riesgos = "us-central1-docker.pkg.dev/redesaura-ai-platform/redesaura-mlops-docker/agente:1.0" }
+servicios_aprobados_agentes = {} # por ejemplo { riesgos = ["projects/redesaura-ai-platform/locations/us-central1/services/api-cartera"] }
