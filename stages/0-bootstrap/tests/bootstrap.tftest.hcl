@@ -108,3 +108,12 @@ run "cuentas_de_plan_solo_lectura" {
     error_message = "Las cuentas de plan no deben poder escribir el estado."
   }
 }
+
+run "roles_de_5_sandboxes_en_la_organizacion" {
+  command = plan
+
+  assert {
+    condition     = toset([for k, m in google_organization_iam_member.etapa : m.role if startswith(k, "5-sandboxes/")]) == toset(["roles/compute.xpnAdmin", "roles/billing.user", "roles/billing.costsManager", "roles/accesscontextmanager.policyEditor"])
+    error_message = "sa-5-sandboxes solo debe tener sus 4 roles de organización; crear y borrar proyectos lo da 1-org en la carpeta equipos."
+  }
+}
