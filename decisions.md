@@ -95,7 +95,7 @@ Whoever writes into the raw zone gets a custom BigQuery role that can create and
 
 High-sensitivity data approval happens when access is granted
 
-Datasets get a sensibilidad tag (baja, media, alta) from the org-level tag 1-org creates. The tag itself doesn't stop anyone. The check that alta data needs the data owner's approval lives where sandbox access is granted, in the team file policy for 5-sandboxes.
+Datasets get a sensibilidad tag (baja, media, alta) from the org-level tag 1-org creates. The tag itself doesn't stop anyone. Today raw is alta and no sandbox can ever read it, and curated is baja. If some curated folder is ever classified as sensitive, it goes in sensitive_prefixes in policies/data.yaml, and from then on a team file that asks for it needs a data_approval value, which the policy check on the pull request enforces.
 
 
 Workbench can't use Spot VMs
@@ -261,3 +261,18 @@ One of the PDF's goals is deploying the whole platform from scratch with one pip
 The shared GPU cluster isn't shut down by any team's budget
 
 The budget shutdown acts on team sandboxes. The GKE cluster with GPU pools lives in ai-platform and is shared, so no single team's budget owns it. Its GPU pools scale to zero on their own when no pods ask for GPUs, and its cost shows up in the platform's own spending, not in a team's budget.
+
+
+Budgets are in the billing account's currency
+
+The team file field is called monthly_budget_usd because that's what the PDF calls it, but Google creates budgets in whatever currency the billing account uses. If the account is in pesos, the number is pesos.
+
+
+At 100% the shutdown also covers TPUs and running training jobs
+
+Besides GPU machines, Workbench, GKE GPU pools and endpoints, the function stops TPU VMs and cancels Vertex AI custom training, tuning and pipeline jobs that are still running in the sandbox. Otherwise a fine-tuning job on an A100 would keep spending after the budget is gone.
+
+
+The logging project is inside the perimeter
+
+The per-team cost view in ai-platform reads the billing export in the logging project, and a query from inside the perimeter to a project outside it is blocked. So the logging project joins the perimeter, with ingress rules for the organization's audit log sink. Two things we couldn't confirm without an account: that Cloud Billing can write its export into a dataset inside a perimeter, and the exact identity the audit sink writes with. If either fails on the first deployment, those are the rules to adjust.
