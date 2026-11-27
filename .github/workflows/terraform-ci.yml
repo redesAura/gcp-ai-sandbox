@@ -24,6 +24,12 @@ jobs:
           - modules/network-hub
           - modules/network-spoke
           - modules/hybrid-connectivity
+          - modules/project-factory
+          - modules/data-lake
+          - modules/dlp-pipeline
+          - modules/gke-gpu
+          - modules/tpu
+          - modules/workbench
     steps:
       - uses: actions/checkout@v4
 
