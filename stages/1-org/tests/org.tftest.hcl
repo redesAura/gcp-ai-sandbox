@@ -13,6 +13,11 @@ mock_provider "google" {
 }
 mock_provider "google-beta" {}
 
+override_resource {
+  target = google_folder.equipos
+  values = { name = "folders/999999999999" }
+}
+
 variables {
   org_id          = "123456789012"
   billing_account = "ABCDEF-123456-ABCDEF"
@@ -386,6 +391,11 @@ run "roles_de_5_sandboxes_fuera_de_la_organizacion" {
   }
 
   assert {
+    condition     = alltrue([for m in google_folder_iam_member.pipeline_equipos : m.folder == "folders/999999999999"])
+    error_message = "sa-5-sandboxes solo debe crear y borrar proyectos en la carpeta equipos."
+  }
+
+  assert {
     condition     = length(google_folder_iam_member.pipeline_ai_sandbox) == 0
     error_message = "sa-5-sandboxes no debe tener roles en ai-sandbox: podría borrar ai-platform o ai-data."
   }
@@ -450,8 +460,8 @@ run "cost_guard_apaga_recursos_en_ai_sandbox" {
   }
 
   assert {
-    condition     = alltrue([for m in google_folder_iam_member.cost_guard : m.folder == "folders/111111111111" && m.member == "serviceAccount:redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"])
-    error_message = "Los roles de cost-guard deben darse solo en la carpeta ai-sandbox."
+    condition     = google_folder_iam_member.cost_guard[0].folder == "folders/999999999999" && google_folder_iam_member.cost_guard[0].member == "serviceAccount:redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"
+    error_message = "El rol de cost-guard debe darse solo en la carpeta equipos, nunca en ai-sandbox (ai-platform y ai-data)."
   }
 }
 

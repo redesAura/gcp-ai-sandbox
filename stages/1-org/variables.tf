@@ -150,7 +150,7 @@ variable "cuentas_pipeline" {
 }
 
 variable "cuenta_cost_guard" {
-  description = "Correo de la cuenta de la función de cost-guard (salida cost_guard.cuenta_funcion de 4-ai-platform). Recibe en ai-sandbox los roles para apagar recursos; null en la primera pasada"
+  description = "Correo de la cuenta de la función de cost-guard (salida cost_guard.cuenta_funcion de 4-ai-platform). Recibe en la carpeta equipos el rol para apagar recursos; null en la primera pasada"
   type        = string
   default     = null
 

@@ -249,7 +249,7 @@ moved {
   to   = google_project_iam_member.pipeline_iam_net_hub["4-ai-platform"]
 }
 
-# Rol de organización para poder darlo en la carpeta ai-sandbox
+# Rol de organización para poder darlo en una carpeta
 resource "google_organization_iam_custom_role" "apagado_cost_guard" {
   org_id      = var.org_id
   role_id     = "apagadoCostGuard"
@@ -258,11 +258,12 @@ resource "google_organization_iam_custom_role" "apagado_cost_guard" {
   permissions = local.permisos_cost_guard
 }
 
-# La función de cost-guard (4-ai-platform) apaga GPU, Workbench, node pools y endpoints en cualquier sandbox
+# La función de cost-guard (4-ai-platform) apaga GPU, Workbench, node pools y endpoints en cualquier sandbox.
+# Solo en equipos: un aviso falso nunca puede apagar ai-platform ni ai-data
 resource "google_folder_iam_member" "cost_guard" {
   count = var.cuenta_cost_guard == null ? 0 : 1
 
-  folder = google_folder.ai_sandbox.name
+  folder = google_folder.equipos.name
   role   = google_organization_iam_custom_role.apagado_cost_guard.name
   member = "serviceAccount:${var.cuenta_cost_guard}"
 }
