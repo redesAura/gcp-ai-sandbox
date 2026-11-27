@@ -73,8 +73,8 @@ run "dns_de_apis_google" {
   command = plan
 
   assert {
-    condition     = length(google_dns_managed_zone.google) == 6
-    error_message = "Se esperan googleapis.com, pkg.dev y gcr.io para la spoke y para el hub."
+    condition     = length(google_dns_managed_zone.google) == 12
+    error_message = "Se esperan googleapis.com, pkg.dev, gcr.io y los tres dominios de Workbench para la spoke y para el hub."
   }
 
   assert {
@@ -100,6 +100,28 @@ run "dns_de_apis_google" {
   assert {
     condition     = alltrue([for z in google_dns_managed_zone.google : z.visibility == "private"])
     error_message = "Las zonas de APIs de Google deben ser privadas."
+  }
+}
+
+run "dns_del_proxy_de_workbench" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for d in ["notebooks.cloud.google.com.", "notebooks.googleusercontent.com.", "kernels.googleusercontent.com."] :
+      length([for z in google_dns_managed_zone.google : z if z.dns_name == d]) == 2
+    ])
+    error_message = "notebooks.cloud.google.com, notebooks.googleusercontent.com y kernels.googleusercontent.com necesitan zona en la spoke y en el hub."
+  }
+
+  assert {
+    condition     = google_dns_record_set.a["kernels-usercnt-psc"].rrdatas == tolist(["10.255.255.10"]) && google_dns_record_set.cname["kernels-usercnt-psc"].name == "*.kernels.googleusercontent.com."
+    error_message = "En la spoke los dominios de Workbench deben apuntar al endpoint PSC."
+  }
+
+  assert {
+    condition     = google_dns_record_set.a["notebooks-cloud-vip"].rrdatas == tolist(["199.36.153.4", "199.36.153.5", "199.36.153.6", "199.36.153.7"]) && google_dns_record_set.cname["notebooks-cloud-vip"].rrdatas == tolist(["notebooks.cloud.google.com."])
+    error_message = "En el hub los dominios de Workbench deben apuntar al VIP restricted."
   }
 }
 

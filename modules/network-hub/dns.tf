@@ -4,6 +4,10 @@ locals {
     googleapis = { dns = "googleapis.com.", registro = "restricted.googleapis.com." }
     pkg-dev    = { dns = "pkg.dev.", registro = "pkg.dev." }
     gcr-io     = { dns = "gcr.io.", registro = "gcr.io." }
+    # El proxy de Workbench bajo VPC-SC
+    notebooks-cloud   = { dns = "notebooks.cloud.google.com.", registro = "notebooks.cloud.google.com." }
+    notebooks-usercnt = { dns = "notebooks.googleusercontent.com.", registro = "notebooks.googleusercontent.com." }
+    kernels-usercnt   = { dns = "kernels.googleusercontent.com.", registro = "kernels.googleusercontent.com." }
   }
 
   # La spoke usa el endpoint PSC. El hub (y on-premises por la política de entrada)
