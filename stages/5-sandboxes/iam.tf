@@ -31,6 +31,16 @@ locals {
     )
   }
 
+  # serviceAccountUser solo sobre las cuentas del equipo, no sobre el proyecto: así nadie actúa como la del agente
+  usuarios_cuentas = merge([
+    for n, e in local.equipos : merge([
+      for g in distinct(concat(lookup(e.groups, "cientifico_datos", []), lookup(e.groups, "ingeniero_ml", []))) : merge(
+        contains(e.allowed_services, "workbench") ? { "${n}/sa-workbench/${g}" = { cuenta = google_service_account.workbench[n].name, miembro = "group:${g}" } } : {},
+        contains(e.allowed_services, "vertex-training") ? { "${n}/sa-entrenamiento/${g}" = { cuenta = "projects/${module.proyecto[n].project_id}/serviceAccounts/${module.vertex_training[n].cuenta_servicio}", miembro = "group:${g}" } } : {},
+      )
+    ]...)
+  ]...)
+
   bucket_curated = var.lago_datos.buckets.curated
 
   lectura_curated = merge([
@@ -69,6 +79,14 @@ resource "google_project_iam_member" "perfil" {
   project = module.proyecto[each.value.equipo].project_id
   role    = each.value.rol
   member  = each.value.miembro
+}
+
+resource "google_service_account_iam_member" "usuarios_cuentas" {
+  for_each = local.usuarios_cuentas
+
+  service_account_id = each.value.cuenta
+  role               = "roles/iam.serviceAccountUser"
+  member             = each.value.miembro
 }
 
 # objectViewer incluye listar, que se evalúa sobre el bucket: la condición deja listar solo bajo el prefijo

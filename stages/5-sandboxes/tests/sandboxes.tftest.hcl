@@ -324,6 +324,28 @@ run "registro_de_peticiones_por_sandbox" {
   }
 }
 
+run "service_account_user_solo_en_cuentas_del_equipo" {
+  command = plan
+
+  assert {
+    condition = toset(keys(google_service_account_iam_member.usuarios_cuentas)) == toset([
+      "alfa/sa-workbench/gcp-ai-alfa-ds@empresa.com", "alfa/sa-workbench/gcp-ai-alfa-ml@empresa.com",
+      "alfa/sa-entrenamiento/gcp-ai-alfa-ds@empresa.com", "alfa/sa-entrenamiento/gcp-ai-alfa-ml@empresa.com",
+    ])
+    error_message = "Científicos de datos e ingenieros ML usan solo las cuentas de Workbench y de entrenamiento de su equipo; el revisor y el líder no."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_service_account_iam_member.usuarios_cuentas : m.role == "roles/iam.serviceAccountUser" && contains(["group:gcp-ai-alfa-ds@empresa.com", "group:gcp-ai-alfa-ml@empresa.com"], m.member)])
+    error_message = "serviceAccountUser se da solo a los grupos de científicos de datos e ingenieros ML del equipo."
+  }
+
+  assert {
+    condition     = length([for k, m in google_project_iam_member.perfil : k if m.role == "roles/iam.serviceAccountUser"]) == 0
+    error_message = "serviceAccountUser no se da sobre el proyecto."
+  }
+}
+
 run "servicios_solo_si_se_piden" {
   command = plan
 

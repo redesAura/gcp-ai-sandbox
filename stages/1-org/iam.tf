@@ -118,7 +118,6 @@ locals {
       "roles/bigquery.user",
       "roles/storage.objectUser",
       "roles/artifactregistry.reader",
-      "roles/iam.serviceAccountUser",
       "roles/logging.viewer",
       "roles/monitoring.viewer",
     ]
@@ -128,7 +127,6 @@ locals {
       "roles/bigquery.user",
       "roles/storage.objectUser",
       "roles/artifactregistry.writer",
-      "roles/iam.serviceAccountUser",
       "roles/container.clusterAdmin",
       "roles/container.developer",
       "roles/logging.viewer",

@@ -11,8 +11,8 @@ carpeta_equipos = "folders/666666666666"
 
 # Salida roles_por_perfil de 1-org
 roles_por_perfil = {
-  cientifico_datos = ["roles/aiplatform.user", "roles/notebooks.admin", "roles/bigquery.user", "roles/storage.objectUser", "roles/artifactregistry.reader", "roles/iam.serviceAccountUser", "roles/logging.viewer", "roles/monitoring.viewer"]
-  ingeniero_ml     = ["roles/aiplatform.user", "roles/notebooks.admin", "roles/bigquery.user", "roles/storage.objectUser", "roles/artifactregistry.writer", "roles/iam.serviceAccountUser", "roles/container.clusterAdmin", "roles/container.developer", "roles/logging.viewer", "roles/monitoring.viewer"]
+  cientifico_datos = ["roles/aiplatform.user", "roles/notebooks.admin", "roles/bigquery.user", "roles/storage.objectUser", "roles/artifactregistry.reader", "roles/logging.viewer", "roles/monitoring.viewer"]
+  ingeniero_ml     = ["roles/aiplatform.user", "roles/notebooks.admin", "roles/bigquery.user", "roles/storage.objectUser", "roles/artifactregistry.writer", "roles/container.clusterAdmin", "roles/container.developer", "roles/logging.viewer", "roles/monitoring.viewer"]
   lider_equipo     = ["roles/browser", "roles/aiplatform.viewer", "roles/logging.viewer", "roles/monitoring.viewer"]
   revisor          = ["roles/browser", "roles/aiplatform.viewer", "roles/logging.viewer", "roles/monitoring.viewer"]
 }

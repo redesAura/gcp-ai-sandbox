@@ -260,6 +260,11 @@ run "perfiles_sin_permisos_de_iam" {
     ])
     error_message = "Científicos e ingenieros ML no deben poder cambiar IAM ni crear redes."
   }
+
+  assert {
+    condition     = alltrue([for roles in values(output.roles_por_perfil) : !contains(roles, "roles/iam.serviceAccountUser")])
+    error_message = "Ningún perfil debe usar cualquier cuenta de servicio del sandbox; 5-sandboxes da serviceAccountUser solo sobre las cuentas del equipo."
+  }
 }
 
 run "org_id_invalido_falla" {

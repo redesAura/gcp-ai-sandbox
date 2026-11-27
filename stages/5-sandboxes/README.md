@@ -62,11 +62,13 @@ Los roles de cada perfil salen de `roles_por_perfil` de 1-org y se dan sobre el 
 | Perfil | Quién | Roles |
 |---|---|---|
 | `lider_equipo` | `owner_group` | Ver el proyecto, Vertex AI, logs y métricas |
-| `cientifico_datos` | `groups.cientifico_datos` | Vertex AI, Workbench, BigQuery, objetos de Storage, leer Artifact Registry, usar cuentas de servicio, logs y métricas |
+| `cientifico_datos` | `groups.cientifico_datos` | Vertex AI, Workbench, BigQuery, objetos de Storage, leer Artifact Registry, logs y métricas |
 | `ingeniero_ml` | `groups.ingeniero_ml` | Lo anterior más escribir en Artifact Registry y GKE |
 | `revisor` | `groups.revisor` | Solo lectura |
 
 Ningún perfil cambia IAM ni crea redes.
+
+Ningún perfil tiene `iam.serviceAccountUser` sobre el proyecto, porque dejaría actuar como cualquier cuenta del sandbox, incluida la del agente. Los científicos de datos y los ingenieros ML lo reciben solo sobre las cuentas del equipo: `sa-workbench` (con `workbench`) y la de entrenamiento (con `vertex-training`).
 
 Datos: cada ruta `curated/<x>` de `data_access` da `roles/storage.objectViewer` sobre el bucket curated con una condición que solo deja leer y listar bajo `<x>/`, al líder, a los científicos de datos, a los ingenieros ML y a las cuentas de Workbench y de entrenamiento del equipo. El revisor no lee datos. No se da acceso al dataset curated de BigQuery, porque un permiso a nivel de dataset no respeta `data_access`: para consultar con BigQuery, el equipo crea en su sandbox tablas externas sobre los prefijos que puede leer.
 

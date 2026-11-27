@@ -76,7 +76,7 @@ El rol `redSandboxes` vale para todas las subredes y reglas de `net-hub`, no sol
 
 La cuenta de la función de `cost-guard` (`cuenta_cost_guard`, salida `cost_guard.cuenta_funcion` de `4-ai-platform`) recibe en la carpeta `equipos` el rol personalizado de organización `apagadoCostGuard`, con solo lo que llama la función: listar, leer y detener VM e instancias de Workbench, cambiar el autoescalado y el tamaño de los node pools, y retirar modelos de los endpoints de Vertex AI. Así apaga GPU, Workbench, node pools y endpoints de cualquier sandbox que pase su presupuesto, pero no puede borrar nada, y como el rol no está en `ai-sandbox`, un aviso falso nunca apaga `ai-platform` ni `ai-data`. Para crear ese rol, `sa-1-org` tiene `roles/iam.organizationRoleAdmin` en la organización (0-bootstrap).
 
-Los permisos dentro de cada sandbox (científico de datos, ingeniero ML, líder de equipo y revisor) se definen aquí en el output `roles_por_perfil`, pero los asigna `5-sandboxes`. Ningún perfil puede modificar IAM ni crear redes.
+Los permisos dentro de cada sandbox (científico de datos, ingeniero ML, líder de equipo y revisor) se definen aquí en el output `roles_por_perfil`, pero los asigna `5-sandboxes`. Ningún perfil puede modificar IAM ni crear redes, ni tiene `iam.serviceAccountUser` sobre el proyecto (dejaría actuar como cualquier cuenta del sandbox, incluida la del agente): `5-sandboxes` lo da solo sobre las cuentas de Workbench y de entrenamiento del equipo.
 
 ## Tags
 
