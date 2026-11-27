@@ -146,3 +146,18 @@ It's the same rule as everything else in the sandbox: no public endpoints. It al
 The allowed models policy lives in 1-org
 
 The vertex-models module was first used from stage 4. That would have needed the stage 4 pipeline account to be an org policy admin, a role Google only grants for the whole organization, which would also let it change the key policies 1-org sets. So 1-org, which already owns every org policy, calls the module with the allowed_models list. Stage 4 only gets permission to manage the Model Armor floor setting on the ai-sandbox folder.
+
+
+Each AI project only gets key access for the services it uses
+
+2-security used to grant every service's agent on every AI project. Agents of services that aren't enabled don't exist, and Google refuses permissions for accounts that don't exist, so the second pass of 2-security would have failed. Now stage 4 works out which services each project really enables and passes that list along, and 2-security only grants those.
+
+
+The GPU cluster is reached through its DNS endpoint
+
+The cluster's control plane has no public IP and no bastion. To run anything on it (like the nvidia-smi job that proves the "first job on GPU" milestone) people use the cluster's DNS endpoint, which goes through Google's API and checks IAM, so it works inside VPC Service Controls. Only the groups in grupos_gke get developer access. stages/4-ai-platform/k8s has the test job and a storage class that uses our own key, because the default one would be blocked by the key policy.
+
+
+The raw zone is a bucket only
+
+There was also a raw BigQuery dataset, but the DLP job only anonymizes files in the raw bucket, so nothing would ever have cleaned what landed in raw BigQuery. Raw data now only lands in the bucket. The curated BigQuery dataset is loaded from the anonymized curated bucket.
