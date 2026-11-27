@@ -43,7 +43,7 @@ La lista completa de constraints está en [`org_policies.tf`](org_policies.tf).
 
 ## Logs y SCC
 
-Se activan los logs de auditoría (Admin Read, Data Read y Data Write) para todos los servicios. Un sink a nivel organización junta auditoría, VPC Flow Logs, firewall y consultas DNS de todos los proyectos en el bucket `auditoria-org` del proyecto de logging, con Log Analytics y 400 días de retención.
+Se activan los logs de auditoría Admin Read en todos los servicios, y Data Read y Data Write solo en los que guardan datos sensibles (Vertex AI, BigQuery, Cloud Storage, KMS y Secret Manager; variable `servicios_auditoria_datos`), porque en todos los servicios el volumen de logs dispara el costo. Un sink a nivel organización junta auditoría, VPC Flow Logs, firewall y consultas DNS de todos los proyectos en el bucket `auditoria-org` del proyecto de logging, con Log Analytics y 400 días de retención.
 
 En el mismo proyecto queda el dataset `facturacion`, que es de donde lee el tablero de costos de `cost-guard`.
 

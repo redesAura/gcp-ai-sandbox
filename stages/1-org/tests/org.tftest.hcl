@@ -306,3 +306,17 @@ run "sin_cuentas_no_hay_roles_del_pipeline" {
     error_message = "Sin cuentas_pipeline no debe asignarse ningún rol."
   }
 }
+
+run "logs_de_datos_solo_en_servicios_sensibles" {
+  command = plan
+
+  assert {
+    condition     = google_organization_iam_audit_config.admin.service == "allServices"
+    error_message = "ADMIN_READ debe registrarse en todos los servicios."
+  }
+
+  assert {
+    condition     = !contains(keys(google_organization_iam_audit_config.datos), "allServices") && contains(keys(google_organization_iam_audit_config.datos), "storage.googleapis.com")
+    error_message = "Los logs de datos deben limitarse a servicios con datos sensibles."
+  }
+}

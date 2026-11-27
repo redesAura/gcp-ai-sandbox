@@ -31,13 +31,22 @@ locals {
   EOF
 }
 
-resource "google_organization_iam_audit_config" "org" {
+resource "google_organization_iam_audit_config" "admin" {
   org_id  = var.org_id
   service = "allServices"
 
   audit_log_config {
     log_type = "ADMIN_READ"
   }
+}
+
+# Lecturas y escrituras de datos solo donde viven datos sensibles; en todos los servicios el volumen de logs dispara el costo
+resource "google_organization_iam_audit_config" "datos" {
+  for_each = toset(var.servicios_auditoria_datos)
+
+  org_id  = var.org_id
+  service = each.value
+
   audit_log_config {
     log_type = "DATA_READ"
   }

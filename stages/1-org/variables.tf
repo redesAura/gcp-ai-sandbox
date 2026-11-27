@@ -148,3 +148,15 @@ variable "cuentas_pipeline" {
   type        = map(string)
   default     = {}
 }
+
+variable "servicios_auditoria_datos" {
+  description = "Servicios con logs de acceso a datos (DATA_READ y DATA_WRITE) en toda la organización"
+  type        = list(string)
+  default = [
+    "aiplatform.googleapis.com",
+    "bigquery.googleapis.com",
+    "cloudkms.googleapis.com",
+    "secretmanager.googleapis.com",
+    "storage.googleapis.com",
+  ]
+}
