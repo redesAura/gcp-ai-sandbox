@@ -37,7 +37,7 @@ variable "rangos_internos" {
 }
 
 variable "red_spoke" {
-  description = "self_link de la VPC spoke; ve las zonas de googleapis que apuntan al endpoint PSC y la zona de reenvío"
+  description = "self_link de la VPC spoke; ve las zonas de googleapis que apuntan al endpoint PSC y resuelve dominio_onprem por peering DNS hacia el hub"
   type        = string
 }
 

@@ -116,8 +116,8 @@ run "sin_dominio_no_hay_reenvio" {
   command = plan
 
   assert {
-    condition     = length(google_dns_managed_zone.onprem) == 0
-    error_message = "Sin dominio_onprem no debe crearse la zona de reenvío."
+    condition     = length(google_dns_managed_zone.onprem) == 0 && length(google_dns_managed_zone.onprem_peering) == 0
+    error_message = "Sin dominio_onprem no deben crearse las zonas de reenvío ni de peering."
   }
 }
 
@@ -135,8 +135,18 @@ run "reenvio_a_onprem" {
   }
 
   assert {
-    condition     = length(google_dns_managed_zone.onprem[0].private_visibility_config[0].networks) == 2
-    error_message = "La zona de reenvío debe ser visible para el hub y la spoke."
+    condition     = one(google_dns_managed_zone.onprem[0].private_visibility_config[0].networks).network_url == google_compute_network.hub.self_link
+    error_message = "La zona de reenvío solo debe ser visible para el hub, que tiene la ruta de vuelta desde on-premises."
+  }
+
+  assert {
+    condition     = google_dns_managed_zone.onprem_peering[0].dns_name == "corp.empresa.com." && one(google_dns_managed_zone.onprem_peering[0].private_visibility_config[0].networks).network_url == var.red_spoke
+    error_message = "La spoke debe resolver el dominio on-premises con una zona de peering propia."
+  }
+
+  assert {
+    condition     = google_dns_managed_zone.onprem_peering[0].peering_config[0].target_network[0].network_url == google_compute_network.hub.self_link
+    error_message = "La zona de peering de la spoke debe apuntar al hub."
   }
 }
 

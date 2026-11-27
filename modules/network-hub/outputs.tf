@@ -30,5 +30,6 @@ output "zonas_dns" {
   value = merge(
     { for k, z in google_dns_managed_zone.google : k => z.name },
     { for z in google_dns_managed_zone.onprem : "onprem" => z.name },
+    { for z in google_dns_managed_zone.onprem_peering : "onprem-peering" => z.name },
   )
 }

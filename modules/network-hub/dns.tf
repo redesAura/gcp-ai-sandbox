@@ -69,12 +69,10 @@ resource "google_dns_managed_zone" "onprem" {
   visibility  = "private"
   labels      = var.etiquetas
 
+  # Solo el hub: la respuesta de on-premises vuelve a 35.199.192.0/19 por la VPN del hub
   private_visibility_config {
     networks {
       network_url = google_compute_network.hub.self_link
-    }
-    networks {
-      network_url = var.red_spoke
     }
   }
 
@@ -85,6 +83,29 @@ resource "google_dns_managed_zone" "onprem" {
         ipv4_address    = target_name_servers.value
         forwarding_path = "private"
       }
+    }
+  }
+}
+
+resource "google_dns_managed_zone" "onprem_peering" {
+  count = var.dominio_onprem == null ? 0 : 1
+
+  project     = var.proyecto
+  name        = "${var.prefijo}-onprem-peering"
+  dns_name    = var.dominio_onprem
+  description = "La spoke resuelve ${var.dominio_onprem} a través del hub"
+  visibility  = "private"
+  labels      = var.etiquetas
+
+  private_visibility_config {
+    networks {
+      network_url = var.red_spoke
+    }
+  }
+
+  peering_config {
+    target_network {
+      network_url = google_compute_network.hub.self_link
     }
   }
 }
