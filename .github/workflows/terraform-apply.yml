@@ -1,0 +1,105 @@
+# Apply automático después del merge, en orden y solo en las etapas afectadas.
+# 0-bootstrap se aplica a mano (crea las cuentas y el proveedor WIF que usa este flujo).
+# Cada etapa usa el environment del mismo nombre (1-org, 2-security...) para sus aprobadores.
+name: terraform-apply
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stages/**"
+      - "modules/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+jobs:
+  etapas:
+    runs-on: ubuntu-latest
+    outputs:
+      etapas: ${{ steps.cambios.outputs.etapas }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: cambios
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          etapas=$(bash .github/scripts/etapas_cambiadas.sh "$BASE" "$HEAD")
+          echo "Etapas afectadas: $etapas"
+          echo "etapas=$etapas" >> "$GITHUB_OUTPUT"
+
+  org:
+    needs: etapas
+    if: vars.GCP_HABILITADO == 'true' && contains(fromJSON(needs.etapas.outputs.etapas), '1-org')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/terraform-etapa.yml
+    with:
+      etapa: 1-org
+      accion: apply
+    secrets: inherit
+
+  security:
+    needs: [etapas, org]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      vars.GCP_HABILITADO == 'true' && contains(fromJSON(needs.etapas.outputs.etapas), '2-security')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/terraform-etapa.yml
+    with:
+      etapa: 2-security
+      accion: apply
+    secrets: inherit
+
+  networks:
+    needs: [etapas, org, security]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      vars.GCP_HABILITADO == 'true' && contains(fromJSON(needs.etapas.outputs.etapas), '3-networks')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/terraform-etapa.yml
+    with:
+      etapa: 3-networks
+      accion: apply
+    secrets: inherit
+
+  ai-platform:
+    needs: [etapas, org, security, networks]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      vars.GCP_HABILITADO == 'true' && contains(fromJSON(needs.etapas.outputs.etapas), '4-ai-platform')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/terraform-etapa.yml
+    with:
+      etapa: 4-ai-platform
+      accion: apply
+    secrets: inherit
+
+  sandboxes:
+    needs: [etapas, org, security, networks, ai-platform]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      vars.GCP_HABILITADO == 'true' && contains(fromJSON(needs.etapas.outputs.etapas), '5-sandboxes')
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/terraform-etapa.yml
+    with:
+      etapa: 5-sandboxes
+      accion: apply
+    secrets: inherit
