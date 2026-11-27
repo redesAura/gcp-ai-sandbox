@@ -45,3 +45,22 @@ output "vertex" {
     tabla_registro        = module.guardrails.tabla_registro
   }
 }
+
+output "cost_guard" {
+  description = "Apagado por costo: { topico, funcion, cuenta_funcion }. topico va a los presupuestos de 5-sandboxes y cuenta_funcion a cuenta_cost_guard de 1-org"
+  value = {
+    topico         = module.cost_guard.topico
+    funcion        = module.cost_guard.funcion
+    cuenta_funcion = module.cost_guard.cuenta_funcion
+  }
+}
+
+output "observabilidad" {
+  description = "Tablero de GPU, alerta de GPU ociosa, SLO y vista de costos por equipo: { tablero, alerta_gpu_ociosa, slo, vista_costos }"
+  value = {
+    tablero           = module.observabilidad.tablero
+    alerta_gpu_ociosa = module.observabilidad.alerta_gpu_ociosa
+    slo               = module.observabilidad.slo
+    vista_costos      = module.observabilidad.vista_costos
+  }
+}

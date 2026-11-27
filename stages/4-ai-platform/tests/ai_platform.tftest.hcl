@@ -4,9 +4,37 @@ mock_provider "google" {
       number = "333333333333"
     }
   }
+
+  mock_resource "google_project" {
+    defaults = {
+      number = "222222222222"
+    }
+  }
+
+  mock_resource "google_pubsub_topic" {
+    defaults = {
+      id = "projects/redesaura-ai-platform/topics/redesaura-cost-guard-avisos"
+    }
+  }
+
+  mock_resource "google_service_account" {
+    defaults = {
+      email = "redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"
+      id    = "projects/redesaura-ai-platform/serviceAccounts/redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"
+    }
+  }
 }
 
 mock_provider "google-beta" {}
+
+mock_provider "archive" {
+  mock_data "archive_file" {
+    defaults = {
+      output_md5  = "0123456789abcdef0123456789abcdef"
+      output_path = ".terraform/cost-guard-funcion.zip"
+    }
+  }
+}
 
 variables {
   prefijo_empresa    = "redesaura"
@@ -26,6 +54,7 @@ variables {
       compute          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
       aiplatform       = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/aiplatform"
       artifactregistry = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/artifactregistry"
+      pubsub           = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/pubsub"
     }
     us-east4 = {
       storage          = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/storage"
@@ -33,6 +62,7 @@ variables {
       compute          = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/compute"
       aiplatform       = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/aiplatform"
       artifactregistry = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/artifactregistry"
+      pubsub           = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/pubsub"
     }
   }
 
@@ -68,6 +98,8 @@ variables {
 
   rangos_control_plane_gke = { us-central1 = "10.10.40.0/28", us-east4 = "10.20.40.0/28" }
   bloque_sandboxes         = { us-central1 = "10.10.128.0/17", us-east4 = "10.20.128.0/17" }
+
+  dataset_facturacion = "projects/redesaura-logging/datasets/facturacion"
 }
 
 run "proyectos_y_subredes" {
@@ -273,7 +305,7 @@ run "servicios_cmek_coinciden_con_apis" {
   }
 
   assert {
-    condition     = toset(local.servicios_cmek["ai-platform"]) == toset(["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub"])
+    condition     = toset(local.servicios_cmek["ai-platform"]) == toset(["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub", "run"])
     error_message = "ai-platform debe listar los servicios con CMEK que activa."
   }
 
@@ -430,6 +462,85 @@ run "contrato_de_salidas" {
     condition     = output.vertex.plantilla_model_armor != null && output.vertex.bucket_pipelines == "redesaura-mlops-pipelines"
     error_message = "vertex debe incluir la plantilla de Model Armor y el bucket de pipelines."
   }
+
+  assert {
+    condition     = toset(keys(output.cost_guard)) == toset(["topico", "funcion", "cuenta_funcion"]) && output.cost_guard.topico == "projects/redesaura-ai-platform/topics/redesaura-cost-guard-avisos"
+    error_message = "cost_guard debe tener la forma { topico, funcion, cuenta_funcion } con el ID completo del tópico."
+  }
+
+  assert {
+    condition     = toset(keys(output.observabilidad)) == toset(["tablero", "alerta_gpu_ociosa", "slo", "vista_costos"]) && alltrue([for v in values(output.observabilidad) : v != null])
+    error_message = "observabilidad debe exponer el tablero, la alerta de GPU ociosa, el SLO y la vista de costos."
+  }
+}
+
+run "cost_guard_con_llaves_de_la_region" {
+  command = plan
+
+  assert {
+    condition = local.cost_guard == {
+      llave_pubsub           = var.llaves_cmek["us-central1"]["pubsub"]
+      llave_storage          = var.llaves_cmek["us-central1"]["storage"]
+      llave_artifactregistry = var.llaves_cmek["us-central1"]["artifactregistry"]
+    }
+    error_message = "cost-guard debe cifrar el tópico, el código y la imagen con las llaves pubsub, storage y artifactregistry de la región principal."
+  }
+
+  assert {
+    condition     = alltrue([for api in ["cloudfunctions.googleapis.com", "cloudbuild.googleapis.com", "run.googleapis.com", "eventarc.googleapis.com", "pubsub.googleapis.com", "monitoring.googleapis.com"] : contains(local.proyectos["ai-platform"].apis, api)])
+    error_message = "ai-platform debe activar las APIs de la función de cost-guard y de Cloud Monitoring."
+  }
+
+  assert {
+    condition     = alltrue([for api in ["cloudfunctions.googleapis.com", "run.googleapis.com"] : contains(local.identidades["ai-platform"], api)])
+    error_message = "Los agentes de Cloud Functions y Cloud Run deben existir antes de que 2-security les dé la llave artifactregistry."
+  }
+}
+
+run "vista_de_costos_en_la_region_de_facturacion" {
+  command = plan
+
+  variables {
+    region = "us-east4"
+  }
+
+  assert {
+    condition     = local.observabilidad == { region = "us-central1", llave_bigquery = var.llaves_cmek["us-central1"]["bigquery"] }
+    error_message = "La vista de costos debe crearse en la región del dataset de facturación, con su llave bigquery, aunque la plataforma esté en us-east4."
+  }
+
+  assert {
+    condition     = local.cost_guard.llave_pubsub == var.llaves_cmek["us-east4"]["pubsub"]
+    error_message = "cost-guard sigue la región principal."
+  }
+}
+
+run "sin_llave_pubsub_falla" {
+  command = plan
+
+  variables {
+    llaves_cmek = {
+      us-central1 = {
+        storage          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
+        bigquery         = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+        compute          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
+        aiplatform       = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/aiplatform"
+        artifactregistry = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/artifactregistry"
+      }
+    }
+  }
+
+  expect_failures = [var.llaves_cmek]
+}
+
+run "dataset_facturacion_invalido_falla" {
+  command = plan
+
+  variables {
+    dataset_facturacion = "facturacion"
+  }
+
+  expect_failures = [var.dataset_facturacion]
 }
 
 run "grupos_gke_despliegan_en_el_cluster" {

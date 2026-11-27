@@ -54,8 +54,8 @@ variable "llaves_cmek" {
   type        = map(map(string))
 
   validation {
-    condition     = alltrue([for s in ["storage", "bigquery", "compute", "aiplatform", "artifactregistry"] : can(regex("^projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+$", lookup(lookup(var.llaves_cmek, var.region, {}), s, "")))])
-    error_message = "llaves_cmek debe tener las llaves storage, bigquery, compute, aiplatform y artifactregistry de la región principal."
+    condition     = alltrue([for s in ["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub"] : can(regex("^projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+$", lookup(lookup(var.llaves_cmek, var.region, {}), s, "")))])
+    error_message = "llaves_cmek debe tener las llaves storage, bigquery, compute, aiplatform, artifactregistry y pubsub de la región principal."
   }
 }
 
@@ -189,4 +189,30 @@ variable "cost_center" {
   description = "Centro de costos (etiqueta)"
   type        = string
   default     = "ti-ia"
+}
+
+variable "dataset_facturacion" {
+  description = "Dataset con la exportación de facturación (salida dataset_facturacion de 1-org), formato projects/<p>/datasets/<d>"
+  type        = string
+
+  validation {
+    condition     = can(regex("^projects/[^/]+/datasets/[A-Za-z0-9_]+$", var.dataset_facturacion))
+    error_message = "dataset_facturacion debe tener la forma projects/<p>/datasets/<d>."
+  }
+}
+
+variable "region_facturacion" {
+  description = "Región del dataset de facturación (la región de 1-org); ahí se crea la vista de costos"
+  type        = string
+  default     = "us-central1"
+
+  validation {
+    condition     = contains(["us-central1", "us-east4"], var.region_facturacion)
+    error_message = "Solo se permiten us-central1 y us-east4."
+  }
+
+  validation {
+    condition     = can(regex("^projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+$", lookup(lookup(var.llaves_cmek, var.region_facturacion, {}), "bigquery", "")))
+    error_message = "llaves_cmek debe tener la llave bigquery de region_facturacion."
+  }
 }

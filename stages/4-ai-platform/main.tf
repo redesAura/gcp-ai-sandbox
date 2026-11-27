@@ -26,6 +26,11 @@ locals {
         "iam.googleapis.com",
         "logging.googleapis.com",
         "monitoring.googleapis.com",
+        # Función de cost-guard (Cloud Functions de 2.ª generación)
+        "cloudfunctions.googleapis.com",
+        "cloudbuild.googleapis.com",
+        "run.googleapis.com",
+        "eventarc.googleapis.com",
       ]
       identidades = []
       # use4 es la región alterna para GPU
@@ -46,13 +51,14 @@ locals {
     }
   }
 
-  # Llave de 2-security => APIs que deben estar activas para que existan sus agentes
+  # Llave de 2-security => APIs que deben estar activas para que existan sus agentes.
+  # 2-security da la llave artifactregistry también a los agentes de Cloud Functions y Cloud Run
   apis_cmek = {
     storage          = ["storage.googleapis.com"]
     bigquery         = ["bigquery.googleapis.com"]
     compute          = ["compute.googleapis.com", "container.googleapis.com", "notebooks.googleapis.com"]
     aiplatform       = ["aiplatform.googleapis.com"]
-    artifactregistry = ["artifactregistry.googleapis.com"]
+    artifactregistry = ["artifactregistry.googleapis.com", "cloudfunctions.googleapis.com", "run.googleapis.com"]
     pubsub           = ["pubsub.googleapis.com"]
     dataflow         = ["dataflow.googleapis.com"]
     run              = ["run.googleapis.com"]
