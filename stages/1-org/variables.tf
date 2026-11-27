@@ -142,3 +142,9 @@ variable "servicios_cmek_obligatorio" {
     error_message = "CMEK debe ser obligatorio al menos en buckets, BigQuery, discos y Vertex AI."
   }
 }
+
+variable "cuentas_pipeline" {
+  description = "Correos de las cuentas de servicio de las etapas (salida cuentas_por_etapa de 0-bootstrap). Reciben en los proyectos de common los roles que no necesitan alcance de organización"
+  type        = map(string)
+  default     = {}
+}

@@ -58,6 +58,8 @@ Los grupos de Cloud Identity se crean a mano y se pasan en la variable `grupos`:
 - **auditoria** puede leer y consultar los logs del proyecto de logging.
 - **facturacion** puede ver la facturación y el dataset `facturacion`.
 
+Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben aquí los roles que solo necesitan sobre un proyecto de `common`, en lugar de tenerlos en toda la organización. Hoy es `sa-3-networks`, que recibe en `net-hub` los roles de Cloud DNS, Network Connectivity Center, Service Networking y Service Directory.
+
 Los permisos dentro de cada sandbox (científico de datos, ingeniero ML, líder de equipo y revisor) se definen aquí en el output `roles_por_perfil`, pero los asigna `5-sandboxes`. Ningún perfil puede modificar IAM ni crear redes.
 
 ## Tags

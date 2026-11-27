@@ -12,3 +12,8 @@ grupos = {
 }
 
 # ids_cliente_permitidos = ["C0abc1234"]
+
+# Salida cuentas_por_etapa de 0-bootstrap
+cuentas_pipeline = {
+  "3-networks" = "sa-3-networks@redesaura-seed.iam.gserviceaccount.com"
+}
