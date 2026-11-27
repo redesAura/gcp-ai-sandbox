@@ -36,14 +36,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: 1.9.8
           terraform_wrapper: false
 
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ inputs.accion == 'apply' && fromJSON(vars.CUENTAS_POR_ETAPA)[inputs.etapa] || fromJSON(vars.CUENTAS_PLAN_POR_ETAPA)[inputs.etapa] }}
@@ -88,7 +88,7 @@ jobs:
         if: inputs.accion == 'plan' && env.INFRACOST_API_KEY == ''
         run: echo "::warning::Falta el secreto INFRACOST_API_KEY; el plan de $ETAPA no lleva estimación de costo"
 
-      - uses: infracost/actions/setup@v3
+      - uses: infracost/actions/setup@e9d6e6cd65e168e76b0de50ff9957d2fe8bb1832 # v3.0.1
         if: inputs.accion == 'plan' && env.INFRACOST_API_KEY != ''
         with:
           api-key: ${{ secrets.INFRACOST_API_KEY }}
@@ -103,7 +103,7 @@ jobs:
             --github-token "$GH_TOKEN" --pull-request "$PR" \
             --behavior update --tag "etapa-$ETAPA"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         if: inputs.accion == 'plan' && inputs.etapa == '5-sandboxes' && env.INFRACOST_API_KEY != ''
         with:
           python-version: "3.12"
