@@ -161,3 +161,43 @@ The cluster's control plane has no public IP and no bastion. To run anything on 
 The raw zone is a bucket only
 
 There was also a raw BigQuery dataset, but the DLP job only anonymizes files in the raw bucket, so nothing would ever have cleaned what landed in raw BigQuery. Raw data now only lands in the bucket. The curated BigQuery dataset is loaded from the anonymized curated bucket.
+
+
+One topic and one function stop everything
+
+Budget alerts and the idle GPU alert both go to the same Pub/Sub topic in ai-platform, and one Cloud Run function reads both. The function tells them apart by the shape of the message. Below 100% of the budget it does nothing. At 100% it stops GPU machines and Workbench instances, scales GPU node pools to zero and takes models off endpoints in that sandbox. For an idle GPU alert it stops just that machine. It only touches things that are still running, so getting the same alert twice is harmless.
+
+
+Budget names end with the project ID
+
+Google's budget alerts don't say which project they're about. The budget's display name always ends with the sandbox project ID, and that's how the function knows where to act. The budget submodule refuses names that don't follow that rule.
+
+
+Workbench stops at 100% even without a GPU
+
+The PDF says GPUs, Workbench and endpoints stop when the budget runs out, so every Workbench instance in the sandbox stops, not only the ones with GPUs. Plain machines are only stopped if they have a GPU.
+
+
+GPU quotas cover Spot too
+
+Google counts Spot GPUs separately from regular ones. If only the regular quota were set, a team could still start as many Spot GPUs as the default allows. So a quota of 4 L4s in the team file means 4 regular and 4 Spot.
+
+
+The availability target is measured all day on the Vertex AI API
+
+The PDF asks for 99.5% monthly during working hours for the shared platform. Cloud Monitoring can't limit a target to working hours, so it's measured around the clock, which is stricter. It's based on errors of the Vertex AI API, the part every team depends on.
+
+
+Nothing that needs Google Cloud runs until it's turned on
+
+The pipeline already has plan with cost estimate, apply after merge, daily drift checks and deletion of expired sandboxes, but those jobs only run when the repository variable GCP_HABILITADO is true (and Infracost also needs its API key). Today, without an account, every pull request still runs fmt, validate, tests, tflint, checkov, the Python tests of the shutdown function and the policy checks on team files. The expiry notices also run, since they only read the team files.
+
+
+An expired sandbox doesn't block other pull requests
+
+The policy that rejects past expiry dates only looks at team files changed in the pull request. Otherwise a sandbox that already expired and is waiting for its deletion pull request would make every other pull request fail.
+
+
+The pipeline never applies 0-bootstrap
+
+0-bootstrap creates the pipeline's own accounts and state bucket, so it has to be applied by hand once. The pipeline applies 1-org to 5-sandboxes in order, only for stages whose files or modules changed.
