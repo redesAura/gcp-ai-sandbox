@@ -33,6 +33,7 @@ mock_provider "archive" {
 variables {
   proyecto               = "redesaura-ai-platform"
   nombre                 = "redesaura-cost-guard"
+  prefijo_sandbox        = "redesaura-aisbx-"
   llave_pubsub           = "projects/redesaura-security/locations/us-central1/keyRings/ai-sandbox/cryptoKeys/pubsub"
   llave_storage          = "projects/redesaura-security/locations/us-central1/keyRings/ai-sandbox/cryptoKeys/storage"
   llave_artifactregistry = "projects/redesaura-security/locations/us-central1/keyRings/ai-sandbox/cryptoKeys/artifactregistry"
@@ -204,4 +205,23 @@ run "falta_etiqueta_falla" {
   }
 
   expect_failures = [var.etiquetas]
+}
+
+run "funcion_solo_actua_en_sandboxes" {
+  command = plan
+
+  assert {
+    condition     = google_cloudfunctions2_function.apagado.service_config[0].environment_variables["PREFIJO_SANDBOX"] == "redesaura-aisbx-"
+    error_message = "La función debe recibir el prefijo de los proyectos de sandbox."
+  }
+}
+
+run "prefijo_sin_aisbx_falla" {
+  command = plan
+
+  variables {
+    prefijo_sandbox = "redesaura-"
+  }
+
+  expect_failures = [var.prefijo_sandbox]
 }

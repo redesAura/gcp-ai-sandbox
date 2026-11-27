@@ -21,6 +21,12 @@ def registrar(severidad, mensaje, **campos):
     print(json.dumps({"severity": severidad, "message": mensaje, **campos}, default=str), flush=True)
 
 
+def es_sandbox(proyecto):
+    """Solo se actúa sobre proyectos de sandbox, aunque el mensaje nombre otro proyecto."""
+    prefijo = os.environ.get("PREFIJO_SANDBOX", "")
+    return bool(prefijo) and str(proyecto or "").startswith(prefijo)
+
+
 def regiones_vertex():
     return [r.strip() for r in os.environ.get("REGIONES_VERTEX", "us-central1").split(",") if r.strip()]
 
@@ -202,6 +208,9 @@ def procesar_presupuesto(mensaje, clientes, dormir):
     if proyecto is None:
         registrar("ERROR", "presupuesto agotado sin ID de proyecto en el nombre", nombre=mensaje.get("budgetDisplayName"))
         return {"accion": "ignorado", "motivo": "sin proyecto"}
+    if not es_sandbox(proyecto):
+        registrar("ERROR", "presupuesto de un proyecto que no es sandbox", proyecto=proyecto)
+        return {"accion": "ignorado", "motivo": "no es sandbox", "proyecto": proyecto}
 
     acciones, errores = apagar_proyecto(clientes, proyecto, dormir)
     registrar("WARNING", "presupuesto agotado: apagado ejecutado", proyecto=proyecto, proporcion=round(proporcion, 4), acciones=acciones, errores=errores)
@@ -218,6 +227,9 @@ def procesar_alerta(mensaje, clientes):
     if recurso.get("type") != "gce_instance" or not (proyecto and zona and instancia):
         registrar("WARNING", "alerta de GPU ociosa sin instancia identificable", recurso=recurso)
         return {"accion": "ignorado", "motivo": "recurso desconocido"}
+    if not es_sandbox(proyecto):
+        registrar("ERROR", "alerta de GPU ociosa de un proyecto que no es sandbox", proyecto=proyecto)
+        return {"accion": "ignorado", "motivo": "no es sandbox", "proyecto": proyecto}
 
     # La API de Compute acepta el ID numérico de la instancia en lugar del nombre
     actual = clientes.compute.get(project=proyecto, zone=zona, instance=instancia)

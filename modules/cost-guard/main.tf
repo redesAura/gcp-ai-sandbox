@@ -152,6 +152,7 @@ resource "google_cloudfunctions2_function" "apagado" {
 
     environment_variables = {
       REGIONES_VERTEX = join(",", var.regiones_vertex)
+      PREFIJO_SANDBOX = var.prefijo_sandbox
     }
   }
 

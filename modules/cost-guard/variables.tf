@@ -74,3 +74,13 @@ variable "etiquetas" {
     error_message = "Las etiquetas deben incluir team, owner, cost_center, expires y managed_by."
   }
 }
+
+variable "prefijo_sandbox" {
+  description = "Prefijo de los IDs de proyecto de los sandboxes (<prefijo>-aisbx-); la función ignora cualquier otro proyecto"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]*-aisbx-$", var.prefijo_sandbox))
+    error_message = "prefijo_sandbox debe terminar en -aisbx-, por ejemplo redesaura-aisbx-."
+  }
+}

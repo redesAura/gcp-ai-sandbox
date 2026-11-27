@@ -14,6 +14,11 @@ import main  # noqa: E402
 PROYECTO = "redesaura-aisbx-analitica"
 
 
+@pytest.fixture(autouse=True)
+def prefijo_sandbox(monkeypatch):
+    monkeypatch.setenv("PREFIJO_SANDBOX", "redesaura-aisbx-")
+
+
 def estado(nombre):
     return SimpleNamespace(name=nombre)
 
@@ -324,3 +329,24 @@ def test_mensaje_de_pubsub_corrupto():
     evento = SimpleNamespace(data={"message": {"data": "no-es-base64-json"}})
 
     assert main.leer_mensaje(evento) is None
+
+
+def test_presupuesto_de_otro_proyecto_se_ignora(clientes):
+    resultado = main.procesar(aviso(5000.0, nombre="presupuesto redesaura-ai-platform"), clientes, sin_dormir)
+    assert resultado["accion"] == "ignorado"
+    assert resultado["motivo"] == "no es sandbox"
+    assert total_llamadas(clientes) == 0
+
+
+def test_alerta_de_otro_proyecto_se_ignora(clientes):
+    mensaje = incidente()
+    mensaje["incident"]["resource"]["labels"]["project_id"] = "redesaura-ai-platform"
+    resultado = main.procesar(mensaje, clientes, sin_dormir)
+    assert resultado["motivo"] == "no es sandbox"
+    assert total_llamadas(clientes) == 0
+
+
+def test_sin_prefijo_configurado_no_se_apaga_nada(clientes, monkeypatch):
+    monkeypatch.delenv("PREFIJO_SANDBOX")
+    resultado = main.procesar(aviso(5000.0), clientes, sin_dormir)
+    assert resultado["motivo"] == "no es sandbox"
