@@ -17,9 +17,13 @@ jobs:
           - stages/0-bootstrap
           - stages/1-org
           - stages/2-security
+          - stages/3-networks
           - modules/kms
           - modules/vpc-sc
           - modules/firewall
+          - modules/network-hub
+          - modules/network-spoke
+          - modules/hybrid-connectivity
     steps:
       - uses: actions/checkout@v4
 
@@ -27,8 +31,6 @@ jobs:
         with:
           terraform_version: 1.9.8
 
-      # fmt, tflint y checkov no revisan stages/3-networks: sigue siendo la copia sin adaptar
-      # del template (enlaces simbólicos rotos y hallazgos de checkov). Quitar la excepción al adaptarla.
       - name: terraform fmt
         working-directory: ${{ matrix.dir }}
         run: terraform fmt -check -recursive
@@ -60,5 +62,4 @@ jobs:
         with:
           directory: .
           framework: terraform
-          skip_path: stages/3-networks
           quiet: true
