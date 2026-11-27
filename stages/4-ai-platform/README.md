@@ -127,10 +127,11 @@ El piso de Model Armor se aplica sobre la carpeta, así que la cuenta `sa-4-ai-p
 | `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { curated } }` |
 | `gke` | `{ nombre, region, id }` |
 | `repositorios` | formato (`docker`, `kfp`) => ID del repositorio |
+| `urls_repositorios` | formato => `<región>-<formato>.pkg.dev/<proyecto>/<repo>` |
 | `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, prefijo_tabla_registro }` |
 | `cost_guard` | `{ topico, funcion, cuenta_funcion }`; `topico` va a los presupuestos de 5-sandboxes y `cuenta_funcion` a `cuenta_cost_guard` de 1-org |
 | `observabilidad` | `{ tablero, alerta_gpu_ociosa, slo, vista_costos }` |
 
-`vertex.prefijo_tabla_registro` (`bq://<proyecto>.<dataset>`) es para los endpoints de la plataforma, que le agregan `.<tabla>` con un nombre propio; los endpoints de `5-sandboxes` registran en el dataset de cada sandbox. `5-sandboxes` usa `repositorios["docker"]` para las imágenes y `vertex.plantilla_model_armor` en sus agentes.
+`vertex.prefijo_tabla_registro` (`bq://<proyecto>.<dataset>`) es para los endpoints de la plataforma, que le agregan `.<tabla>` con un nombre propio; los endpoints de `5-sandboxes` registran en el dataset de cada sandbox. `5-sandboxes` usa `repositorios["docker"]` para las imágenes (y `urls_repositorios["docker"]` como base de las imágenes de agentes en `imagenes_agentes`) y `vertex.plantilla_model_armor` en sus agentes.
 
 Las pruebas están en `tests/` y corren con `terraform test` usando proveedores simulados.

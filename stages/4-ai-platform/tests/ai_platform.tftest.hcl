@@ -446,6 +446,11 @@ run "contrato_de_salidas" {
   }
 
   assert {
+    condition     = output.urls_repositorios["docker"] == "us-central1-docker.pkg.dev/redesaura-ai-platform/redesaura-mlops-docker"
+    error_message = "urls_repositorios debe dar la dirección del repositorio docker para las imágenes de agentes."
+  }
+
+  assert {
     condition = toset(keys(output.vertex)) == toset([
       "metadata_store", "feature_store", "bucket_pipelines", "cuenta_pipelines",
       "plantilla_model_armor", "piso_model_armor", "dataset_registro", "prefijo_tabla_registro",

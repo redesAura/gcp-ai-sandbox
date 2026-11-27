@@ -32,6 +32,11 @@ output "repositorios" {
   value       = module.mlops.repositorios
 }
 
+output "urls_repositorios" {
+  description = "Dirección de cada repositorio de Artifact Registry en ai-platform: formato => <región>-<formato>.pkg.dev/<proyecto>/<repo>; docker es la base de las imágenes de agentes de 5-sandboxes"
+  value       = module.mlops.urls_repositorios
+}
+
 output "vertex" {
   description = "Recursos compartidos de Vertex AI y guardrails; TensorBoard e index endpoints son por sandbox"
   value = {
