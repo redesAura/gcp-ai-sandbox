@@ -1,0 +1,326 @@
+import base64
+import json
+import os
+import sys
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import main  # noqa: E402
+
+PROYECTO = "redesaura-aisbx-analitica"
+
+
+def estado(nombre):
+    return SimpleNamespace(name=nombre)
+
+
+class ComputeFalso:
+    def __init__(self, instancias):
+        # zona => lista de instancias
+        self.instancias = instancias
+        self.stop = mock.Mock(side_effect=self._stop)
+        self.get = mock.Mock(side_effect=self._get)
+
+    def aggregated_list(self, request):
+        assert request == {"project": PROYECTO}
+        return [(f"zones/{z}", SimpleNamespace(instances=lista)) for z, lista in self.instancias.items()]
+
+    def _buscar(self, zone, instance):
+        for i in self.instancias[zone]:
+            if instance in (i.name, i.id):
+                return i
+        raise KeyError(instance)
+
+    def _get(self, project, zone, instance):
+        return self._buscar(zone, instance)
+
+    def _stop(self, project, zone, instance):
+        self._buscar(zone, instance).status = "TERMINATED"
+
+
+class WorkbenchFalso:
+    def __init__(self, instancias):
+        self.instancias = instancias
+        self.stop_instance = mock.Mock(side_effect=self._stop)
+
+    def list_instances(self, parent):
+        assert parent == f"projects/{PROYECTO}/locations/-"
+        return self.instancias
+
+    def _stop(self, request):
+        next(i for i in self.instancias if i.name == request["name"]).state = estado("STOPPED")
+
+
+class GkeFalso:
+    def __init__(self, clusters):
+        self.clusters = clusters
+        self.set_node_pool_autoscaling = mock.Mock(side_effect=self._autoscaling)
+        self.set_node_pool_size = mock.Mock()
+        self.get_operation = mock.Mock(return_value=SimpleNamespace(name="op-1", status=estado("DONE")))
+
+    def list_clusters(self, parent):
+        assert parent == f"projects/{PROYECTO}/locations/-"
+        return SimpleNamespace(clusters=self.clusters)
+
+    def _autoscaling(self, request):
+        nombre_pool = request["name"].split("/")[-1]
+        for c in self.clusters:
+            for p in c.node_pools:
+                if p.name == nombre_pool:
+                    p.autoscaling.enabled = request["autoscaling"]["enabled"]
+        return SimpleNamespace(name="op-1", status=estado("RUNNING"))
+
+
+class EndpointsFalso:
+    def __init__(self, endpoints):
+        self.endpoints = endpoints
+        self.undeploy_model = mock.Mock(side_effect=self._undeploy)
+
+    def list_endpoints(self, parent):
+        return [e for e in self.endpoints if e.name.startswith(parent + "/")]
+
+    def _undeploy(self, endpoint, deployed_model_id, traffic_split):
+        e = next(e for e in self.endpoints if e.name == endpoint)
+        e.deployed_models = [m for m in e.deployed_models if m.id != deployed_model_id]
+
+
+def vm(nombre, estado_vm="RUNNING", gpus=0, maquina="n1-standard-8", etiquetas=None, id_vm="1"):
+    return SimpleNamespace(
+        name=nombre,
+        id=id_vm,
+        status=estado_vm,
+        guest_accelerators=[SimpleNamespace(accelerator_count=1)] * gpus,
+        machine_type=f"https://www.googleapis.com/compute/v1/projects/{PROYECTO}/zones/us-central1-a/machineTypes/{maquina}",
+        labels=etiquetas or {},
+    )
+
+
+def pool(nombre, gpu=True, autoescalado=True, maquina="g2-standard-8"):
+    return SimpleNamespace(
+        name=nombre,
+        config=SimpleNamespace(accelerators=[SimpleNamespace(accelerator_type="nvidia-l4")] if gpu else [], machine_type=maquina if gpu else "e2-standard-4"),
+        autoscaling=SimpleNamespace(enabled=autoescalado),
+    )
+
+
+def endpoint(region, numero, modelos):
+    return SimpleNamespace(
+        name=f"projects/{PROYECTO}/locations/{region}/endpoints/{numero}",
+        deployed_models=[SimpleNamespace(id=m) for m in modelos],
+    )
+
+
+@pytest.fixture
+def clientes(monkeypatch):
+    monkeypatch.setenv("REGIONES_VERTEX", "us-central1,us-east4")
+    compute = ComputeFalso(
+        {
+            "us-central1-a": [
+                vm("vm-l4", gpus=1),
+                vm("vm-a2", maquina="a2-highgpu-1g"),
+                vm("vm-sin-gpu"),
+                vm("vm-apagada", estado_vm="TERMINATED", gpus=1),
+                vm("gke-nodo", gpus=1, etiquetas={"goog-gke-node": ""}),
+            ],
+            "us-east4-b": [vm("vm-h100", maquina="a3-highgpu-8g", id_vm="2")],
+        }
+    )
+    workbench = WorkbenchFalso(
+        [
+            SimpleNamespace(name=f"projects/{PROYECTO}/locations/us-central1-a/instances/nb-1", state=estado("ACTIVE")),
+            SimpleNamespace(name=f"projects/{PROYECTO}/locations/us-central1-a/instances/nb-2", state=estado("STOPPED")),
+        ]
+    )
+    gke = GkeFalso(
+        [
+            SimpleNamespace(
+                name="gke-equipo",
+                location="us-central1",
+                node_pools=[pool("l4"), pool("sistema", gpu=False), pool("a100-fijo", autoescalado=False, maquina="a2-highgpu-1g")],
+            )
+        ]
+    )
+    endpoints = {
+        "us-central1": EndpointsFalso([endpoint("us-central1", 1, ["m1", "m2"]), endpoint("us-central1", 2, [])]),
+        "us-east4": EndpointsFalso([endpoint("us-east4", 3, ["m3"])]),
+    }
+    return SimpleNamespace(compute=compute, workbench=workbench, gke=gke, endpoints=lambda r: endpoints[r], _endpoints=endpoints)
+
+
+def aviso(costo, presupuesto=3000.0, nombre=PROYECTO):
+    return {
+        "budgetDisplayName": nombre,
+        "alertThresholdExceeded": 1.0,
+        "costAmount": costo,
+        "costIntervalStart": "2026-11-01T08:00:00Z",
+        "budgetAmount": presupuesto,
+        "budgetAmountType": "SPECIFIED_AMOUNT",
+        "currencyCode": "USD",
+    }
+
+
+def sin_dormir(_):
+    pass
+
+
+def total_llamadas(c):
+    return (
+        c.compute.stop.call_count
+        + c.workbench.stop_instance.call_count
+        + c.gke.set_node_pool_autoscaling.call_count
+        + c.gke.set_node_pool_size.call_count
+        + sum(e.undeploy_model.call_count for e in c._endpoints.values())
+    )
+
+
+@pytest.mark.parametrize("costo", [0, 1500.0, 2400.0, 2999.99])
+def test_debajo_del_100_no_hace_nada(clientes, costo):
+    resultado = main.procesar(aviso(costo), clientes, sin_dormir)
+
+    assert resultado["accion"] == "ninguna"
+    assert total_llamadas(clientes) == 0
+
+
+@pytest.mark.parametrize("costo", [3000.0, 4500.0])
+def test_al_100_o_mas_apaga_todo(clientes, costo):
+    resultado = main.procesar(aviso(costo), clientes, sin_dormir)
+
+    assert resultado["accion"] == "apagado"
+    assert resultado["proyecto"] == PROYECTO
+    assert resultado["errores"] == []
+
+    detenidas = {(c.kwargs["zone"], c.kwargs["instance"]) for c in clientes.compute.stop.call_args_list}
+    assert detenidas == {("us-central1-a", "vm-l4"), ("us-central1-a", "vm-a2"), ("us-east4-b", "vm-h100")}
+
+    clientes.workbench.stop_instance.assert_called_once_with(request={"name": f"projects/{PROYECTO}/locations/us-central1-a/instances/nb-1"})
+
+    clientes.gke.set_node_pool_autoscaling.assert_called_once_with(
+        request={"name": f"projects/{PROYECTO}/locations/us-central1/clusters/gke-equipo/nodePools/l4", "autoscaling": {"enabled": False}}
+    )
+    redimensionados = {c.kwargs["request"]["name"].split("/")[-1] for c in clientes.gke.set_node_pool_size.call_args_list}
+    assert redimensionados == {"l4", "a100-fijo"}
+    assert all(c.kwargs["request"]["node_count"] == 0 for c in clientes.gke.set_node_pool_size.call_args_list)
+
+    usc1 = clientes._endpoints["us-central1"].undeploy_model
+    assert [c.kwargs["deployed_model_id"] for c in usc1.call_args_list] == ["m1", "m2"]
+    assert usc1.call_args_list[0].kwargs["traffic_split"] == {"m2": 100}
+    assert usc1.call_args_list[1].kwargs["traffic_split"] is None
+    clientes._endpoints["us-east4"].undeploy_model.assert_called_once()
+
+
+def test_nombre_con_prefijo_usa_el_ultimo_token(clientes):
+    resultado = main.procesar(aviso(3100.0, nombre=f"Presupuesto {PROYECTO}"), clientes, sin_dormir)
+
+    assert resultado["proyecto"] == PROYECTO
+
+
+def test_es_idempotente(clientes):
+    main.procesar(aviso(3200.0), clientes, sin_dormir)
+    for m in (clientes.compute.stop, clientes.workbench.stop_instance, clientes.gke.set_node_pool_autoscaling, clientes.gke.set_node_pool_size):
+        m.reset_mock()
+    for e in clientes._endpoints.values():
+        e.undeploy_model.reset_mock()
+
+    resultado = main.procesar(aviso(3400.0), clientes, sin_dormir)
+
+    assert resultado["accion"] == "apagado"
+    assert clientes.compute.stop.call_count == 0
+    assert clientes.workbench.stop_instance.call_count == 0
+    assert clientes.gke.set_node_pool_autoscaling.call_count == 0
+    assert all(e.undeploy_model.call_count == 0 for e in clientes._endpoints.values())
+    # Solo vuelve a pedir tamaño cero, que no cambia un pool ya vacío
+    assert all(c.kwargs["request"]["node_count"] == 0 for c in clientes.gke.set_node_pool_size.call_args_list)
+
+
+def test_un_paso_que_falla_no_detiene_los_demas(clientes):
+    clientes.workbench.list_instances = mock.Mock(side_effect=RuntimeError("permiso denegado"))
+
+    resultado = main.procesar(aviso(3000.0), clientes, sin_dormir)
+
+    assert resultado["errores"] and resultado["errores"][0].startswith("workbench:")
+    assert clientes.compute.stop.call_count == 3
+    assert clientes._endpoints["us-east4"].undeploy_model.call_count == 1
+
+
+def test_espera_a_que_termine_la_operacion_de_gke(clientes):
+    main.procesar(aviso(3000.0), clientes, sin_dormir)
+
+    clientes.gke.get_operation.assert_called_with(name=f"projects/{PROYECTO}/locations/us-central1/operations/op-1")
+
+
+def test_presupuesto_agotado_sin_proyecto_en_el_nombre(clientes):
+    resultado = main.procesar(aviso(3000.0, nombre="Presupuesto Analitica"), clientes, sin_dormir)
+
+    assert resultado == {"accion": "ignorado", "motivo": "sin proyecto"}
+    assert total_llamadas(clientes) == 0
+
+
+@pytest.mark.parametrize(
+    "mensaje",
+    [
+        None,
+        "texto",
+        {},
+        {"hola": "mundo"},
+        {"costAmount": "mucho", "budgetAmount": 100},
+        {"costAmount": 10, "budgetAmount": 0, "budgetDisplayName": PROYECTO},
+        {"incident": {"state": "open", "resource": {"type": "k8s_node", "labels": {"project_id": PROYECTO}}}},
+    ],
+)
+def test_mensajes_desconocidos_se_ignoran(clientes, mensaje):
+    resultado = main.procesar(mensaje, clientes, sin_dormir)
+
+    assert resultado["accion"] == "ignorado"
+    assert total_llamadas(clientes) == 0
+
+
+def incidente(estado_incidente="open", instancia="2"):
+    return {
+        "version": "1.2",
+        "incident": {
+            "incident_id": "0.abc",
+            "state": estado_incidente,
+            "policy_name": "GPU ociosa 60 minutos",
+            "resource": {"type": "gce_instance", "labels": {"project_id": PROYECTO, "zone": "us-east4-b", "instance_id": instancia}},
+        },
+    }
+
+
+def test_alerta_de_gpu_ociosa_detiene_la_instancia(clientes):
+    resultado = main.procesar(incidente(), clientes, sin_dormir)
+
+    assert resultado["accion"] == "apagado"
+    clientes.compute.stop.assert_called_once_with(project=PROYECTO, zone="us-east4-b", instance="vm-h100")
+    assert clientes.workbench.stop_instance.call_count == 0
+
+
+def test_alerta_repetida_no_vuelve_a_detener(clientes):
+    main.procesar(incidente(), clientes, sin_dormir)
+    resultado = main.procesar(incidente(), clientes, sin_dormir)
+
+    assert resultado["accion"] == "ninguna"
+    assert clientes.compute.stop.call_count == 1
+
+
+def test_alerta_cerrada_no_hace_nada(clientes):
+    resultado = main.procesar(incidente("closed"), clientes, sin_dormir)
+
+    assert resultado["accion"] == "ninguna"
+    assert total_llamadas(clientes) == 0
+
+
+def test_lee_el_mensaje_de_pubsub():
+    datos = base64.b64encode(json.dumps(aviso(10.0)).encode()).decode()
+    evento = SimpleNamespace(data={"message": {"data": datos, "attributes": {"billingAccountId": "ABCDEF-012345-6789AB"}}})
+
+    assert main.leer_mensaje(evento)["costAmount"] == 10.0
+
+
+def test_mensaje_de_pubsub_corrupto():
+    evento = SimpleNamespace(data={"message": {"data": "no-es-base64-json"}})
+
+    assert main.leer_mensaje(evento) is None
