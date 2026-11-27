@@ -54,8 +54,8 @@ variable "llaves_cmek" {
   type        = map(map(string))
 
   validation {
-    condition     = alltrue([for s in ["storage", "bigquery", "compute"] : can(regex("^projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+$", lookup(lookup(var.llaves_cmek, var.region, {}), s, "")))])
-    error_message = "llaves_cmek debe tener las llaves storage, bigquery y compute de la región principal."
+    condition     = alltrue([for s in ["storage", "bigquery", "compute", "aiplatform", "artifactregistry"] : can(regex("^projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+$", lookup(lookup(var.llaves_cmek, var.region, {}), s, "")))])
+    error_message = "llaves_cmek debe tener las llaves storage, bigquery, compute, aiplatform y artifactregistry de la región principal."
   }
 }
 
@@ -142,6 +142,28 @@ variable "gpu_node_pools" {
   validation {
     condition     = alltrue([for p in values(var.gpu_node_pools) : p.min >= 0 && p.max >= p.min && p.max > 0])
     error_message = "En cada node pool min debe ser >= 0 y max >= min (y mayor que 0)."
+  }
+}
+
+variable "allowed_models" {
+  description = "Familias de modelos de Model Garden permitidas en ai-sandbox (gemini, gemma, llama, mistral) o valores publishers/<editor>/models/<modelo>:<acción>"
+  type        = list(string)
+  default     = ["gemini", "gemma", "llama"]
+
+  validation {
+    condition     = length(var.allowed_models) > 0
+    error_message = "allowed_models no puede estar vacía: la política bloquearía todos los modelos."
+  }
+}
+
+variable "prompt_log_retention_days" {
+  description = "Días que se guarda el registro de peticiones y respuestas de los modelos"
+  type        = number
+  default     = 90
+
+  validation {
+    condition     = var.prompt_log_retention_days >= 1 && var.prompt_log_retention_days <= 3650 && floor(var.prompt_log_retention_days) == var.prompt_log_retention_days
+    error_message = "prompt_log_retention_days debe ser un entero entre 1 y 3650."
   }
 }
 
