@@ -75,3 +75,36 @@ run "bucket_usa_cmek" {
     error_message = "El bucket debe cifrarse con la llave de KMS."
   }
 }
+
+run "cuentas_de_aplicar_solo_desde_main" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for m in google_service_account_iam_member.wif : endswith(m.member, "/attribute.ref/refs/heads/main")])
+    error_message = "Las cuentas que aplican cambios solo deben poder usarse desde main."
+  }
+
+  assert {
+    condition     = google_iam_workload_identity_pool_provider.github.attribute_mapping["attribute.ref"] == "assertion.ref"
+    error_message = "El proveedor de WIF debe exponer la rama (attribute.ref)."
+  }
+}
+
+run "cuentas_de_plan_solo_lectura" {
+  command = plan
+
+  assert {
+    condition     = length(google_service_account.plan) == 5
+    error_message = "Debe existir una cuenta de plan por etapa."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_organization_iam_member.plan : contains(["roles/viewer", "roles/iam.securityReviewer", "roles/orgpolicy.policyViewer", "roles/accesscontextmanager.policyReader"], m.role)])
+    error_message = "Las cuentas de plan solo deben tener roles de lectura."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_storage_bucket_iam_member.estado_plan : m.role == "roles/storage.objectViewer"])
+    error_message = "Las cuentas de plan no deben poder escribir el estado."
+  }
+}

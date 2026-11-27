@@ -22,7 +22,7 @@ locals {
     ]
     "3-networks"    = ["roles/compute.xpnAdmin"]
     "4-ai-platform" = ["roles/compute.xpnAdmin", "roles/billing.user"]
-    # projectCreator y projectDeleter los da 1-org sobre la carpeta ai-sandbox
+    # projectCreator y projectDeleter los da 1-org sobre la carpeta ai-sandbox/equipos
     "5-sandboxes" = [
       "roles/compute.xpnAdmin",
       "roles/billing.user",
@@ -65,4 +65,51 @@ resource "google_organization_iam_member" "etapa" {
   org_id = var.org_id
   role   = each.value.rol
   member = "serviceAccount:${google_service_account.etapa[each.value.etapa].email}"
+}
+
+# Cuentas de solo lectura para el plan de los pull requests: el código de un PR no ha pasado
+# revisión, así que nunca corre con la cuenta que aplica cambios
+locals {
+  roles_plan = [
+    "roles/viewer",
+    "roles/iam.securityReviewer",
+    "roles/orgpolicy.policyViewer",
+    "roles/accesscontextmanager.policyReader",
+  ]
+
+  asignaciones_plan = flatten([
+    for etapa in var.etapas : [
+      for rol in local.roles_plan : { etapa = etapa, rol = rol }
+    ]
+  ])
+}
+
+resource "google_service_account" "plan" {
+  for_each = toset(var.etapas)
+
+  project      = google_project.seed.project_id
+  account_id   = "sa-plan-${each.value}"
+  display_name = "Terraform plan (solo lectura) etapa ${each.value}"
+}
+
+resource "google_organization_iam_member" "plan" {
+  for_each = { for a in local.asignaciones_plan : "${a.etapa}/${a.rol}" => a }
+
+  org_id = var.org_id
+  role   = each.value.rol
+  member = "serviceAccount:${google_service_account.plan[each.value.etapa].email}"
+}
+
+# Lee el estado de su etapa sin poder escribirlo; el plan de un PR corre con -lock=false
+resource "google_storage_bucket_iam_member" "estado_plan" {
+  for_each = google_service_account.plan
+
+  bucket = google_storage_bucket.estado.name
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${each.value.email}"
+
+  condition {
+    title      = "solo-prefijo-${each.key}"
+    expression = "resource.name == \"projects/_/buckets/${google_storage_bucket.estado.name}\" || resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.estado.name}/objects/${each.key}/\")"
+  }
 }
