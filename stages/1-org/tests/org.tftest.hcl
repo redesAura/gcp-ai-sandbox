@@ -40,6 +40,20 @@ run "carpetas_bajo_la_organizacion" {
   }
 }
 
+run "carpeta_equipos_dentro_de_ai_sandbox" {
+  command = apply # con mock es simulado, no crea nada
+
+  assert {
+    condition     = google_folder.equipos.parent == google_folder.ai_sandbox.name && google_folder.equipos.display_name == "equipos"
+    error_message = "La carpeta equipos debe colgar de ai-sandbox para heredar sus políticas."
+  }
+
+  assert {
+    condition     = output.carpetas.equipos == google_folder.equipos.name && toset(keys(output.carpetas)) == toset(["common", "ai_sandbox", "equipos"])
+    error_message = "carpetas debe exponer common, ai_sandbox y equipos."
+  }
+}
+
 run "proyectos_de_common" {
   command = plan
 
@@ -367,13 +381,13 @@ run "roles_de_5_sandboxes_fuera_de_la_organizacion" {
   }
 
   assert {
-    condition     = toset([for m in google_folder_iam_member.pipeline_ai_sandbox : m.role]) == toset(["roles/resourcemanager.projectCreator", "roles/resourcemanager.projectDeleter"])
-    error_message = "En ai-sandbox, sa-5-sandboxes solo crea y borra proyectos."
+    condition     = toset([for m in google_folder_iam_member.pipeline_equipos : m.role]) == toset(["roles/resourcemanager.projectCreator", "roles/resourcemanager.projectDeleter"])
+    error_message = "En equipos, sa-5-sandboxes solo crea y borra proyectos."
   }
 
   assert {
-    condition     = alltrue([for m in google_folder_iam_member.pipeline_ai_sandbox : m.folder == "folders/111111111111" && m.member == "serviceAccount:sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"])
-    error_message = "Los roles de proyectos de sa-5-sandboxes deben darse solo en la carpeta ai-sandbox."
+    condition     = length(google_folder_iam_member.pipeline_ai_sandbox) == 0
+    error_message = "sa-5-sandboxes no debe tener roles en ai-sandbox: podría borrar ai-platform o ai-data."
   }
 
   assert {

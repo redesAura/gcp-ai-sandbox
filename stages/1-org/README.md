@@ -10,7 +10,8 @@ Se aplica con la cuenta `sa-1-org` que crea `0-bootstrap`, y el estado vive en `
 organización
 ├── bootstrap/     redesaura-seed (de 0-bootstrap)
 ├── common/        redesaura-net-hub, redesaura-logging, redesaura-security
-└── ai-sandbox/    ai-platform, ai-data y los aisbx-<equipo>
+└── ai-sandbox/    ai-platform, ai-data
+    └── equipos/   los aisbx-<equipo>
 ```
 
 Los tres proyectos de `common` se crean aquí, vacíos y con las APIs ya activadas, para que las siguientes etapas solo tengan que llenarlos:
@@ -19,7 +20,7 @@ Los tres proyectos de `common` se crean aquí, vacíos y con las APIs ya activad
 - `redesaura-logging`: el bucket de auditoría y el dataset de facturación. Los usa esta misma etapa.
 - `redesaura-security`: KMS, Secret Manager, VPC-SC y el tópico de SCC. Lo usa `2-security` (y esta etapa, para el tópico).
 
-Los proyectos de `ai-sandbox` no se crean aquí: `ai-platform` y `ai-data` salen de `4-ai-platform`, y los de cada equipo, de `5-sandboxes`.
+Los proyectos de `ai-sandbox` no se crean aquí: `ai-platform` y `ai-data` salen de `4-ai-platform`, y los de cada equipo, de `5-sandboxes` dentro de la subcarpeta `equipos` (salida `carpetas.equipos`). `5-sandboxes` solo puede crear y borrar proyectos en `equipos`, así que no puede borrar `ai-platform` ni `ai-data`. `equipos` hereda las políticas de organización y el firewall jerárquico de `ai-sandbox`, así que no tiene reglas propias.
 
 ## Políticas de organización
 
@@ -68,7 +69,7 @@ Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben a
 | `sa-4-ai-platform` | `ai-sandbox` | Crear proyectos y administrar el piso de Model Armor |
 | `sa-4-ai-platform` | `net-hub` | Dar solo `container.hostServiceAgentUser` (agente de GKE de `ai-platform`) |
 | `sa-4-ai-platform` | tag `sensibilidad` | Usar la tag en buckets y datasets |
-| `sa-5-sandboxes` | `ai-sandbox` | Crear y borrar proyectos (los sandboxes vencidos se borran) |
+| `sa-5-sandboxes` | `ai-sandbox/equipos` | Crear y borrar proyectos (los sandboxes vencidos se borran) |
 | `sa-5-sandboxes` | `net-hub` | Rol personalizado `redSandboxes`: crear, cambiar y borrar subredes y reglas de firewall, nada más (no rutas, no la VPC, no IAM). No administra IAM de `net-hub`: da `compute.networkUser` solo en la subred de cada equipo, con `compute.xpnAdmin` de 0-bootstrap |
 
 El rol `redSandboxes` vale para todas las subredes y reglas de `net-hub`, no solo las de los equipos: las condiciones de IAM por nombre de recurso no son confiables en Compute Engine porque no todas sus llamadas traen el nombre. En `net-hub`, la administración de IAM de `sa-4-ai-platform` va con una condición (`modifiedGrantsByRole`) que solo deja dar ese rol, así que no puede darse más permisos sobre el host de la Shared VPC.
@@ -114,7 +115,7 @@ Las pruebas usan `mock_provider`, así que corren sin credenciales.
 
 ## Salidas para otras etapas
 
-- `carpetas`: `2-security` usa `carpetas.ai_sandbox` como `carpeta_ai_sandbox`.
+- `carpetas`: `2-security` usa `carpetas.ai_sandbox` como `carpeta_ai_sandbox`, y `5-sandboxes` debe crear los proyectos de los equipos en `carpetas.equipos`.
 - `proyectos` y `numeros_de_proyecto`: `2-security` arma `proyecto_seguridad` con el id y el número de `security`, y pasa el número de `net-hub` en `proyectos_perimetro_extra`.
 - `roles_por_perfil`: lo usa `5-sandboxes`.
 

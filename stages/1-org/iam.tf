@@ -55,7 +55,10 @@ locals {
       "roles/resourcemanager.projectCreator",
       "roles/modelarmor.floorSettingsAdmin",
     ]
-    # Los sandboxes vencidos se borran
+  }
+
+  # Los sandboxes vencidos se borran
+  roles_pipeline_equipos = {
     "5-sandboxes" = [
       "roles/resourcemanager.projectCreator",
       "roles/resourcemanager.projectDeleter",
@@ -148,6 +151,11 @@ locals {
       for r in roles : { etapa = etapa, rol = r } if contains(keys(var.cuentas_pipeline), etapa)
     ]
   ])
+  asignaciones_equipos = flatten([
+    for etapa, roles in local.roles_pipeline_equipos : [
+      for r in roles : { etapa = etapa, rol = r } if contains(keys(var.cuentas_pipeline), etapa)
+    ]
+  ])
   asignaciones_facturacion = flatten([for g, roles in local.roles_facturacion_por_grupo : [for r in roles : { grupo = g, rol = r }]])
 }
 
@@ -188,6 +196,14 @@ resource "google_folder_iam_member" "pipeline_ai_sandbox" {
   for_each = { for a in local.asignaciones_ai_sandbox : "${a.etapa}/${a.rol}" => a }
 
   folder = google_folder.ai_sandbox.name
+  role   = each.value.rol
+  member = "serviceAccount:${var.cuentas_pipeline[each.value.etapa]}"
+}
+
+resource "google_folder_iam_member" "pipeline_equipos" {
+  for_each = { for a in local.asignaciones_equipos : "${a.etapa}/${a.rol}" => a }
+
+  folder = google_folder.equipos.name
   role   = each.value.rol
   member = "serviceAccount:${var.cuentas_pipeline[each.value.etapa]}"
 }

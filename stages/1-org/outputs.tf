@@ -2,6 +2,7 @@ output "carpetas" {
   value = {
     common     = google_folder.common.name
     ai_sandbox = google_folder.ai_sandbox.name
+    equipos    = google_folder.equipos.name
   }
 }
 

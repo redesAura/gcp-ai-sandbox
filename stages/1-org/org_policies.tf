@@ -120,6 +120,7 @@ resource "google_org_policy_policy" "dominios_iam" {
     google_project_iam_member.pipeline_iam_net_hub,
     google_project_iam_member.pipeline_red_sandboxes,
     google_folder_iam_member.pipeline_ai_sandbox,
+    google_folder_iam_member.pipeline_equipos,
     google_folder_iam_member.cost_guard,
     google_bigquery_dataset_iam_member.grupos,
   ]
