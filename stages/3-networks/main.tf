@@ -125,7 +125,11 @@ module "spoke" {
   ip_psc_apis     = local.ip_psc_apis
   hub_ncc         = module.hub.hub_ncc
   rangos_internos = local.rangos_internos
-  etiquetas       = local.etiquetas
+
+  rangos_sandboxes            = values(local.bloque_sandboxes)
+  subredes_sin_acceso_sandbox = ["snet-ai-data-usc1"]
+
+  etiquetas = local.etiquetas
 }
 
 module "vpn" {

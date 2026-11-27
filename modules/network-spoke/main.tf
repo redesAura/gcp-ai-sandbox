@@ -128,6 +128,48 @@ resource "google_dns_policy" "registro" {
   }
 }
 
+# Las reglas deny van antes que allow-interno. 5-sandboxes agrega, con prioridad
+# menor a 900, el allow del /22 de cada equipo hacia sí mismo.
+resource "google_compute_firewall" "deny_entre_sandboxes" {
+  count = length(var.rangos_sandboxes) > 0 ? 1 : 0
+
+  project            = var.proyecto
+  name               = "${var.prefijo}-vpc-spoke-deny-entre-sandboxes"
+  network            = google_compute_network.spoke.id
+  direction          = "INGRESS"
+  priority           = 900
+  source_ranges      = var.rangos_sandboxes
+  destination_ranges = var.rangos_sandboxes
+
+  deny {
+    protocol = "all"
+  }
+
+  log_config {
+    metadata = "INCLUDE_ALL_METADATA"
+  }
+}
+
+resource "google_compute_firewall" "deny_sandbox_a_datos" {
+  count = length(var.rangos_sandboxes) > 0 && length(var.subredes_sin_acceso_sandbox) > 0 ? 1 : 0
+
+  project            = var.proyecto
+  name               = "${var.prefijo}-vpc-spoke-deny-sandbox-a-datos"
+  network            = google_compute_network.spoke.id
+  direction          = "INGRESS"
+  priority           = 910
+  source_ranges      = var.rangos_sandboxes
+  destination_ranges = [for n in var.subredes_sin_acceso_sandbox : var.subredes[n].cidr]
+
+  deny {
+    protocol = "all"
+  }
+
+  log_config {
+    metadata = "INCLUDE_ALL_METADATA"
+  }
+}
+
 resource "google_compute_firewall" "interno" {
   project       = var.proyecto
   name          = "${var.prefijo}-vpc-spoke-allow-interno"

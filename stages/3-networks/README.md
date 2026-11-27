@@ -24,7 +24,7 @@ on-premises (172.16.0.0/16)
 ```
 
 - **[`modules/network-hub`](../../modules/network-hub)**: VPC hub, hub de NCC, zonas DNS privadas, reenvío a on-premises y política DNS de entrada.
-- **[`modules/network-spoke`](../../modules/network-spoke)**: VPC spoke con las subredes de la plataforma, Private Service Access, el endpoint PSC y Cloud NAT en `us-central1` y `us-east4`.
+- **[`modules/network-spoke`](../../modules/network-spoke)**: VPC spoke con las subredes de la plataforma, Private Service Access, el endpoint PSC, Cloud NAT en `us-central1` y `us-east4` y reglas deny que aíslan los sandboxes entre sí y de `snet-ai-data-usc1`.
 - **[`modules/hybrid-connectivity`](../../modules/hybrid-connectivity)**: HA VPN con dos túneles en `us-central1`, ASN `64512` y peer `65001`. Solo se crea con `habilitar_vpn = true`.
 
 Los CIDR salen de [`docs/plan-ip.md`](../../docs/plan-ip.md) y están en `main.tf`. Al planear, la etapa revisa que ningún rango del plan (subredes, secundarios, PSA, PSC, reservas, bloques de sandboxes y on-premises) se traslape. Si hay un traslape, el plan falla.

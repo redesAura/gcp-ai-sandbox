@@ -72,6 +72,38 @@ variable "rangos_internos" {
     condition     = alltrue([for r in var.rangos_internos : can(cidrnetmask(r))])
     error_message = "Cada rango debe ser un CIDR IPv4 válido."
   }
+
+  validation {
+    condition = alltrue([
+      for r in var.rangos_internos : anytrue([
+        for b in ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"] :
+        try(tonumber(split("/", r)[1]) >= tonumber(split("/", b)[1]) && cidrhost("${split("/", r)[0]}/${split("/", b)[1]}", 0) == cidrhost(b, 0), false)
+      ])
+    ])
+    error_message = "rangos_internos solo admite rangos dentro de 10.0.0.0/8, 172.16.0.0/12 o 192.168.0.0/16."
+  }
+}
+
+variable "rangos_sandboxes" {
+  description = "Bloques de los que 5-sandboxes saca las subredes de cada equipo; el tráfico entre sandboxes se bloquea"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for r in var.rangos_sandboxes : can(cidrnetmask(r))])
+    error_message = "Cada bloque debe ser un CIDR IPv4 válido."
+  }
+}
+
+variable "subredes_sin_acceso_sandbox" {
+  description = "Subredes a las que los sandboxes no llegan por la red (llegan a los datos por las APIs de Google)"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for n in var.subredes_sin_acceso_sandbox : contains(keys(var.subredes), n)])
+    error_message = "Cada nombre debe ser una subred de var.subredes."
+  }
 }
 
 variable "etiquetas" {

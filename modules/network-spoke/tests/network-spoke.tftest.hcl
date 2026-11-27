@@ -24,6 +24,9 @@ variables {
   hub_ncc         = "projects/redesaura-net-hub/locations/global/hubs/redesaura-ncc"
   rangos_internos = ["10.10.0.0/16", "10.20.0.0/16", "172.16.0.0/16"]
 
+  rangos_sandboxes            = ["10.10.128.0/17"]
+  subredes_sin_acceso_sandbox = ["snet-ai-data-usc1"]
+
   etiquetas = {
     team        = "plataforma"
     owner       = "plataforma"
@@ -170,4 +173,92 @@ run "cidr_invalido_se_rechaza" {
   }
 
   expect_failures = [var.subredes]
+}
+
+run "sandboxes_aislados" {
+  command = plan
+
+  assert {
+    condition     = google_compute_firewall.deny_entre_sandboxes[0].source_ranges == toset(["10.10.128.0/17"]) && google_compute_firewall.deny_entre_sandboxes[0].destination_ranges == toset(["10.10.128.0/17"])
+    error_message = "El tráfico entre sandboxes debe bloquearse."
+  }
+
+  assert {
+    condition     = google_compute_firewall.deny_sandbox_a_datos[0].source_ranges == toset(["10.10.128.0/17"]) && google_compute_firewall.deny_sandbox_a_datos[0].destination_ranges == toset(["10.10.44.0/24"])
+    error_message = "Los sandboxes no deben llegar a snet-ai-data-usc1 por la red."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in [google_compute_firewall.deny_entre_sandboxes[0], google_compute_firewall.deny_sandbox_a_datos[0]] :
+      one(r.deny).protocol == "all" && length(r.log_config) == 1 && r.priority < google_compute_firewall.interno.priority
+    ])
+    error_message = "Las reglas deny deben bloquear todo, registrar y evaluarse antes que allow-interno."
+  }
+}
+
+run "sin_bloque_de_sandboxes_no_hay_deny" {
+  command = plan
+
+  variables {
+    rangos_sandboxes = []
+  }
+
+  assert {
+    condition     = length(google_compute_firewall.deny_entre_sandboxes) == 0 && length(google_compute_firewall.deny_sandbox_a_datos) == 0
+    error_message = "Sin bloque de sandboxes no hay reglas deny."
+  }
+}
+
+run "rango_interno_abierto_se_rechaza" {
+  command = plan
+
+  variables {
+    rangos_internos = ["10.10.0.0/16", "0.0.0.0/0"]
+  }
+
+  expect_failures = [var.rangos_internos]
+}
+
+run "rango_interno_publico_se_rechaza" {
+  command = plan
+
+  variables {
+    rangos_internos = ["8.8.8.0/24"]
+  }
+
+  expect_failures = [var.rangos_internos]
+}
+
+run "rango_fuera_de_172_16_12_se_rechaza" {
+  command = plan
+
+  variables {
+    rangos_internos = ["172.32.0.0/16"]
+  }
+
+  expect_failures = [var.rangos_internos]
+}
+
+run "rangos_rfc1918_se_aceptan" {
+  command = plan
+
+  variables {
+    rangos_internos = ["10.0.0.0/8", "172.16.0.0/12", "192.168.10.0/24"]
+  }
+
+  assert {
+    condition     = length(google_compute_firewall.interno.source_ranges) == 3
+    error_message = "Los rangos RFC 1918 deben aceptarse."
+  }
+}
+
+run "subred_restringida_inexistente_se_rechaza" {
+  command = plan
+
+  variables {
+    subredes_sin_acceso_sandbox = ["snet-no-existe"]
+  }
+
+  expect_failures = [var.subredes_sin_acceso_sandbox]
 }
