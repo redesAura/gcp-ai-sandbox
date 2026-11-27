@@ -231,3 +231,8 @@ Code in a pull request hasn't been reviewed yet, so it never runs with the accou
 Prompt logs go away with their sandbox
 
 Each sandbox keeps its prompt and response logs for 90 days in its own dataset. When a sandbox expires and its project is deleted, those logs are deleted with it. The audit trail that matters (who did what, and data access on sensitive services) is in the organization log bucket for 400 days regardless, and teams get warnings 14 and 3 days before expiry if they want to export anything.
+
+
+GCP credentials only go to jobs in protected GitHub environments
+
+A pull request can edit the workflow files, so tying accounts to branches or to a specific workflow isn't enough. Workload Identity Federation only hands an account to a job running in a GitHub environment: each stage's apply account to the environment named after that stage (main branch only, with approvers), the read-only plan accounts to the plan environment (a maintainer approves before a pull request's code gets credentials) and to the drift environment (main branch only). GitHub enforces environment rules even if a pull request edits the workflows. Once approved, a plan can still read the Terraform state of every stage, including the VPN key when the VPN is on, so approvers should look at what a pull request runs before approving the plan.
