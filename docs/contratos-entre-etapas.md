@@ -26,25 +26,26 @@ Todo recurso dentro de `ai-sandbox` que guarde datos se cifra con una llave del 
 
 ## Orden de aplicación
 
-Las llaves CMEK de 2-security solo pueden dar permisos a agentes de servicio que ya existen, y `ai-sandbox` exige CMEK desde 1-org. Por eso 2-security y 4-ai-platform se aplican dos veces:
+Las llaves CMEK de 2-security solo pueden dar permisos a agentes de servicio que ya existen, y `ai-sandbox` exige CMEK desde 1-org. Por eso 2-security y 4-ai-platform se aplican dos veces, y 1-org también vuelve a correr para dar a la función de cost-guard sus permisos en la carpeta `equipos`:
 
 1. `0-bootstrap`, `1-org`, `2-security` (con `proyectos_ia` vacío), `3-networks`.
 2. `4-ai-platform` solo con los proyectos: `terraform apply -target=module.proyecto`. Crea los proyectos y sus agentes de servicio.
 3. `2-security` otra vez, con `numero` y `servicios_cmek` del output `proyectos` de 4-ai-platform en `proyectos_ia` (`{ numero, servicios }`). Da permisos sobre las llaves y mete los proyectos al perímetro.
 4. `4-ai-platform` completo.
-5. `5-sandboxes`.
+5. `1-org` otra vez, con `cuenta_cost_guard` = output `cost_guard.cuenta_funcion` de 4-ai-platform.
+6. `5-sandboxes`, pasando su cuenta (`cuentas_por_etapa["5-sandboxes"]`) a 4-ai-platform en `cuenta_sandboxes` antes del paso 4 para que reciba sus permisos sobre los recursos compartidos.
 
 ## Outputs por etapa
 
 ### 0-bootstrap
 
-`proyecto_semilla`, `bucket_estado`, `cuentas_por_etapa` (etapa => correo), `proveedor_wif`.
+`proyecto_semilla`, `bucket_estado`, `cuentas_por_etapa` (etapa => correo de la cuenta que aplica cambios, solo usable desde el environment de la etapa en `main`), `cuentas_plan_por_etapa` (etapa => correo de la cuenta de solo lectura para los plan), `proveedor_wif`.
 
 ### 1-org
 
 | Output | Forma |
 |---|---|
-| `carpetas` | `{ common, ai_sandbox }` en formato `folders/<id>` |
+| `carpetas` | `{ common, ai_sandbox, equipos }` en formato `folders/<id>`; `equipos` está dentro de `ai_sandbox` y guarda los proyectos de los sandboxes |
 | `proyectos` | `{ net-hub, logging, security }` => ID de proyecto |
 | `numeros_de_proyecto` | mismas llaves => número de proyecto |
 | `valores_tags` | `"<llave>/<valor>"` => `tagValues/<id>` |
@@ -85,12 +86,14 @@ Subredes que crea: `snet-hub-usc1`, `snet-hub-use4`, `snet-ai-platform-usc1` (co
 | `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { curated } }`. La zona raw es solo el bucket |
 | `gke` | `{ nombre, region, id }` del clúster con GPU |
 | `repositorios` | `{ docker, kfp }` => ID de repositorio de Artifact Registry |
-| `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, tabla_registro }`. TensorBoard e índices de Vector Search son por equipo y los crea 5-sandboxes |
-| `cost_guard` | `{ topico, funcion }` al que se conectan los presupuestos de los sandboxes |
+| `urls_repositorios` | `{ docker, kfp }` => URL del repositorio, para imágenes de agentes |
+| `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, prefijo_tabla_registro }`. `feature_store` es `null` mientras no admita CMEK. El registro de peticiones compartido es solo para endpoints de la plataforma; cada sandbox tiene el suyo. TensorBoard es por equipo y lo crea 5-sandboxes; los índices de Vector Search los crea cada equipo por la API REST con CMEK |
+| `cost_guard` | `{ topico, funcion, cuenta_funcion }`: tópico al que se conectan los presupuestos y cuenta que 1-org recibe en su segunda pasada |
+| `observabilidad` | `{ tablero, alerta_gpu_ociosa, slo, vista_costos }` |
 
 ### 5-sandboxes
 
-Lee `teams/*.yaml` y crea un proyecto por archivo. Outputs: `sandboxes` (equipo => `{ proyecto, numero, subred, expira }`).
+Lee `teams/*.yaml` y crea un proyecto por archivo dentro de `carpetas.equipos`. Recibe además `proyecto_cuota` (proyecto que paga las llamadas a Budgets y Cloud Quotas, por ejemplo el semilla). Outputs: `sandboxes` (equipo => `{ proyecto, numero, subred, expira }`).
 
 ## Archivo de equipo
 
