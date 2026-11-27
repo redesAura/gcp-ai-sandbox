@@ -107,19 +107,27 @@ run "pools_gpu_escalan_a_cero_con_spot" {
   }
 }
 
-run "taint_de_gpu" {
+run "sin_taint_manual_de_gpu" {
+  command = plan
+
+  # GKE pone el taint nvidia.com/gpu en los pools con acelerador
+  assert {
+    condition     = alltrue([for p in google_container_node_pool.gpu : length(p.node_config[0].taint) == 0])
+    error_message = "Los pools no deben llevar un taint manual de GPU; GKE lo agrega solo a los pools con acelerador."
+  }
+}
+
+run "control_plane_alcanzable" {
   command = plan
 
   assert {
-    condition = alltrue([for p in google_container_node_pool.gpu : anytrue([
-      for t in p.node_config[0].taint : t.key == "nvidia.com/gpu" && t.value == "present" && t.effect == "NO_SCHEDULE"
-    ])])
-    error_message = "Los pools de GPU deben tener el taint nvidia.com/gpu=present:NoSchedule."
+    condition     = google_container_cluster.cluster.control_plane_endpoints_config[0].dns_endpoint_config[0].allow_external_traffic
+    error_message = "El endpoint DNS del control plane debe estar activo para usar kubectl con IAM."
   }
 
   assert {
-    condition     = length(google_container_node_pool.sistema.node_config[0].taint) == 0
-    error_message = "El pool de sistema no lleva el taint de GPU."
+    condition     = google_container_cluster.cluster.private_cluster_config[0].master_global_access_config[0].enabled
+    error_message = "El endpoint privado debe aceptar tráfico de la región alterna."
   }
 }
 

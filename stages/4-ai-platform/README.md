@@ -28,13 +28,31 @@ Los agentes de servicio que cifran con CMEK se crean junto con el proyecto para 
 - El agente de Sensitive Data Protection es la única cuenta que lee raw. Cada 24 h anonimiza lo nuevo de raw hacia curated y luego revisa curated para confirmar que no quedaron datos personales.
 - `escritores_raw` cargan datos a raw sin poder leerlos; `lectores_curated` leen curated. Los dos empiezan vacíos. Los sandboxes reciben lectura de curated desde `5-sandboxes`.
 
-**Clúster de GKE** en `ai-platform` ([`modules/gke-gpu`](../../modules/gke-gpu)): privado y regional sobre `snet-ai-platform-usc1`, con los rangos `gke-pods-usc1` y `gke-services-usc1`, control plane en el `/28` de `rangos_control_plane_gke` y etcd y discos cifrados con la llave `compute`. Al control plane solo llegan la subred de plataforma y el bloque de sandboxes, porque los ingenieros de ML usan `kubectl` desde Workbench en su sandbox. Los pools de GPU salen de `gpu_node_pools`; por defecto, un pool `l4` (`g2-standard-8`, `nvidia-l4`, hasta 8 nodos, Spot) que escala desde cero.
+**Clúster de GKE** en `ai-platform` ([`modules/gke-gpu`](../../modules/gke-gpu)): privado y regional sobre `snet-ai-platform-usc1`, con los rangos `gke-pods-usc1` y `gke-services-usc1`, control plane en el `/28` de `rangos_control_plane_gke` y etcd y discos cifrados con la llave `compute`. Al endpoint IP del control plane solo llegan la subred de plataforma y el bloque de sandboxes, también desde la región alterna. El endpoint DNS lo controlan IAM y el perímetro de VPC-SC: los grupos de `grupos_gke` reciben `roles/container.developer` en `ai-platform` y lo usan con `kubectl`. Los pools de GPU salen de `gpu_node_pools`; por defecto, un pool `l4` (`g2-standard-8`, `nvidia-l4`, hasta 8 nodos, Spot) que escala desde cero.
 
 **MLOps** en `ai-platform` ([`modules/mlops`](../../modules/mlops)): repositorios de Artifact Registry `<prefijo>-mlops-docker` y `<prefijo>-mlops-kfp` con la llave `artifactregistry`, el bucket `<prefijo>-mlops-pipelines` con la llave `storage`, el metadata store de Vertex AI (linaje) con la llave `aiplatform`, una tienda en línea de Feature Store solo por Private Service Connect y la cuenta de servicio de los pipelines. TensorBoard y los index endpoints son de cada equipo y los crea `5-sandboxes`.
 
 **Guardrails** en `ai-platform` ([`modules/ai-guardrails`](../../modules/ai-guardrails)): una plantilla de Model Armor (`<prefijo>-guardrails`) en modo inspeccionar y bloquear, un piso de Model Armor en la carpeta `ai-sandbox` que revisa toda llamada a Vertex AI aunque no pida plantilla, y el dataset `<prefijo>_guardrails_registro` con la tabla `peticiones_respuestas` cifrados con la llave `bigquery`. Las particiones se borran a los `prompt_log_retention_days` días (90 por defecto). El agente de Vertex AI de `ai-platform` recibe `roles/modelarmor.user` para que el piso revise también las llamadas de los pipelines.
 
 Con `region = "us-east4"` el clúster, el lago, MLOps y los guardrails se van a esa región, con `snet-ai-platform-use4` y sus rangos y las llaves de us-east4. El piso de Model Armor es de la carpeta y no depende de la región. La lista de modelos permitidos la pone `1-org`, que es la etapa de políticas de organización.
+
+## Primer trabajo con GPU
+
+[`k8s/`](k8s) tiene dos manifiestos para probar el clúster:
+
+- `storageclass-cmek.yaml`: StorageClass `pd-balanced-cmek` que cifra los discos con la llave `compute`. La política de CMEK de `ai-sandbox` rechaza los discos de la StorageClass por defecto, así que todo PersistentVolumeClaim debe pedir esta. `LLAVE_COMPUTE` se reemplaza por `llaves_cmek["<región>"]["compute"]`, el mismo valor que recibe esta etapa.
+- `job-nvidia-smi.yaml`: Job que pide una GPU en un nodo Spot con L4 y corre `nvidia-smi`. Su salida es la evidencia del hito. Como los sandboxes no salen a Docker Hub, la imagen `nvidia/cuda:12.4.1-base-ubuntu22.04` se copia antes al repositorio `<prefijo>-mlops-docker` (output `repositorios["docker"]`) y `IMAGEN` se reemplaza por su dirección en `<región>-docker.pkg.dev`.
+
+Con un miembro de `grupos_gke`, desde Workbench en un sandbox o desde una IP de `rangos_ip_corporativos` de 2-security (fuera de eso el perímetro rechaza la llamada):
+
+```
+gcloud container clusters get-credentials <prefijo>-gke-gpu --region us-central1 --project <prefijo>-ai-platform --dns-endpoint
+sed "s|LLAVE_COMPUTE|<llave compute>|" k8s/storageclass-cmek.yaml | kubectl apply -f -
+sed "s|IMAGEN|<imagen>|" k8s/job-nvidia-smi.yaml | kubectl apply -f -
+kubectl logs -f job/nvidia-smi
+```
+
+El pool `l4` escala desde cero, así que el pod espera unos minutos a que el autoscaler cree el nodo.
 
 ## Orden de aplicación
 
@@ -77,6 +95,7 @@ El piso de Model Armor se aplica sobre la carpeta, así que la cuenta `sa-4-ai-p
 | `llaves_cmek` | `llaves_cmek` de 2-security |
 | `proyecto_host`, `red_spoke`, `subredes`, `rangos_control_plane_gke`, `bloque_sandboxes` | Salidas homónimas de 3-networks |
 | `gpu_node_pools` | Pools de GPU del clúster |
+| `grupos_gke` | Grupos (`group:`) con `roles/container.developer` en `ai-platform`; vacío por defecto |
 | `prompt_log_retention_days` | Días del registro de peticiones; 90 por defecto, de 1 a 3650 |
 | `escritores_raw`, `lectores_curated` | Miembros IAM del lago; vacíos por defecto |
 | `owner`, `cost_center` | Etiquetas |

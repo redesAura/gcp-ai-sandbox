@@ -398,6 +398,29 @@ run "contrato_de_salidas" {
   }
 }
 
+run "grupos_gke_despliegan_en_el_cluster" {
+  command = plan
+
+  variables {
+    grupos_gke = ["group:ml@redesaura.com"]
+  }
+
+  assert {
+    condition     = google_project_iam_member.gke_developer["group:ml@redesaura.com"].role == "roles/container.developer" && google_project_iam_member.gke_developer["group:ml@redesaura.com"].project == "redesaura-ai-platform"
+    error_message = "Los grupos de grupos_gke deben recibir container.developer en ai-platform."
+  }
+}
+
+run "grupo_gke_sin_prefijo_falla" {
+  command = plan
+
+  variables {
+    grupos_gke = ["ml@redesaura.com"]
+  }
+
+  expect_failures = [var.grupos_gke]
+}
+
 run "carpeta_invalida_falla" {
   command = plan
 

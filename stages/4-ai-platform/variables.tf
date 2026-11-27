@@ -145,6 +145,17 @@ variable "gpu_node_pools" {
   }
 }
 
+variable "grupos_gke" {
+  description = "Grupos que despliegan cargas en el clúster compartido (roles/container.developer en ai-platform), como group:ml@empresa.com"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for g in var.grupos_gke : startswith(g, "group:")])
+    error_message = "Cada miembro de grupos_gke debe empezar con group:."
+  }
+}
+
 variable "prompt_log_retention_days" {
   description = "Días que se guarda el registro de peticiones y respuestas de los modelos"
   type        = number

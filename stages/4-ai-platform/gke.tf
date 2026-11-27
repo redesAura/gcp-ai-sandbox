@@ -32,3 +32,11 @@ module "gke" {
 
   depends_on = [module.proyecto]
 }
+
+resource "google_project_iam_member" "gke_developer" {
+  for_each = toset(var.grupos_gke)
+
+  project = module.proyecto["ai-platform"].project_id
+  role    = "roles/container.developer"
+  member  = each.value
+}

@@ -4,11 +4,12 @@ Clúster regional de GKE para entrenamiento e inferencia con GPU. `4-ai-platform
 
 ## Qué crea
 
-- Un clúster privado: nodos sin IP pública y control plane solo con endpoint privado en el `/28` reservado (`10.10.40.0/28` en us-central1). Solo llegan al control plane las redes de `redes_autorizadas`.
+- Un clúster privado: nodos sin IP pública y control plane solo con endpoint privado en el `/28` reservado (`10.10.40.0/28` en us-central1). Al endpoint IP solo llegan las redes de `redes_autorizadas`, también desde la región alterna (acceso global).
+- Endpoint DNS del control plane (`gke-<id>.<región>.gke.goog`). No depende de la red de origen: lo controlan IAM (`container.clusters.get` y los roles de GKE) y el perímetro de VPC-SC, que restringe `container.googleapis.com`. Se usa con `gcloud container clusters get-credentials <clúster> --region <región> --dns-endpoint`.
 - VPC-native con los rangos secundarios de pods y services de la subred, Workload Identity, Dataplane V2, nodos blindados (shielded) y canal de versiones `REGULAR`.
 - Los secretos de etcd se cifran con la llave CMEK de compute. No hay una llave aparte para GKE, así que la misma llave cifra etcd y los discos de arranque de todos los nodos.
 - Sin node pool por defecto. En su lugar hay un pool `sistema` (`e2-standard-4`, de 1 a 3 nodos) para los componentes del clúster.
-- Un node pool por cada entrada de `gpu_node_pools`. Escalan desde 0, son Spot por defecto, instalan los drivers de GPU solos y llevan el taint `nvidia.com/gpu=present:NoSchedule`, así que en ellos solo corren pods que piden GPU.
+- Un node pool por cada entrada de `gpu_node_pools`. Escalan desde 0, son Spot por defecto e instalan los drivers de GPU solos. GKE les pone el taint `nvidia.com/gpu=present:NoSchedule` a los pools con acelerador, así que en ellos solo corren pods que piden GPU.
 - Una cuenta de servicio para los nodos con los roles mínimos: escribir logs y métricas, leer métricas, escribir metadatos de recursos y leer de Artifact Registry.
 
 `min` y `max` son totales del pool, no por zona. Con `location_policy = ANY`, el autoscaler busca capacidad Spot en cualquier zona de la región.

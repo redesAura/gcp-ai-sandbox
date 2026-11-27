@@ -54,6 +54,18 @@ resource "google_container_cluster" "cluster" {
     enable_private_nodes    = true
     enable_private_endpoint = true
     master_ipv4_cidr_block  = var.rango_control_plane
+
+    # La región alterna también llega al endpoint privado
+    master_global_access_config {
+      enabled = true
+    }
+  }
+
+  # Endpoint DNS del control plane: el acceso lo deciden IAM y VPC-SC, no la red de origen
+  control_plane_endpoints_config {
+    dns_endpoint_config {
+      allow_external_traffic = true
+    }
   }
 
   master_authorized_networks_config {
@@ -182,12 +194,6 @@ resource "google_container_node_pool" "gpu" {
           gpu_driver_version = "LATEST"
         }
       }
-    }
-
-    taint {
-      key    = "nvidia.com/gpu"
-      value  = "present"
-      effect = "NO_SCHEDULE"
     }
 
     shielded_instance_config {
