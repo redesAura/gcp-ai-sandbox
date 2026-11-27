@@ -128,8 +128,9 @@ run "funciones_compilan_en_repositorio_cmek" {
       "serviceAccount:service-222222222222@gcp-sa-artifactregistry.iam.gserviceaccount.com",
       "serviceAccount:service-222222222222@gcf-admin-robot.iam.gserviceaccount.com",
       "serviceAccount:service-222222222222@serverless-robot-prod.iam.gserviceaccount.com",
+      "serviceAccount:service-222222222222@gs-project-accounts.iam.gserviceaccount.com",
     ])
-    error_message = "Los agentes de Artifact Registry, Cloud Functions y Cloud Run de ai-platform deben poder usar la llave artifactregistry."
+    error_message = "Los agentes de Artifact Registry, Cloud Functions, Cloud Run y Cloud Storage de ai-platform deben poder usar la llave artifactregistry."
   }
 
   assert {

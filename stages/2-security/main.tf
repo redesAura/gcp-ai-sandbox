@@ -9,13 +9,14 @@ locals {
 
   # Agentes de servicio que cifran con CMEK en cada proyecto de IA; %s es el número de proyecto.
   # Un proyecto con compute en servicios debe tener activas container y notebooks, y uno con
-  # artifactregistry, cloudfunctions y run (las funciones compilan su imagen en un repositorio CMEK)
+  # artifactregistry, cloudfunctions y run (las funciones compilan su imagen en un repositorio CMEK;
+  # Cloud Functions con CMEK también exige el agente de Cloud Storage)
   agentes = {
     storage          = ["service-%s@gs-project-accounts.iam.gserviceaccount.com"]
     bigquery         = ["bq-%s@bigquery-encryption.iam.gserviceaccount.com"]
     compute          = ["service-%s@compute-system.iam.gserviceaccount.com", "service-%s@container-engine-robot.iam.gserviceaccount.com", "service-%s@gcp-sa-notebooks.iam.gserviceaccount.com"]
     aiplatform       = ["service-%s@gcp-sa-aiplatform.iam.gserviceaccount.com"]
-    artifactregistry = ["service-%s@gcp-sa-artifactregistry.iam.gserviceaccount.com", "service-%s@gcf-admin-robot.iam.gserviceaccount.com", "service-%s@serverless-robot-prod.iam.gserviceaccount.com"]
+    artifactregistry = ["service-%s@gcp-sa-artifactregistry.iam.gserviceaccount.com", "service-%s@gcf-admin-robot.iam.gserviceaccount.com", "service-%s@serverless-robot-prod.iam.gserviceaccount.com", "service-%s@gs-project-accounts.iam.gserviceaccount.com"]
     pubsub           = ["service-%s@gcp-sa-pubsub.iam.gserviceaccount.com"]
     dataflow         = ["service-%s@dataflow-service-producer-prod.iam.gserviceaccount.com", "service-%s@compute-system.iam.gserviceaccount.com"]
     run              = ["service-%s@serverless-robot-prod.iam.gserviceaccount.com"]
