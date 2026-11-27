@@ -119,6 +119,53 @@ run "solo_agentes_de_servicios_activos" {
   }
 }
 
+run "funciones_compilan_en_repositorio_cmek" {
+  command = plan
+
+  assert {
+    condition = toset(local.encriptadores["artifactregistry"]) == toset([
+      "serviceAccount:service-222222222222@gcp-sa-artifactregistry.iam.gserviceaccount.com",
+      "serviceAccount:service-222222222222@gcf-admin-robot.iam.gserviceaccount.com",
+      "serviceAccount:service-222222222222@serverless-robot-prod.iam.gserviceaccount.com",
+    ])
+    error_message = "Los agentes de Artifact Registry, Cloud Functions y Cloud Run de ai-platform deben poder usar la llave artifactregistry."
+  }
+
+  assert {
+    condition     = alltrue([for m in local.encriptadores["artifactregistry"] : !strcontains(m, "333333333333")])
+    error_message = "ai-data no lista artifactregistry; sus agentes no deben recibir la llave."
+  }
+}
+
+run "sandboxes_conceden_llaves_sin_ser_admin" {
+  command = plan
+
+  assert {
+    condition     = toset(google_project_iam_custom_role.concesor_llaves.permissions) == toset(["cloudkms.cryptoKeys.get", "cloudkms.cryptoKeys.getIamPolicy", "cloudkms.cryptoKeys.setIamPolicy"]) && google_project_iam_custom_role.concesor_llaves.project == "redesaura-security"
+    error_message = "El rol concesorLlaves solo debe leer llaves y cambiar su política de IAM, y vivir en el proyecto security."
+  }
+
+  assert {
+    condition     = toset(keys(google_kms_key_ring_iam_member.concesor_sandboxes)) == toset(["us-central1", "us-east4"]) && alltrue([for m in google_kms_key_ring_iam_member.concesor_sandboxes : m.member == "serviceAccount:sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"])
+    error_message = "sa-5-sandboxes debe recibir el rol concesor en cada key ring."
+  }
+}
+
+run "sin_cuenta_de_sandboxes_no_hay_concesor" {
+  command = plan
+
+  variables {
+    cuentas_pipeline = {
+      "2-security" = "sa-2-security@redesaura-seed.iam.gserviceaccount.com"
+    }
+  }
+
+  assert {
+    condition     = length(google_kms_key_ring_iam_member.concesor_sandboxes) == 0
+    error_message = "Sin la cuenta de 5-sandboxes no debe darse el rol concesor."
+  }
+}
+
 run "servicio_desconocido_falla" {
   command = plan
 
@@ -212,6 +259,11 @@ run "perimetro_admite_solo_pipeline" {
   assert {
     condition     = toset(local.identidades_pipeline) == toset(["serviceAccount:sa-2-security@redesaura-seed.iam.gserviceaccount.com", "serviceAccount:sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"])
     error_message = "El ingreso debe limitarse a las cuentas de servicio del pipeline."
+  }
+
+  assert {
+    condition     = contains(local.reglas_ingreso["pipeline-terraform"].identidades, "serviceAccount:sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com")
+    error_message = "sa-5-sandboxes debe poder entrar al perímetro para crear los recursos de cada sandbox."
   }
 }
 
