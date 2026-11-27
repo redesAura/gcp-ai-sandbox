@@ -20,7 +20,13 @@ locals {
     ]
     "3-networks"    = ["roles/compute.xpnAdmin"]
     "4-ai-platform" = ["roles/compute.xpnAdmin", "roles/billing.user"]
-    "5-sandboxes"   = ["roles/resourcemanager.projectCreator", "roles/billing.user"]
+    # projectCreator y projectDeleter los da 1-org sobre la carpeta ai-sandbox
+    "5-sandboxes" = [
+      "roles/compute.xpnAdmin",
+      "roles/billing.user",
+      "roles/billing.costsManager",
+      "roles/accesscontextmanager.policyEditor",
+    ]
   }
 
   asignaciones = flatten([
