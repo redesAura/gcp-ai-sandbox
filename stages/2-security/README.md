@@ -12,7 +12,7 @@ Controles de seguridad de la landing zone: llaves CMEK, Secret Manager, perímet
 | `kms.tf` | `cryptoKeyEncrypterDecrypter` para los agentes de servicio de cada proyecto de IA sobre la llave de su servicio | CMEK en todo |
 | `kms.tf` | Agente de servicio de Secret Manager del proyecto `security` (`google_project_service_identity`) | CMEK en todo |
 | `secrets.tf` | Secretos `<prefijo>-vpn-psk` y `<prefijo>-huggingface-token`, replicados solo en la región principal y cifrados con la llave `secretmanager` | Secret Manager, sin secretos en código |
-| `vpc-sc.tf` | Perímetro `<prefijo>_aisbx` con los proyectos security, ai-platform, ai-data y net-hub; restringe Storage, BigQuery, Vertex AI y el resto de `servicios_restringidos`; desde la VPC solo se alcanzan los servicios restringidos y `servicios_accesibles_vpc` (STS, IAM Credentials, OS Login, Resource Manager, Service Usage, streaming de imágenes de GKE y Cloud Trace); solo las cuentas del pipeline entran desde fuera | Perímetro VPC-SC alrededor de IA y datos, 0 copias fuera del perímetro |
+| `vpc-sc.tf` | Perímetro `<prefijo>_aisbx` con los proyectos security, ai-platform, ai-data y net-hub; restringe Storage, BigQuery, Vertex AI y el resto de `servicios_restringidos`; desde la VPC solo se alcanzan los servicios restringidos y `servicios_accesibles_vpc` (STS, IAM Credentials, OS Login, Resource Manager, Service Usage, streaming de imágenes de GKE y Cloud Trace); desde fuera solo entran las cuentas del pipeline y el agente de notificaciones de SCC (Pub/Sub en `security`) | Perímetro VPC-SC alrededor de IA y datos, 0 copias fuera del perímetro |
 | `firewall.tf` | Política de firewall jerárquica asociada a `ai-sandbox` y a `common` | Firewall jerárquico, salida a Internet solo a dominios permitidos, sin rutas a producción |
 
 Los módulos están en [`modules/kms`](../../modules/kms), [`modules/vpc-sc`](../../modules/vpc-sc) y [`modules/firewall`](../../modules/firewall), cada uno con sus propias pruebas.
@@ -60,7 +60,7 @@ Los valores vienen de etapas anteriores; ver [`terraform.tfvars.example`](terraf
 cd stages/2-security
 terraform init -backend=false
 terraform validate
-terraform test          # 20 passed, 0 failed
+terraform test          # 21 passed, 0 failed
 ```
 
 Y los módulos:

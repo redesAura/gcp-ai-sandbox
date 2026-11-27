@@ -147,6 +147,20 @@ run "perimetro_admite_solo_pipeline" {
   }
 }
 
+run "perimetro_admite_notificaciones_scc" {
+  command = plan
+
+  assert {
+    condition     = local.reglas_ingreso["notificaciones-scc"].identidades == ["serviceAccount:service-org-123456789012@gcp-sa-scc-notification.iam.gserviceaccount.com"]
+    error_message = "El agente de notificaciones de SCC de la organización debe poder entrar al perímetro."
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["notificaciones-scc"].servicios == ["pubsub.googleapis.com"] && local.reglas_ingreso["notificaciones-scc"].recursos_destino == ["projects/111111111111"]
+    error_message = "El ingreso de SCC debe limitarse a Pub/Sub en el proyecto security."
+  }
+}
+
 run "perimetro_sin_storage_falla" {
   command = plan
 
