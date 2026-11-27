@@ -16,6 +16,7 @@ locals {
     artifactregistry = ["service-%s@gcp-sa-artifactregistry.iam.gserviceaccount.com"]
     pubsub           = ["service-%s@gcp-sa-pubsub.iam.gserviceaccount.com"]
     dataflow         = ["service-%s@dataflow-service-producer-prod.iam.gserviceaccount.com", "service-%s@compute-system.iam.gserviceaccount.com"]
+    run              = ["service-%s@serverless-robot-prod.iam.gserviceaccount.com"]
   }
 
   llaves = concat(keys(local.agentes), ["secretmanager", "logging"])
