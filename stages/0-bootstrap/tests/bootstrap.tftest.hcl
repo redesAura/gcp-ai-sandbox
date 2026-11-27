@@ -80,12 +80,12 @@ run "cuentas_solo_desde_su_environment" {
   command = plan
 
   assert {
-    condition     = alltrue([for etapa, m in google_service_account_iam_member.wif : endswith(m.member, "/attribute.environment/${etapa}")])
-    error_message = "La cuenta que aplica una etapa solo debe poder usarse desde el environment de esa etapa."
+    condition     = alltrue([for etapa, m in google_service_account_iam_member.wif : endswith(m.member, "/attribute.env_ref/${etapa}@refs/heads/main")])
+    error_message = "La cuenta que aplica una etapa solo debe poder usarse desde el environment de esa etapa y desde main."
   }
 
   assert {
-    condition     = alltrue([for m in google_service_account_iam_member.wif_plan : endswith(m.member, "/attribute.environment/plan") || endswith(m.member, "/attribute.environment/drift")])
+    condition     = alltrue([for k, m in google_service_account_iam_member.wif_plan : endswith(k, "/plan") ? endswith(m.member, "/attribute.environment/plan") : endswith(m.member, "/attribute.env_ref/drift@refs/heads/main")])
     error_message = "Las cuentas de plan solo deben poder usarse desde los environments plan y drift."
   }
 
