@@ -1,6 +1,6 @@
 # vertex-models
 
-La lista de modelos de Model Garden que se pueden usar en `ai-sandbox`. `4-ai-platform` la aplica sobre la carpeta con la variable de plataforma `allowed_models`.
+La lista de modelos de Model Garden que se pueden usar en `ai-sandbox`. `1-org` la aplica sobre la carpeta con la variable de plataforma `allowed_models`. El campo `models` de los archivos de equipo es solo informativo: lo que cuenta es esta política.
 
 ## Qué crea
 
@@ -48,4 +48,4 @@ Google retira versiones de modelos con fecha fija y una versión retirada deja d
 
 ## Requisitos fuera del módulo
 
-La cuenta que aplica el módulo necesita `roles/orgpolicy.policyAdmin` sobre la carpeta. Las cuotas por proyecto de Vertex AI (GPU de entrenamiento, peticiones por minuto) se fijan por sandbox en `5-sandboxes`, no aquí.
+La cuenta que aplica el módulo necesita `roles/orgpolicy.policyAdmin` sobre la carpeta. Las cuotas de Vertex AI (GPU de entrenamiento, peticiones por minuto) no se fijan en ninguna etapa: quedan las de Google por proyecto. `5-sandboxes` solo fija las cuotas de GPU de Compute Engine de cada sandbox (`gpu_quota`).

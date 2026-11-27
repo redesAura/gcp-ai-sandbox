@@ -72,7 +72,7 @@ variables {
 
   lago_datos = {
     proyecto = "redesaura-ai-data"
-    buckets  = { raw = "redesaura-ai-data-raw", curated = "redesaura-ai-data-curated" }
+    buckets  = { raw = "redesaura-ai-data-lago-raw", curated = "redesaura-ai-data-lago-curated" }
     datasets = { curated = "curated" }
   }
 
@@ -85,7 +85,7 @@ variables {
   }
 
   cost_guard = {
-    topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard"
+    topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard-avisos"
   }
 }
 
@@ -210,7 +210,7 @@ run "presupuesto_y_perimetro" {
   }
 
   assert {
-    condition     = alltrue([for p in values(local.presupuestos) : p.topico == "projects/redesaura-ai-platform/topics/redesaura-cost-guard"]) && toset(keys(module.presupuesto)) == toset(["alfa", "beta"])
+    condition     = alltrue([for p in values(local.presupuestos) : p.topico == "projects/redesaura-ai-platform/topics/redesaura-cost-guard-avisos"]) && toset(keys(module.presupuesto)) == toset(["alfa", "beta"])
     error_message = "Cada sandbox tiene un presupuesto que publica en el tópico de cost-guard."
   }
 
@@ -261,12 +261,12 @@ run "acceso_a_datos_solo_curated" {
   command = plan
 
   assert {
-    condition     = alltrue([for k, b in google_storage_bucket_iam_member.curated : b.bucket == "redesaura-ai-data-curated" && b.role == "roles/storage.objectViewer"])
+    condition     = alltrue([for k, b in google_storage_bucket_iam_member.curated : b.bucket == "redesaura-ai-data-lago-curated" && b.role == "roles/storage.objectViewer"])
     error_message = "data_access solo da lectura sobre el bucket curated."
   }
 
   assert {
-    condition     = strcontains(google_storage_bucket_iam_member.curated["alfa/curated/ventas/gcp-ai-alfa-ds@empresa.com"].condition[0].expression, "projects/_/buckets/redesaura-ai-data-curated/objects/ventas/")
+    condition     = strcontains(google_storage_bucket_iam_member.curated["alfa/curated/ventas/gcp-ai-alfa-ds@empresa.com"].condition[0].expression, "projects/_/buckets/redesaura-ai-data-lago-curated/objects/ventas/")
     error_message = "La lectura debe estar condicionada al prefijo de la ruta."
   }
 

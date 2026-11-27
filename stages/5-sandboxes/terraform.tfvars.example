@@ -54,8 +54,8 @@ proyecto_ai_platform = "redesaura-ai-platform"
 # Salida lago_datos de 4-ai-platform; se usa buckets.curated
 lago_datos = {
   proyecto = "redesaura-ai-data"
-  buckets  = { raw = "redesaura-ai-data-raw", curated = "redesaura-ai-data-curated" }
-  datasets = { curated = "curated" }
+  buckets  = { raw = "redesaura-ai-data-lago-raw", curated = "redesaura-ai-data-lago-curated" }
+  datasets = { curated = "redesaura_ai_data_lago_curated" }
 }
 
 # Salida repositorios de 4-ai-platform; se usa docker
@@ -72,7 +72,7 @@ urls_repositorios = {
 
 # Salida cost_guard de 4-ai-platform; se usa topico
 cost_guard = {
-  topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard"
+  topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard-avisos"
 }
 
 default_sandbox_budget_usd = 2000
