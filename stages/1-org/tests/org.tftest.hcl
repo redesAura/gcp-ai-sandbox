@@ -320,3 +320,28 @@ run "logs_de_datos_solo_en_servicios_sensibles" {
     error_message = "Los logs de datos deben limitarse a servicios con datos sensibles."
   }
 }
+
+run "roles_de_4_ai_platform_fuera_de_la_organizacion" {
+  command = plan
+
+  variables {
+    cuentas_pipeline = {
+      "4-ai-platform" = "sa-4-ai-platform@redesaura-seed.iam.gserviceaccount.com"
+    }
+  }
+
+  assert {
+    condition     = length(google_folder_iam_member.pipeline_ai_sandbox) == 1 && one(values(google_folder_iam_member.pipeline_ai_sandbox)).role == "roles/resourcemanager.projectCreator"
+    error_message = "sa-4-ai-platform debe crear proyectos solo dentro de ai-sandbox."
+  }
+
+  assert {
+    condition     = length(google_project_iam_member.pipeline) == 1 && one(values(google_project_iam_member.pipeline)).project == "redesaura-net-hub"
+    error_message = "sa-4-ai-platform solo necesita un rol en net-hub."
+  }
+
+  assert {
+    condition     = length(google_tags_tag_key_iam_member.pipeline_sensibilidad) == 1
+    error_message = "sa-4-ai-platform debe poder usar la tag sensibilidad."
+  }
+}

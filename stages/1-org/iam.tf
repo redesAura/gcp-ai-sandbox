@@ -38,6 +38,8 @@ locals {
         "roles/networkconnectivity.spokeAdmin",
         "roles/servicenetworking.networksAdmin",
       ]
+      # Da roles/container.hostServiceAgentUser al agente de GKE de ai-platform
+      "4-ai-platform" = ["roles/resourcemanager.projectIamAdmin"]
     }
     security = {
       "2-security" = [
@@ -47,6 +49,13 @@ locals {
       ]
     }
   }
+
+  roles_pipeline_ai_sandbox = {
+    "4-ai-platform" = ["roles/resourcemanager.projectCreator"]
+  }
+
+  # Etapas que asignan la tag sensibilidad a buckets y datasets
+  usuarios_tag_sensibilidad = ["4-ai-platform"]
 
   # Roles que 5-sandboxes asigna a los grupos de cada equipo dentro de su proyecto aisbx-<equipo>
   roles_por_perfil = {
@@ -95,6 +104,11 @@ locals {
       ]
     ]
   ])
+  asignaciones_ai_sandbox = flatten([
+    for etapa, roles in local.roles_pipeline_ai_sandbox : [
+      for r in roles : { etapa = etapa, rol = r } if contains(keys(var.cuentas_pipeline), etapa)
+    ]
+  ])
   asignaciones_facturacion = flatten([for g, roles in local.roles_facturacion_por_grupo : [for r in roles : { grupo = g, rol = r }]])
 }
 
@@ -129,4 +143,20 @@ resource "google_project_iam_member" "pipeline" {
   project = google_project.common[each.value.proyecto].project_id
   role    = each.value.rol
   member  = "serviceAccount:${var.cuentas_pipeline[each.value.etapa]}"
+}
+
+resource "google_folder_iam_member" "pipeline_ai_sandbox" {
+  for_each = { for a in local.asignaciones_ai_sandbox : "${a.etapa}/${a.rol}" => a }
+
+  folder = google_folder.ai_sandbox.name
+  role   = each.value.rol
+  member = "serviceAccount:${var.cuentas_pipeline[each.value.etapa]}"
+}
+
+resource "google_tags_tag_key_iam_member" "pipeline_sensibilidad" {
+  for_each = toset([for etapa in local.usuarios_tag_sensibilidad : etapa if contains(keys(var.cuentas_pipeline), etapa)])
+
+  tag_key = google_tags_tag_key.org["sensibilidad"].name
+  role    = "roles/resourcemanager.tagUser"
+  member  = "serviceAccount:${var.cuentas_pipeline[each.value]}"
 }
