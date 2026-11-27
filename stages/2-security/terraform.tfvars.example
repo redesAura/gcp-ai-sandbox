@@ -13,7 +13,7 @@ proyecto_seguridad = {
 proyectos_ia = {
   ai-platform = {
     numero    = "222222222222"
-    servicios = ["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub"]
+    servicios = ["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub", "run"]
   }
   ai-data = {
     numero    = "333333333333"

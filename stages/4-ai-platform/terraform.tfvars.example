@@ -11,8 +11,8 @@ valores_tags = {
   "sensibilidad/baja" = "tagValues/333333333333"
 }
 
-# Salida llaves_cmek de 2-security; se usan storage, bigquery, compute, aiplatform y
-# artifactregistry de la región principal
+# Salida llaves_cmek de 2-security; se usan storage, bigquery, compute, aiplatform,
+# artifactregistry y pubsub de la región principal, y bigquery de region_facturacion
 llaves_cmek = {
   us-central1 = {
     storage          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
@@ -20,6 +20,7 @@ llaves_cmek = {
     compute          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
     aiplatform       = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/aiplatform"
     artifactregistry = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/artifactregistry"
+    pubsub           = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/pubsub"
   }
 }
 
@@ -76,3 +77,10 @@ lectores_curated = []
 
 # Días que se guarda el registro de peticiones y respuestas en BigQuery
 prompt_log_retention_days = 90
+
+# Salida dataset_facturacion de 1-org y su región (la region de 1-org); ahí va la vista de costos
+dataset_facturacion = "projects/redesaura-logging/datasets/facturacion"
+region_facturacion  = "us-central1"
+
+# Salida cuentas_por_etapa["5-sandboxes"] de 0-bootstrap; null si todavía no hay sandboxes
+cuenta_sandboxes = "sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"
