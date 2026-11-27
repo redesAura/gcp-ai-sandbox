@@ -31,6 +31,13 @@ jobs:
           - modules/gke-gpu
           - modules/tpu
           - modules/workbench
+          - modules/vertex-models
+          - modules/vertex-training
+          - modules/vertex-endpoints
+          - modules/vector-search
+          - modules/mlops
+          - modules/ai-guardrails
+          - modules/agents
     steps:
       - uses: actions/checkout@v4
 
