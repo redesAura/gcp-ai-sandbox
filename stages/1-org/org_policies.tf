@@ -117,6 +117,7 @@ resource "google_org_policy_policy" "dominios_iam" {
     google_organization_iam_member.grupos,
     google_project_iam_member.grupos,
     google_project_iam_member.pipeline,
+    google_project_iam_member.pipeline_gke_host,
     google_bigquery_dataset_iam_member.grupos,
   ]
 }

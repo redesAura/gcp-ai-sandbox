@@ -38,8 +38,6 @@ locals {
         "roles/networkconnectivity.spokeAdmin",
         "roles/servicenetworking.networksAdmin",
       ]
-      # Da roles/container.hostServiceAgentUser al agente de GKE de ai-platform
-      "4-ai-platform" = ["roles/resourcemanager.projectIamAdmin"]
     }
     security = {
       "2-security" = [
@@ -159,4 +157,18 @@ resource "google_tags_tag_key_iam_member" "pipeline_sensibilidad" {
   tag_key = google_tags_tag_key.org["sensibilidad"].name
   role    = "roles/resourcemanager.tagUser"
   member  = "serviceAccount:${var.cuentas_pipeline[each.value]}"
+}
+
+# 4-ai-platform solo puede dar en net-hub el rol que necesita el agente de GKE de ai-platform
+resource "google_project_iam_member" "pipeline_gke_host" {
+  count = contains(keys(var.cuentas_pipeline), "4-ai-platform") ? 1 : 0
+
+  project = google_project.common["net-hub"].project_id
+  role    = "roles/resourcemanager.projectIamAdmin"
+  member  = "serviceAccount:${var.cuentas_pipeline["4-ai-platform"]}"
+
+  condition {
+    title      = "solo-host-service-agent-user"
+    expression = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/container.hostServiceAgentUser'])"
+  }
 }

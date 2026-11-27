@@ -336,8 +336,13 @@ run "roles_de_4_ai_platform_fuera_de_la_organizacion" {
   }
 
   assert {
-    condition     = length(google_project_iam_member.pipeline) == 1 && one(values(google_project_iam_member.pipeline)).project == "redesaura-net-hub"
+    condition     = length(google_project_iam_member.pipeline) == 0 && google_project_iam_member.pipeline_gke_host[0].project == "redesaura-net-hub"
     error_message = "sa-4-ai-platform solo necesita un rol en net-hub."
+  }
+
+  assert {
+    condition     = strcontains(google_project_iam_member.pipeline_gke_host[0].condition[0].expression, "hasOnly(['roles/container.hostServiceAgentUser'])")
+    error_message = "En net-hub, sa-4-ai-platform solo puede dar roles/container.hostServiceAgentUser."
   }
 
   assert {
