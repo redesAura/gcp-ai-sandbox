@@ -20,11 +20,15 @@ locals {
         "artifactregistry.googleapis.com",
         "notebooks.googleapis.com",
         "pubsub.googleapis.com",
+        "modelarmor.googleapis.com",
+        "storage.googleapis.com",
+        "bigquery.googleapis.com",
         "iam.googleapis.com",
         "logging.googleapis.com",
         "monitoring.googleapis.com",
       ]
-      # Agentes que reciben permisos sobre las llaves CMEK en 2-security
+      # Agentes que reciben permisos sobre las llaves CMEK en 2-security; los de storage y
+      # bigquery los crea project-factory porque sus APIs están activas
       identidades = [
         "container.googleapis.com",
         "aiplatform.googleapis.com",
