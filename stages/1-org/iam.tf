@@ -38,11 +38,6 @@ locals {
         "roles/networkconnectivity.spokeAdmin",
         "roles/servicenetworking.networksAdmin",
       ]
-      # Subred y regla de firewall de cada equipo
-      "5-sandboxes" = [
-        "roles/compute.networkAdmin",
-        "roles/compute.securityAdmin",
-      ]
     }
     security = {
       "2-security" = [
@@ -66,6 +61,24 @@ locals {
       "roles/resourcemanager.projectDeleter",
     ]
   }
+
+  # Lo que necesita 5-sandboxes para la subred y la regla de firewall de cada equipo, sin administrar la red
+  permisos_red_sandboxes = [
+    "compute.subnetworks.create",
+    "compute.subnetworks.delete",
+    "compute.subnetworks.get",
+    "compute.subnetworks.update",
+    "compute.subnetworks.use",
+    "compute.subnetworks.setPrivateIpGoogleAccess",
+    "compute.firewalls.create",
+    "compute.firewalls.delete",
+    "compute.firewalls.get",
+    "compute.firewalls.update",
+    "compute.networks.get",
+    "compute.networks.updatePolicy",
+    "compute.regionOperations.get",
+    "compute.globalOperations.get",
+  ]
 
   # Roles que cada etapa puede dar en net-hub a los agentes de sus proyectos (Shared VPC)
   roles_delegables_net_hub = {
@@ -212,4 +225,21 @@ resource "google_folder_iam_member" "cost_guard" {
   folder = google_folder.ai_sandbox.name
   role   = each.value
   member = "serviceAccount:${var.cuenta_cost_guard}"
+}
+
+# Las condiciones por nombre no sirven aquí: no todas las llamadas de compute traen el nombre del recurso
+resource "google_project_iam_custom_role" "red_sandboxes" {
+  project     = google_project.common["net-hub"].project_id
+  role_id     = "redSandboxes"
+  title       = "Subredes y firewall de los sandboxes"
+  description = "Crear, cambiar y borrar las subredes y reglas de firewall de cada equipo en la Shared VPC"
+  permissions = local.permisos_red_sandboxes
+}
+
+resource "google_project_iam_member" "pipeline_red_sandboxes" {
+  count = contains(keys(var.cuentas_pipeline), "5-sandboxes") ? 1 : 0
+
+  project = google_project.common["net-hub"].project_id
+  role    = google_project_iam_custom_role.red_sandboxes.name
+  member  = "serviceAccount:${var.cuentas_pipeline["5-sandboxes"]}"
 }

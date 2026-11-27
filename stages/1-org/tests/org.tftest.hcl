@@ -308,7 +308,7 @@ run "sin_cuentas_no_hay_roles_del_pipeline" {
   command = plan
 
   assert {
-    condition     = length(google_project_iam_member.pipeline) == 0
+    condition     = length(google_project_iam_member.pipeline) == 0 && length(google_project_iam_member.pipeline_red_sandboxes) == 0
     error_message = "Sin cuentas_pipeline no debe asignarse ningún rol."
   }
 }
@@ -377,8 +377,18 @@ run "roles_de_5_sandboxes_fuera_de_la_organizacion" {
   }
 
   assert {
-    condition     = toset([for m in google_project_iam_member.pipeline : m.role if m.project == "redesaura-net-hub"]) == toset(["roles/compute.networkAdmin", "roles/compute.securityAdmin"]) && length(google_project_iam_member.pipeline) == 2
-    error_message = "En net-hub, sa-5-sandboxes solo administra subredes y firewall."
+    condition     = length(google_project_iam_member.pipeline) == 0 && google_project_iam_member.pipeline_red_sandboxes[0].project == "redesaura-net-hub" && google_project_iam_member.pipeline_red_sandboxes[0].role == google_project_iam_custom_role.red_sandboxes.name
+    error_message = "En net-hub, sa-5-sandboxes solo debe tener el rol personalizado de subredes y firewall, no networkAdmin ni securityAdmin."
+  }
+
+  assert {
+    condition     = google_project_iam_custom_role.red_sandboxes.project == "redesaura-net-hub" && alltrue([for p in google_project_iam_custom_role.red_sandboxes.permissions : startswith(p, "compute.subnetworks.") || startswith(p, "compute.firewalls.") || contains(["compute.networks.get", "compute.networks.updatePolicy", "compute.regionOperations.get", "compute.globalOperations.get"], p)])
+    error_message = "El rol de red de los sandboxes solo debe tocar subredes y reglas de firewall."
+  }
+
+  assert {
+    condition     = alltrue([for p in google_project_iam_custom_role.red_sandboxes.permissions : !strcontains(p, "setIamPolicy") && !strcontains(p, "routes") && p != "compute.networks.delete"])
+    error_message = "El rol de red de los sandboxes no debe cambiar IAM, rutas ni borrar la VPC."
   }
 
   assert {
