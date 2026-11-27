@@ -328,13 +328,22 @@ run "servicios_solo_si_se_piden" {
   command = plan
 
   assert {
-    condition     = keys(module.workbench) == ["alfa"] && keys(module.vertex_training) == ["alfa"] && keys(module.vertex_endpoints) == ["alfa"] && keys(module.vector_search) == ["alfa"] && keys(module.agents) == ["alfa"]
+    condition     = keys(module.workbench) == ["alfa"] && keys(module.vertex_training) == ["alfa"] && keys(module.vertex_endpoints) == ["alfa"] && keys(module.agents) == ["alfa"]
     error_message = "Cada servicio se crea solo para los equipos que lo piden."
   }
 
   assert {
     condition     = keys(module.tpu) == ["alfa"]
     error_message = "La TPU se crea solo con cuota y aprobación."
+  }
+
+  assert {
+    condition = (
+      contains(local.sandboxes["alfa"].apis, "aiplatform.googleapis.com") &&
+      google_project_iam_member.perfil["alfa/cientifico_datos/gcp-ai-alfa-ds@empresa.com/roles/aiplatform.user"].project == "redesaura-aisbx-alfa" &&
+      google_project_iam_member.perfil["alfa/ingeniero_ml/gcp-ai-alfa-ml@empresa.com/roles/aiplatform.user"].project == "redesaura-aisbx-alfa"
+    )
+    error_message = "vector-search no crea índices con Terraform (no admiten CMEK en el proveedor 6.50): el equipo los crea por la API con aiplatform activa y aiplatform.user."
   }
 
   assert {

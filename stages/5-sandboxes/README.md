@@ -29,10 +29,31 @@ Servicios, solo si están en `allowed_services`:
 - `workbench`: una instancia `<prefijo>-aisbx-<equipo>-workbench` sin IP pública en la subred del equipo, discos con la llave de compute, apagado tras `workbench_idle_minutes` (60) y su propia cuenta `sa-workbench`.
 - `vertex-training`: bucket de staging, TensorBoard, metadata store y la cuenta de entrenamiento, con imágenes del repositorio docker compartido.
 - `vertex-endpoints`: un endpoint privado por PSC al que solo llega el propio proyecto, más un dataset `<prefijo>_aisbx_<equipo>_registro` en el sandbox con la llave de bigquery y `prompt_log_retention_days` (90) días por partición, donde Vertex AI guarda las peticiones y respuestas. El registro queda en cada sandbox para que ningún equipo vea los prompts de otro; `lectores_registro` da lectura a plataforma. El lado consumidor de PSC se agrega después de desplegar un modelo (ver el README de `vertex-endpoints`).
-- `vector-search`: índice, index endpoint por PSC e IP en la subred del equipo.
+- `vector-search`: no crea recursos con Terraform. El índice y el index endpoint no aceptan CMEK en el proveedor 6.50 y la política de CMEK de `ai-sandbox` los rechazaría, así que el equipo los crea con la API REST de Vertex AI (`aiplatform` siempre está activa y sus científicos de datos e ingenieros ML tienen `roles/aiplatform.user`). Ver abajo.
 - `agents`: servicio de Cloud Run con salida a la subred del equipo, la llave run e invocable solo por los grupos del equipo. La imagen sale de `imagenes_agentes` (si no hay, una imagen de prueba) y las APIs internas que puede llamar, de `servicios_aprobados_agentes`; las dos las decide plataforma.
 - `gke-gpu`: no hay clúster por equipo. Los ingenieros ML reciben `roles/container.clusterViewer` en `ai-platform`, suficiente para sacar credenciales del clúster compartido por su endpoint DNS. El acceso a un namespace del equipo se da con RBAC de Kubernetes (un `RoleBinding` al grupo de Google del equipo, con Google Groups for RBAC), fuera de Terraform.
 - TPU: solo si `gpu_quota.tpu > 0` y hay `accelerator_approval`. Una VM `v5litepod-<tpu>` Spot en la subred del equipo con su cuenta `sa-tpu`.
+
+## Vector Search con CMEK por la API
+
+Desde dentro del perímetro (Workbench del equipo), con la llave `aiplatform` de `llaves_cmek` de la región:
+
+1. `POST .../indexes` con `encryptionSpec.kmsKeyName` = la llave e `indexUpdateMethod: STREAM_UPDATE`.
+2. `POST .../indexEndpoints` con la misma `encryptionSpec` y `privateServiceConnectConfig.enablePrivateServiceConnect: true`, `projectAllowlist` = el proyecto del sandbox.
+3. `POST .../indexEndpoints/<id>:deployIndex` con el índice y `dedicatedResources`.
+
+```bash
+API=https://us-central1-aiplatform.googleapis.com/v1/projects/<prefijo>-aisbx-<equipo>/locations/us-central1
+LLAVE=projects/<proyecto de seguridad>/locations/us-central1/keyRings/<anillo>/cryptoKeys/aiplatform
+curl -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" \
+  "${API}/indexEndpoints" -d '{
+  "displayName": "<equipo>-endpoint",
+  "privateServiceConnectConfig": {"enablePrivateServiceConnect": true, "projectAllowlist": ["<prefijo>-aisbx-<equipo>"]},
+  "encryptionSpec": {"kmsKeyName": "'"${LLAVE}"'"}
+}'
+```
+
+El ejemplo completo (índice, endpoint y `deployIndex`) está en el README de [`vector-search`](../../modules/vector-search/README.md#cmek). El lado consumidor de PSC hacia el índice desplegado lo crea plataforma, porque ningún perfil crea recursos de red.
 
 ## Roles por perfil
 
@@ -76,7 +97,7 @@ Todas salen de otras etapas por variables; [`terraform.tfvars.example`](terrafor
 ## Límites conocidos
 
 - Todos los sandboxes van en una región (`region`); el archivo de equipo no la elige.
-- Vector Search no acepta CMEK en el proveedor 6.50 y la política de CMEK de `ai-sandbox` puede rechazarlo (ver `decisions.md`).
+- Vector Search no acepta CMEK en el proveedor 6.50, así que no se crea con Terraform: el equipo crea el índice y el index endpoint por la API (ver arriba) y plataforma conecta el lado consumidor de PSC.
 - La cuota de TPU no se fija aquí: se pide a Google y la VM solo se crea con la aprobación en el archivo. La cuota de GPU de Vertex AI Training tampoco se maneja.
 - Workbench no usa Spot (el proveedor no lo permite); el costo lo controlan el apagado por inactividad y el presupuesto.
 - El servicio de agentes nace con una imagen de prueba hasta que plataforma pone la del equipo en `imagenes_agentes`.

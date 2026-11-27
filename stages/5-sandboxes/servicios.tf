@@ -110,20 +110,6 @@ module "vertex_endpoints" {
   depends_on = [module.proyecto, google_kms_crypto_key_iam_member.cmek, google_access_context_manager_service_perimeter_resource.sandbox, google_access_context_manager_service_perimeter_dry_run_resource.sandbox, google_bigquery_dataset_iam_member.registro]
 }
 
-module "vector_search" {
-  source   = "../../modules/vector-search"
-  for_each = local.con_servicio["vector-search"]
-
-  proyecto  = module.proyecto[each.key].project_id
-  region    = var.region
-  nombre    = local.sandboxes[each.key].nombre
-  red       = var.red_spoke.id
-  subred    = google_compute_subnetwork.equipo[each.key].id
-  etiquetas = local.sandboxes[each.key].etiquetas
-
-  depends_on = [module.proyecto, google_kms_crypto_key_iam_member.cmek, google_access_context_manager_service_perimeter_resource.sandbox, google_access_context_manager_service_perimeter_dry_run_resource.sandbox]
-}
-
 module "agents" {
   source   = "../../modules/agents"
   for_each = local.con_servicio["agents"]
