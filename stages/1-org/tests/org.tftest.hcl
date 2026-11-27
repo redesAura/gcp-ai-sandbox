@@ -294,12 +294,12 @@ run "roles_del_pipeline_solo_en_su_proyecto" {
   }
 
   assert {
-    condition     = length([for m in google_project_iam_member.pipeline : m if m.project == "redesaura-security" && m.member == "serviceAccount:sa-2-security@redesaura-seed.iam.gserviceaccount.com"]) == 3
-    error_message = "sa-2-security debe recibir sus 3 roles solo en security."
+    condition     = toset([for m in google_project_iam_member.pipeline : m.role if m.project == "redesaura-security" && m.member == "serviceAccount:sa-2-security@redesaura-seed.iam.gserviceaccount.com"]) == toset(["roles/cloudkms.admin", "roles/secretmanager.admin", "roles/serviceusage.serviceUsageAdmin", "roles/iam.roleAdmin"])
+    error_message = "sa-2-security debe recibir en security KMS, Secret Manager, Service Usage y roleAdmin (rol personalizado de las llaves)."
   }
 
   assert {
-    condition     = length(google_project_iam_member.pipeline) == 9
+    condition     = length(google_project_iam_member.pipeline) == 10
     error_message = "No debe haber roles del pipeline en otros proyectos."
   }
 }
@@ -342,12 +342,12 @@ run "roles_de_4_ai_platform_fuera_de_la_organizacion" {
   }
 
   assert {
-    condition     = length(google_project_iam_member.pipeline) == 0 && google_project_iam_member.pipeline_gke_host[0].project == "redesaura-net-hub"
+    condition     = length(google_project_iam_member.pipeline) == 0 && google_project_iam_member.pipeline_iam_net_hub["4-ai-platform"].project == "redesaura-net-hub"
     error_message = "sa-4-ai-platform solo necesita un rol en net-hub."
   }
 
   assert {
-    condition     = strcontains(google_project_iam_member.pipeline_gke_host[0].condition[0].expression, "hasOnly(['roles/container.hostServiceAgentUser'])")
+    condition     = strcontains(google_project_iam_member.pipeline_iam_net_hub["4-ai-platform"].condition[0].expression, "hasOnly(['roles/container.hostServiceAgentUser'])")
     error_message = "En net-hub, sa-4-ai-platform solo puede dar roles/container.hostServiceAgentUser."
   }
 
@@ -355,6 +355,78 @@ run "roles_de_4_ai_platform_fuera_de_la_organizacion" {
     condition     = length(google_tags_tag_key_iam_member.pipeline_sensibilidad) == 1
     error_message = "sa-4-ai-platform debe poder usar la tag sensibilidad."
   }
+}
+
+run "roles_de_5_sandboxes_fuera_de_la_organizacion" {
+  command = plan
+
+  variables {
+    cuentas_pipeline = {
+      "5-sandboxes" = "sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"
+    }
+  }
+
+  assert {
+    condition     = toset([for m in google_folder_iam_member.pipeline_ai_sandbox : m.role]) == toset(["roles/resourcemanager.projectCreator", "roles/resourcemanager.projectDeleter"])
+    error_message = "En ai-sandbox, sa-5-sandboxes solo crea y borra proyectos."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_folder_iam_member.pipeline_ai_sandbox : m.folder == "folders/111111111111" && m.member == "serviceAccount:sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"])
+    error_message = "Los roles de proyectos de sa-5-sandboxes deben darse solo en la carpeta ai-sandbox."
+  }
+
+  assert {
+    condition     = toset([for m in google_project_iam_member.pipeline : m.role if m.project == "redesaura-net-hub"]) == toset(["roles/compute.networkAdmin", "roles/compute.securityAdmin"]) && length(google_project_iam_member.pipeline) == 2
+    error_message = "En net-hub, sa-5-sandboxes solo administra subredes y firewall."
+  }
+
+  assert {
+    condition     = google_project_iam_member.pipeline_iam_net_hub["5-sandboxes"].condition[0].expression == "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/compute.networkUser', 'roles/container.hostServiceAgentUser'])"
+    error_message = "En net-hub, sa-5-sandboxes solo puede dar networkUser y hostServiceAgentUser."
+  }
+
+  assert {
+    condition     = length(google_project_iam_member.pipeline_iam_net_hub) == 1 && length(google_tags_tag_key_iam_member.pipeline_sensibilidad) == 0
+    error_message = "sa-5-sandboxes no necesita la tag sensibilidad ni permisos de otras etapas en net-hub."
+  }
+}
+
+run "cost_guard_apaga_recursos_en_ai_sandbox" {
+  command = plan
+
+  variables {
+    cuenta_cost_guard = "redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"
+  }
+
+  assert {
+    condition     = toset(keys(google_folder_iam_member.cost_guard)) == toset(["roles/compute.instanceAdmin.v1", "roles/notebooks.admin", "roles/container.clusterAdmin", "roles/aiplatform.user"])
+    error_message = "La función de cost-guard necesita detener VM, Workbench, node pools y endpoints."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_folder_iam_member.cost_guard : m.folder == "folders/111111111111" && m.member == "serviceAccount:redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"])
+    error_message = "Los roles de cost-guard deben darse solo en la carpeta ai-sandbox."
+  }
+}
+
+run "sin_cuenta_cost_guard_no_hay_roles" {
+  command = plan
+
+  assert {
+    condition     = length(google_folder_iam_member.cost_guard) == 0
+    error_message = "En la primera pasada (sin 4-ai-platform) no debe darse ningún rol a cost-guard."
+  }
+}
+
+run "cuenta_cost_guard_invalida_falla" {
+  command = plan
+
+  variables {
+    cuenta_cost_guard = "cost-guard@gmail.com"
+  }
+
+  expect_failures = [var.cuenta_cost_guard]
 }
 
 run "modelos_permitidos_en_ai_sandbox" {

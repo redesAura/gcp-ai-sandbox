@@ -38,12 +38,19 @@ locals {
         "roles/networkconnectivity.spokeAdmin",
         "roles/servicenetworking.networksAdmin",
       ]
+      # Subred y regla de firewall de cada equipo
+      "5-sandboxes" = [
+        "roles/compute.networkAdmin",
+        "roles/compute.securityAdmin",
+      ]
     }
     security = {
       "2-security" = [
         "roles/cloudkms.admin",
         "roles/secretmanager.admin",
         "roles/serviceusage.serviceUsageAdmin",
+        # Rol personalizado con el que 5-sandboxes da acceso a las llaves
+        "roles/iam.roleAdmin",
       ]
     }
   }
@@ -53,7 +60,26 @@ locals {
       "roles/resourcemanager.projectCreator",
       "roles/modelarmor.floorSettingsAdmin",
     ]
+    # Los sandboxes vencidos se borran
+    "5-sandboxes" = [
+      "roles/resourcemanager.projectCreator",
+      "roles/resourcemanager.projectDeleter",
+    ]
   }
+
+  # Roles que cada etapa puede dar en net-hub a los agentes de sus proyectos (Shared VPC)
+  roles_delegables_net_hub = {
+    "4-ai-platform" = ["roles/container.hostServiceAgentUser"]
+    "5-sandboxes"   = ["roles/compute.networkUser", "roles/container.hostServiceAgentUser"]
+  }
+
+  # La función de cost-guard (4-ai-platform) apaga GPU, Workbench, node pools y endpoints en cualquier sandbox
+  roles_cost_guard = [
+    "roles/compute.instanceAdmin.v1",
+    "roles/notebooks.admin",
+    "roles/container.clusterAdmin",
+    "roles/aiplatform.user",
+  ]
 
   # Etapas que asignan la tag sensibilidad a buckets y datasets
   usuarios_tag_sensibilidad = ["4-ai-platform"]
@@ -162,16 +188,29 @@ resource "google_tags_tag_key_iam_member" "pipeline_sensibilidad" {
   member  = "serviceAccount:${var.cuentas_pipeline[each.value]}"
 }
 
-# 4-ai-platform solo puede dar en net-hub el rol que necesita el agente de GKE de ai-platform
-resource "google_project_iam_member" "pipeline_gke_host" {
-  count = contains(keys(var.cuentas_pipeline), "4-ai-platform") ? 1 : 0
+# Cada etapa solo puede dar en net-hub los roles que necesitan los agentes de sus proyectos
+resource "google_project_iam_member" "pipeline_iam_net_hub" {
+  for_each = { for etapa, roles in local.roles_delegables_net_hub : etapa => roles if contains(keys(var.cuentas_pipeline), etapa) }
 
   project = google_project.common["net-hub"].project_id
   role    = "roles/resourcemanager.projectIamAdmin"
-  member  = "serviceAccount:${var.cuentas_pipeline["4-ai-platform"]}"
+  member  = "serviceAccount:${var.cuentas_pipeline[each.key]}"
 
   condition {
-    title      = "solo-host-service-agent-user"
-    expression = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/container.hostServiceAgentUser'])"
+    title      = "solo-roles-de-shared-vpc"
+    expression = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly([${join(", ", [for r in each.value : "'${r}'"])}])"
   }
+}
+
+moved {
+  from = google_project_iam_member.pipeline_gke_host[0]
+  to   = google_project_iam_member.pipeline_iam_net_hub["4-ai-platform"]
+}
+
+resource "google_folder_iam_member" "cost_guard" {
+  for_each = var.cuenta_cost_guard == null ? toset([]) : toset(local.roles_cost_guard)
+
+  folder = google_folder.ai_sandbox.name
+  role   = each.value
+  member = "serviceAccount:${var.cuenta_cost_guard}"
 }

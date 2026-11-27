@@ -149,6 +149,17 @@ variable "cuentas_pipeline" {
   default     = {}
 }
 
+variable "cuenta_cost_guard" {
+  description = "Correo de la cuenta de la función de cost-guard (salida cost_guard.cuenta_funcion de 4-ai-platform). Recibe en ai-sandbox los roles para apagar recursos; null en la primera pasada"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.cuenta_cost_guard == null || can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\\.iam\\.gserviceaccount\\.com$", var.cuenta_cost_guard))
+    error_message = "cuenta_cost_guard debe ser el correo de una cuenta de servicio (<cuenta>@<proyecto>.iam.gserviceaccount.com)."
+  }
+}
+
 variable "servicios_auditoria_datos" {
   description = "Servicios con logs de acceso a datos (DATA_READ y DATA_WRITE) en toda la organización"
   type        = list(string)
