@@ -59,7 +59,21 @@ Los grupos de Cloud Identity se crean a mano y se pasan en la variable `grupos`:
 - **auditoria** puede leer y consultar los logs del proyecto de logging.
 - **facturacion** puede ver la facturación y el dataset `facturacion`.
 
-Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben aquí los roles que solo necesitan sobre un proyecto de `common`, en lugar de tenerlos en toda la organización. `sa-2-security` recibe en `security` los de Cloud KMS, Secret Manager y Service Usage, `sa-3-networks` recibe en `net-hub` los de red, firewall, Cloud DNS, Network Connectivity Center y Service Networking, y `sa-4-ai-platform` recibe permiso para crear proyectos y administrar el piso de Model Armor solo dentro de `ai-sandbox`, para usar la tag `sensibilidad` y para dar al agente de GKE su rol en `net-hub`.
+Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben aquí los roles que solo necesitan sobre un proyecto de `common` o sobre `ai-sandbox`, en lugar de tenerlos en toda la organización:
+
+| Cuenta | Dónde | Roles |
+|---|---|---|
+| `sa-2-security` | `security` | Cloud KMS, Secret Manager, Service Usage y `iam.roleAdmin` (el rol personalizado con el que `5-sandboxes` da acceso a las llaves) |
+| `sa-3-networks` | `net-hub` | Red, firewall, Cloud DNS, Network Connectivity Center y Service Networking |
+| `sa-4-ai-platform` | `ai-sandbox` | Crear proyectos y administrar el piso de Model Armor |
+| `sa-4-ai-platform` | `net-hub` | Dar solo `container.hostServiceAgentUser` (agente de GKE de `ai-platform`) |
+| `sa-4-ai-platform` | tag `sensibilidad` | Usar la tag en buckets y datasets |
+| `sa-5-sandboxes` | `ai-sandbox` | Crear y borrar proyectos (los sandboxes vencidos se borran) |
+| `sa-5-sandboxes` | `net-hub` | `compute.networkAdmin` y `compute.securityAdmin` (subred y regla de firewall de cada equipo), y dar solo `compute.networkUser` y `container.hostServiceAgentUser` a los agentes de cada sandbox |
+
+En `net-hub`, la administración de IAM va con una condición (`modifiedGrantsByRole`) que solo deja dar esos roles, así que ninguna etapa puede darse más permisos sobre el host de la Shared VPC.
+
+La cuenta de la función de `cost-guard` (`cuenta_cost_guard`, salida `cost_guard.cuenta_funcion` de `4-ai-platform`) recibe en `ai-sandbox` `compute.instanceAdmin.v1`, `notebooks.admin`, `container.clusterAdmin` y `aiplatform.user`, para apagar GPU, Workbench, node pools y endpoints de cualquier sandbox que pase su presupuesto.
 
 Los permisos dentro de cada sandbox (científico de datos, ingeniero ML, líder de equipo y revisor) se definen aquí en el output `roles_por_perfil`, pero los asigna `5-sandboxes`. Ningún perfil puede modificar IAM ni crear redes.
 
@@ -77,6 +91,10 @@ Antes de correr Terraform hay que:
 Luego copia [`terraform.tfvars.example`](terraform.tfvars.example) a `terraform.tfvars` y llena al menos `org_id`, `billing_account`, `prefijo_empresa`, `dominio` y `grupos`. El resto tiene defaults razonables; revisa [`variables.tf`](variables.tf) si necesitas cambiar algo.
 
 Después del primer apply, falta un paso manual: en la consola de Billing, apuntar la exportación de facturación al dataset `facturacion`.
+
+### Segunda pasada
+
+La cuenta de `cost-guard` la crea `4-ai-platform`, que se aplica después de esta etapa. Por eso `1-org` se aplica dos veces, igual que `2-security`: la primera con `cuenta_cost_guard = null` y la segunda, después de `4-ai-platform`, con el valor de su salida `cost_guard.cuenta_funcion`. Sin la segunda pasada, la función recibe los avisos pero no puede apagar nada en los sandboxes.
 
 Para validar sin tocar GCP:
 
