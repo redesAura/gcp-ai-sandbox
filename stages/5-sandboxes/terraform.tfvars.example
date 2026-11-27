@@ -64,6 +64,12 @@ repositorios = {
   kfp    = "projects/redesaura-ai-platform/locations/us-central1/repositories/redesaura-mlops-kfp"
 }
 
+# Salida urls_repositorios de 4-ai-platform; docker es la base de la imagen inicial de los agentes
+urls_repositorios = {
+  docker = "us-central1-docker.pkg.dev/redesaura-ai-platform/redesaura-mlops-docker"
+  kfp    = "us-central1-kfp.pkg.dev/redesaura-ai-platform/redesaura-mlops-kfp"
+}
+
 # Salida cost_guard de 4-ai-platform; se usa topico
 cost_guard = {
   topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard"

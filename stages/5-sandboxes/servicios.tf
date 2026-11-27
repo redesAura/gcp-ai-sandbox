@@ -1,5 +1,8 @@
 # Los servicios dependen de las llaves y del perímetro para no crearse antes de tener permisos
 locals {
+  # La imagen inicial vive en el repositorio compartido para no salir del perímetro
+  imagen_agente_inicial = coalesce(var.imagen_agente_inicial, "${var.urls_repositorios["docker"]}/agente-inicial:latest")
+
   con_servicio = {
     for s in local.servicios_validos : s => { for n, e in local.equipos : n => e if contains(e.allowed_services, s) }
   }
@@ -169,7 +172,7 @@ module "agents" {
   proyecto            = module.proyecto[each.key].project_id
   region              = var.region
   nombre              = "${local.sandboxes[each.key].nombre}-agente"
-  imagen              = lookup(var.imagenes_agentes, each.key, var.imagen_agente_inicial)
+  imagen              = lookup(var.imagenes_agentes, each.key, local.imagen_agente_inicial)
   subred              = google_compute_subnetwork.equipo[each.key].id
   llave_run           = local.llaves["run"]
   invocadores         = [for g in distinct(concat(compact([each.value.owner_group]), lookup(each.value.groups, "cientifico_datos", []), lookup(each.value.groups, "ingeniero_ml", []))) : "group:${g}"]

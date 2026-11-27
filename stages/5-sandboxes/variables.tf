@@ -206,6 +206,16 @@ variable "repositorios" {
   }
 }
 
+variable "urls_repositorios" {
+  description = "Dirección de los repositorios de Artifact Registry (salida urls_repositorios de 4-ai-platform): formato => <región>-<formato>.pkg.dev/<proyecto>/<repo>; se usa docker"
+  type        = map(string)
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]+-docker\\.pkg\\.dev/[^/]+/[^/]+$", lookup(var.urls_repositorios, "docker", "")))
+    error_message = "urls_repositorios debe tener docker con la forma <región>-docker.pkg.dev/<proyecto>/<repo>."
+  }
+}
+
 variable "prompt_log_retention_days" {
   description = "Días que se guarda el registro de peticiones y respuestas de los endpoints de cada sandbox"
   type        = number
@@ -247,9 +257,9 @@ variable "imagenes_agentes" {
 }
 
 variable "imagen_agente_inicial" {
-  description = "Imagen con la que nace el servicio de agentes hasta que el equipo publica la suya"
+  description = "Imagen con la que nace el servicio de agentes hasta que el equipo publica la suya; si es null, <urls_repositorios.docker>/agente-inicial:latest, que plataforma copia al repositorio compartido"
   type        = string
-  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+  default     = null
 }
 
 variable "servicios_aprobados_agentes" {

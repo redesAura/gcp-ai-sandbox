@@ -80,6 +80,10 @@ variables {
     docker = "projects/redesaura-ai-platform/locations/us-central1/repositories/redesaura-mlops-docker"
   }
 
+  urls_repositorios = {
+    docker = "us-central1-docker.pkg.dev/redesaura-ai-platform/redesaura-mlops-docker"
+  }
+
   cost_guard = {
     topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard"
   }
@@ -453,6 +457,15 @@ run "psc_adjunto_mal_formado_falla" {
   }
 
   expect_failures = [var.adjuntos_psc_endpoints]
+}
+
+run "imagen_inicial_del_agente_en_el_repositorio_compartido" {
+  command = plan
+
+  assert {
+    condition     = local.imagen_agente_inicial == "us-central1-docker.pkg.dev/redesaura-ai-platform/redesaura-mlops-docker/agente-inicial:latest"
+    error_message = "Sin imagen del equipo, el agente nace con agente-inicial del repositorio docker compartido, dentro del perímetro."
+  }
 }
 
 run "tpu_sin_aprobacion_no_se_crea" {

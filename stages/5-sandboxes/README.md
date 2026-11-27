@@ -30,7 +30,7 @@ Servicios, solo si están en `allowed_services`:
 - `vertex-training`: bucket de staging, TensorBoard, metadata store y la cuenta de entrenamiento, con imágenes del repositorio docker compartido.
 - `vertex-endpoints`: un endpoint privado por PSC al que solo llega el propio proyecto, más un dataset `<prefijo>_aisbx_<equipo>_registro` en el sandbox con la llave de bigquery y `prompt_log_retention_days` (90) días por partición, donde Vertex AI guarda las peticiones y respuestas. El registro queda en cada sandbox para que ningún equipo vea los prompts de otro; `lectores_registro` da lectura a plataforma. El lado consumidor de PSC se agrega después de desplegar un modelo, con `adjuntos_psc_endpoints` (ver [Conectar PSC](#conectar-psc)).
 - `vector-search`: no crea recursos con Terraform. El índice y el index endpoint no aceptan CMEK en el proveedor 6.50 y la política de CMEK de `ai-sandbox` los rechazaría, así que el equipo los crea con la API REST de Vertex AI (`aiplatform` siempre está activa y sus científicos de datos e ingenieros ML tienen `roles/aiplatform.user`). Ver abajo.
-- `agents`: servicio de Cloud Run con salida a la subred del equipo, la llave run e invocable solo por los grupos del equipo. La imagen sale de `imagenes_agentes` (si no hay, una imagen de prueba) y las APIs internas que puede llamar, de `servicios_aprobados_agentes`; las dos las decide plataforma.
+- `agents`: servicio de Cloud Run con salida a la subred del equipo, la llave run e invocable solo por los grupos del equipo. La imagen sale de `imagenes_agentes` (si no hay, `<urls_repositorios.docker>/agente-inicial:latest`, una imagen de inicio que plataforma copia al repositorio docker compartido para no salir del perímetro) y las APIs internas que puede llamar, de `servicios_aprobados_agentes`; las dos las decide plataforma.
 - `gke-gpu`: no hay clúster por equipo. Los ingenieros ML reciben `roles/container.clusterViewer` en `ai-platform`, suficiente para sacar credenciales del clúster compartido por su endpoint DNS. El acceso a un namespace del equipo se da con RBAC de Kubernetes (un `RoleBinding` al grupo de Google del equipo, con Google Groups for RBAC), fuera de Terraform.
 - TPU: solo si `gpu_quota.tpu > 0` y hay `accelerator_approval`. Una VM `v5litepod-<tpu>` Spot en la subred del equipo con su cuenta `sa-tpu`.
 
@@ -106,7 +106,7 @@ Todas salen de otras etapas por variables; [`terraform.tfvars.example`](terrafor
 | `carpeta_equipos`, `roles_por_perfil` | 1-org |
 | `llaves_cmek`, `perimetro_vpc_sc`, `vpc_sc_modo_prueba` | 2-security |
 | `proyecto_host`, `red_spoke`, `bloque_sandboxes` | 3-networks |
-| `proyecto_ai_platform`, `lago_datos`, `repositorios`, `cost_guard` | 4-ai-platform |
+| `proyecto_ai_platform`, `lago_datos`, `repositorios`, `urls_repositorios`, `cost_guard` | 4-ai-platform |
 | `proyecto_cuota` | `proyecto_semilla` de 0-bootstrap. Solo los presupuestos usan un proveedor con `user_project_override` que cobra las llamadas a Billing Budgets a este proyecto; el resto de las llamadas, incluidas las preferencias de Cloud Quotas, van con el proveedor por defecto y se cobran al proyecto de la cuenta de la etapa (el semilla, donde 0-bootstrap activa `billingbudgets` y `cloudquotas` y le da `serviceusage.serviceUsageConsumer`) |
 | `contacto_cuotas` | Correo de plataforma para las solicitudes de cuota de GPU |
 | `default_sandbox_budget_usd`, `workbench_idle_minutes`, `prompt_log_retention_days` | Variables del reto (2000, 60, 90) |
@@ -123,7 +123,7 @@ Todas salen de otras etapas por variables; [`terraform.tfvars.example`](terrafor
 - Vector Search no acepta CMEK en el proveedor 6.50, así que no se crea con Terraform: el equipo crea el índice y el index endpoint por la API (ver arriba) y plataforma conecta el lado consumidor de PSC con `adjuntos_psc_vector_search`.
 - La cuota de TPU no se fija aquí: se pide a Google y la VM solo se crea con la aprobación en el archivo. La cuota de GPU de Vertex AI Training tampoco se maneja.
 - Workbench no usa Spot (el proveedor no lo permite); el costo lo controlan el apagado por inactividad y el presupuesto.
-- El servicio de agentes nace con una imagen de prueba hasta que plataforma pone la del equipo en `imagenes_agentes`.
+- El servicio de agentes nace con `agente-inicial:latest` del repositorio docker compartido hasta que plataforma pone la del equipo en `imagenes_agentes`. Plataforma tiene que copiar ahí una imagen de inicio (por ejemplo `us-docker.pkg.dev/cloudrun/container/hello`) antes del primer sandbox con `agents`, porque una imagen de fuera del perímetro no se puede leer.
 
 ## Pruebas
 
