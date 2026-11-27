@@ -2,24 +2,8 @@ locals {
   filtros_rai = ["HATE_SPEECH", "HARASSMENT", "SEXUALLY_EXPLICIT", "DANGEROUS"]
 
   dataset = "${replace(var.nombre, "-", "_")}_registro"
-  tabla   = "peticiones_respuestas"
 
   retencion_ms = var.dias_retencion * 86400000
-
-  # Esquema del registro de peticiones y respuestas de los endpoints de Vertex AI;
-  # las columnas JSON las llenan los modelos generativos
-  esquema = [
-    { name = "endpoint", type = "STRING", mode = "NULLABLE" },
-    { name = "deployed_model_id", type = "STRING", mode = "NULLABLE" },
-    { name = "logging_time", type = "TIMESTAMP", mode = "NULLABLE" },
-    { name = "request_id", type = "NUMERIC", mode = "NULLABLE" },
-    { name = "request_payload", type = "STRING", mode = "REPEATED" },
-    { name = "response_payload", type = "STRING", mode = "REPEATED" },
-    { name = "full_request", type = "JSON", mode = "NULLABLE" },
-    { name = "full_response", type = "JSON", mode = "NULLABLE" },
-    { name = "metadata", type = "JSON", mode = "NULLABLE" },
-    { name = "otel_log", type = "JSON", mode = "NULLABLE" },
-  ]
 }
 
 resource "google_model_armor_template" "plantilla" {
@@ -112,6 +96,7 @@ resource "google_model_armor_floorsetting" "piso" {
   }
 }
 
+# Sin tabla: con una referencia completa en output_uri, Vertex AI exige que la tabla no exista y la crea
 resource "google_bigquery_dataset" "registro" {
   dataset_id                      = local.dataset
   project                         = var.proyecto
@@ -122,26 +107,6 @@ resource "google_bigquery_dataset" "registro" {
   labels                          = var.etiquetas
 
   default_encryption_configuration {
-    kms_key_name = var.llave_bigquery
-  }
-}
-
-resource "google_bigquery_table" "registro" {
-  dataset_id          = google_bigquery_dataset.registro.dataset_id
-  project             = var.proyecto
-  table_id            = local.tabla
-  description         = "Peticiones y respuestas de los endpoints de Vertex AI"
-  schema              = jsonencode(local.esquema)
-  deletion_protection = true
-  labels              = var.etiquetas
-
-  time_partitioning {
-    type          = "DAY"
-    field         = "logging_time"
-    expiration_ms = local.retencion_ms
-  }
-
-  encryption_configuration {
     kms_key_name = var.llave_bigquery
   }
 }

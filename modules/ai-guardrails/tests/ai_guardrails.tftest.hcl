@@ -82,23 +82,18 @@ run "registro_con_cmek_y_90_dias" {
   command = plan
 
   assert {
-    condition     = google_bigquery_dataset.registro.default_encryption_configuration[0].kms_key_name == var.llave_bigquery && google_bigquery_table.registro.encryption_configuration[0].kms_key_name == var.llave_bigquery
-    error_message = "El dataset y la tabla de registro deben usar la llave de BigQuery."
+    condition     = google_bigquery_dataset.registro.default_encryption_configuration[0].kms_key_name == var.llave_bigquery
+    error_message = "El dataset de registro debe usar la llave de BigQuery."
   }
 
   assert {
-    condition     = google_bigquery_table.registro.time_partitioning[0].expiration_ms == 7776000000 && google_bigquery_dataset.registro.default_partition_expiration_ms == 7776000000
+    condition     = google_bigquery_dataset.registro.default_partition_expiration_ms == 7776000000
     error_message = "Por defecto el registro se guarda 90 días."
   }
 
   assert {
-    condition     = google_bigquery_table.registro.time_partitioning[0].field == "logging_time"
-    error_message = "La tabla se particiona por logging_time."
-  }
-
-  assert {
-    condition     = output.tabla_registro == "bq://redesaura-ai-platform.redesaura_guardrails_registro.peticiones_respuestas"
-    error_message = "tabla_registro debe tener la forma bq://<proyecto>.<dataset>.<tabla>."
+    condition     = output.prefijo_tabla_registro == "bq://redesaura-ai-platform.redesaura_guardrails_registro"
+    error_message = "prefijo_tabla_registro debe tener la forma bq://<proyecto>.<dataset>, sin tabla."
   }
 }
 
@@ -110,7 +105,7 @@ run "retencion_configurable" {
   }
 
   assert {
-    condition     = google_bigquery_table.registro.time_partitioning[0].expiration_ms == 2592000000
+    condition     = google_bigquery_dataset.registro.default_partition_expiration_ms == 2592000000
     error_message = "La expiración de particiones sale de dias_retencion."
   }
 }

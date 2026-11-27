@@ -32,7 +32,7 @@ Los agentes de servicio que cifran con CMEK se crean junto con el proyecto para 
 
 **MLOps** en `ai-platform` ([`modules/mlops`](../../modules/mlops)): repositorios de Artifact Registry `<prefijo>-mlops-docker` y `<prefijo>-mlops-kfp` con la llave `artifactregistry`, el bucket `<prefijo>-mlops-pipelines` con la llave `storage`, el metadata store de Vertex AI (linaje) con la llave `aiplatform` y la cuenta de servicio de los pipelines. La tienda en línea de Feature Store queda apagada: no acepta CMEK en el proveedor 6.50 y la política de CMEK la rechazaría (`vertex.feature_store` sale `null`). TensorBoard y los index endpoints son de cada equipo y los crea `5-sandboxes`.
 
-**Guardrails** en `ai-platform` ([`modules/ai-guardrails`](../../modules/ai-guardrails)): una plantilla de Model Armor (`<prefijo>-guardrails`) en modo inspeccionar y bloquear, un piso de Model Armor en la carpeta `ai-sandbox` que revisa toda llamada a Vertex AI aunque no pida plantilla, y el dataset `<prefijo>_guardrails_registro` con la tabla `peticiones_respuestas` cifrados con la llave `bigquery`. Las particiones se borran a los `prompt_log_retention_days` días (90 por defecto). El agente de Vertex AI de `ai-platform` recibe `roles/modelarmor.user` para que el piso revise también las llamadas de los pipelines.
+**Guardrails** en `ai-platform` ([`modules/ai-guardrails`](../../modules/ai-guardrails)): una plantilla de Model Armor (`<prefijo>-guardrails`) en modo inspeccionar y bloquear, un piso de Model Armor en la carpeta `ai-sandbox` que revisa toda llamada a Vertex AI aunque no pida plantilla, y el dataset `<prefijo>_guardrails_registro` cifrado con la llave `bigquery` para el registro de peticiones y respuestas de los endpoints de la plataforma (sin tablas: Vertex AI crea la de cada endpoint; los sandboxes tienen sus propios datasets en `5-sandboxes`). Las particiones se borran a los `prompt_log_retention_days` días (90 por defecto). El agente de Vertex AI de `ai-platform` recibe `roles/modelarmor.user` para que el piso revise también las llamadas de los pipelines.
 
 **Apagado por costo** en `ai-platform` ([`modules/cost-guard`](../../modules/cost-guard)): el tópico `<prefijo>-cost-guard-avisos` (llave `pubsub`) al que publican los presupuestos de cada sandbox y la alerta de GPU ociosa, y la función `<prefijo>-cost-guard-apagado` (llaves `storage` y `artifactregistry`) que al 100 % del presupuesto detiene VM con GPU y Workbench, escala a cero los node pools con GPU y retira los modelos de los endpoints. Los presupuestos los crea `5-sandboxes`. Para actuar dentro de los sandboxes, la cuenta de la función (`cost_guard.cuenta_funcion`) recibe el rol `apagadoCostGuard` en `ai-sandbox` desde `1-org`, en su segunda pasada.
 
@@ -127,10 +127,10 @@ El piso de Model Armor se aplica sobre la carpeta, así que la cuenta `sa-4-ai-p
 | `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { curated } }` |
 | `gke` | `{ nombre, region, id }` |
 | `repositorios` | formato (`docker`, `kfp`) => ID del repositorio |
-| `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, tabla_registro }` |
+| `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, prefijo_tabla_registro }` |
 | `cost_guard` | `{ topico, funcion, cuenta_funcion }`; `topico` va a los presupuestos de 5-sandboxes y `cuenta_funcion` a `cuenta_cost_guard` de 1-org |
 | `observabilidad` | `{ tablero, alerta_gpu_ociosa, slo, vista_costos }` |
 
-`5-sandboxes` usa `vertex.tabla_registro` (`bq://<proyecto>.<dataset>.peticiones_respuestas`) para el registro de sus endpoints, `repositorios["docker"]` para las imágenes y `vertex.plantilla_model_armor` en sus agentes.
+`vertex.prefijo_tabla_registro` (`bq://<proyecto>.<dataset>`) es para los endpoints de la plataforma, que le agregan `.<tabla>` con un nombre propio; los endpoints de `5-sandboxes` registran en el dataset de cada sandbox. `5-sandboxes` usa `repositorios["docker"]` para las imágenes y `vertex.plantilla_model_armor` en sus agentes.
 
 Las pruebas están en `tests/` y corren con `terraform test` usando proveedores simulados.

@@ -448,14 +448,14 @@ run "contrato_de_salidas" {
   assert {
     condition = toset(keys(output.vertex)) == toset([
       "metadata_store", "feature_store", "bucket_pipelines", "cuenta_pipelines",
-      "plantilla_model_armor", "piso_model_armor", "dataset_registro", "tabla_registro",
+      "plantilla_model_armor", "piso_model_armor", "dataset_registro", "prefijo_tabla_registro",
     ])
     error_message = "vertex debe exponer metadata store, feature store, pipelines, Model Armor y registro de peticiones."
   }
 
   assert {
-    condition     = output.vertex.tabla_registro == "bq://redesaura-ai-platform.redesaura_guardrails_registro.peticiones_respuestas"
-    error_message = "tabla_registro debe ser bq://<ai-platform>.<dataset>.peticiones_respuestas para los endpoints de 5-sandboxes."
+    condition     = output.vertex.prefijo_tabla_registro == "bq://redesaura-ai-platform.redesaura_guardrails_registro"
+    error_message = "prefijo_tabla_registro debe ser bq://<ai-platform>.<dataset>, sin tabla: Vertex AI crea la de cada endpoint."
   }
 
   assert {

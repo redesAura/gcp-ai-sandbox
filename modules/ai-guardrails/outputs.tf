@@ -13,7 +13,7 @@ output "dataset_registro" {
   value       = google_bigquery_dataset.registro.dataset_id
 }
 
-output "tabla_registro" {
-  description = "Destino del registro para los endpoints: bq://<proyecto>.<dataset>.<tabla>"
-  value       = "bq://${var.proyecto}.${google_bigquery_dataset.registro.dataset_id}.${google_bigquery_table.registro.table_id}"
+output "prefijo_tabla_registro" {
+  description = "bq://<proyecto>.<dataset> del registro; cada endpoint le agrega .<tabla> con un nombre propio que todavía no exista"
+  value       = "bq://${var.proyecto}.${google_bigquery_dataset.registro.dataset_id}"
 }

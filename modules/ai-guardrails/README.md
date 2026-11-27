@@ -12,13 +12,14 @@ Controles de uso responsable de la plataforma: Model Armor revisa prompts y resp
   - detección en varios idiomas, para que un prompt en español no se salte los filtros.
   La confianza mínima de los filtros es `nivel_confianza` (`MEDIUM_AND_ABOVE` por defecto).
 - Un piso de Model Armor (`floorsetting`) en la carpeta `ai-sandbox` con los mismos filtros e integrado con Vertex AI (`AI_PLATFORM`): toda llamada a Gemini desde un proyecto de la carpeta pasa por esos filtros y se bloquea si alguno salta, aunque la petición no pida una plantilla. Los resultados van a Cloud Logging.
-- Un dataset de BigQuery con CMEK para el registro de peticiones y respuestas, y la tabla `peticiones_respuestas` ya creada con el esquema que usa Vertex AI, particionada por día sobre `logging_time`. Las particiones se borran a los `dias_retencion` días (90 por defecto). Se usa expiración de particiones y no de tablas, porque la de tablas borraría la tabla entera, no solo los días viejos.
+- Un dataset de BigQuery con CMEK para el registro de peticiones y respuestas de los endpoints de la plataforma (los de `ai-platform`; cada sandbox tiene su propio dataset en `5-sandboxes`). Las particiones se borran a los `dias_retencion` días (90 por defecto) con `default_partition_expiration_ms`, que se hereda a las tablas que se creen en el dataset. Se usa expiración de particiones y no de tablas, porque la de tablas borraría la tabla entera, no solo los días viejos.
+- No crea tablas. Cuando `output_uri` lleva una referencia completa `bq://proyecto.dataset.tabla`, Vertex AI exige que la tabla no exista y la crea con su esquema. Cada endpoint usa `prefijo_tabla_registro` más `.<tabla>` con un nombre propio, por ejemplo `bq://<proyecto>.<dataset>.endpoint_clasificador`.
 
 Ni la plantilla ni el piso tienen opción de CMEK: Model Armor no guarda los prompts, solo los analiza.
 
 ## Qué no se crea con Terraform
 
-- **Activar el registro en un endpoint.** Lo hace `vertex-endpoints` con `predict_request_response_logging_config` y la salida `tabla_registro`. Para Gemini y otros modelos de Model Garden sin endpoint propio, el registro se activa con la API `setPublisherModelConfig` de Vertex AI, que no tiene recurso en Terraform.
+- **Activar el registro en un endpoint.** Lo hace `vertex-endpoints` con `predict_request_response_logging_config` y `tabla_registro` = `prefijo_tabla_registro` + `.<tabla>`. Para Gemini y otros modelos de Model Garden sin endpoint propio, el registro se activa con la API `setPublisherModelConfig` de Vertex AI, que no tiene recurso en Terraform.
 - **Filtros de seguridad de Vertex AI.** Son `safety_settings` de cada petición a Gemini (por ejemplo `HARM_CATEGORY_DANGEROUS_CONTENT` con `BLOCK_MEDIUM_AND_ABOVE`). El equipo los pone en su código; el piso de Model Armor aplica de todas formas.
 - **Usar la plantilla en una petición.** Una aplicación puede pedir la plantilla en `generateContent` con `model_armor_config` (`prompt_template_name` y `response_template_name` = `plantilla_model_armor`), o llamar a `sanitizeUserPrompt` y `sanitizeModelResponse` de la API de Model Armor antes y después del modelo.
 
@@ -53,7 +54,7 @@ Las mismas dos llamadas a Gemini desde un sandbox deben fallar con el bloqueo de
 | `plantilla_model_armor` | `projects/<p>/locations/<región>/templates/<id>` |
 | `piso_model_armor` | ID del piso de la carpeta |
 | `dataset_registro` | ID del dataset |
-| `tabla_registro` | `bq://<proyecto>.<dataset>.peticiones_respuestas` |
+| `prefijo_tabla_registro` | `bq://<proyecto>.<dataset>`; el que lo usa agrega `.<tabla>` por endpoint |
 
 ## Requisitos fuera del módulo
 

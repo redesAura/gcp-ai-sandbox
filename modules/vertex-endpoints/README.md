@@ -6,7 +6,7 @@ Un endpoint privado de Vertex AI para servir modelos del sandbox. La fábrica de
 
 - Un endpoint de Vertex AI con Private Service Connect: no tiene acceso público ni peering, y solo se llega a él desde los proyectos de `project_allowlist` (el del sandbox más `proyectos_permitidos`).
 - CMEK con la llave de aiplatform.
-- Registro de peticiones y respuestas en BigQuery (`tabla_registro`, `bq://proyecto.dataset.tabla`) con `tasa_muestreo` de 1.0 por defecto. El dataset es el compartido de `4-ai-platform`, que tiene la retención de 90 días; la tabla no debe existir, Vertex la crea. Solo se registran `predict` y `rawPredict`.
+- Registro de peticiones y respuestas en BigQuery (`tabla_registro`, `bq://proyecto.dataset.tabla`) con `tasa_muestreo` de 1.0 por defecto. El dataset es el del sandbox en `5-sandboxes` (o, para endpoints de la plataforma, `prefijo_tabla_registro` de `ai-guardrails`), con la retención de 90 días; la tabla no debe existir, Vertex la crea. Solo se registran `predict` y `rawPredict`.
 - El ID del endpoint tiene que ser numérico; si no se pasa `id_endpoint` se calcula a partir del proyecto, la región y el nombre, así que no cambia entre planes.
 - Cuando se pasa `adjunto_servicio`, el lado consumidor: una IP interna en la subred del equipo y una regla de reenvío de PSC hacia el endpoint.
 
