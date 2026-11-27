@@ -31,12 +31,10 @@ variable "familias" {
   type        = map(list(string))
   default = {
     gemini = [
-      "publishers/google/models/gemini-2.5-pro:predict",
-      "publishers/google/models/gemini-2.5-flash:predict",
-      "publishers/google/models/gemini-2.5-flash:tune",
-      "publishers/google/models/gemini-2.5-flash-lite:predict",
-      "publishers/google/models/gemini-2.0-flash-001:predict",
-      "publishers/google/models/gemini-2.0-flash-001:tune",
+      "publishers/google/models/gemini-3.8-flash:predict",
+      "publishers/google/models/gemini-3.5-flash:predict",
+      "publishers/google/models/gemini-3.5-flash-lite:predict",
+      "publishers/google/models/gemini-3.1-flash-lite:predict",
     ]
     gemma = [
       "publishers/google/models/gemma3:deploy",
@@ -92,7 +90,6 @@ variable "modelos_embeddings" {
   type        = list(string)
   default = [
     "publishers/google/models/text-embedding-005:predict",
-    "publishers/google/models/text-multilingual-embedding-002:predict",
     "publishers/google/models/gemini-embedding-001:predict",
   ]
 

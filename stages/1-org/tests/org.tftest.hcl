@@ -504,7 +504,7 @@ run "modelos_permitidos_en_ai_sandbox" {
 
   assert {
     condition = alltrue([for v in [
-      "publishers/google/models/gemini-2.5-flash:predict",
+      "publishers/google/models/gemini-3.5-flash:predict",
       "publishers/google/models/gemma3:deploy",
       "publishers/meta/models/llama3-3:deploy",
     ] : contains(module.modelos_permitidos.valores_permitidos, v)])

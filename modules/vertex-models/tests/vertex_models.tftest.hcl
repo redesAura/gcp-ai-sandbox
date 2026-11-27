@@ -25,8 +25,8 @@ run "valores_salen_de_las_familias" {
   command = plan
 
   assert {
-    condition     = contains(output.valores_permitidos, "publishers/google/models/gemini-2.5-flash:predict")
-    error_message = "gemini debe habilitar Gemini 2.5 Flash."
+    condition     = contains(output.valores_permitidos, "publishers/google/models/gemini-3.5-flash:predict")
+    error_message = "gemini debe habilitar Gemini 3.5 Flash."
   }
 
   assert {
@@ -57,6 +57,25 @@ run "valores_salen_de_las_familias" {
   assert {
     condition     = alltrue([for v in output.valores_permitidos : can(regex("^publishers/[a-z0-9-]+/models/[a-z0-9._@-]+:(predict|deploy|tune)$", v))])
     error_message = "Todos los valores deben tener la forma publishers/<editor>/models/<modelo>:<acción>, sin comodines."
+  }
+}
+
+run "sin_modelos_retirados" {
+  command = plan
+
+  assert {
+    condition = alltrue([for v in [
+      "publishers/google/models/gemini-3.8-flash:predict",
+      "publishers/google/models/gemini-3.5-flash-lite:predict",
+      "publishers/google/models/gemini-3.1-flash-lite:predict",
+      "publishers/google/models/gemini-embedding-001:predict",
+    ] : contains(output.valores_permitidos, v)])
+    error_message = "gemini y los embeddings deben habilitar las versiones vigentes."
+  }
+
+  assert {
+    condition     = length([for v in output.valores_permitidos : v if can(regex("/models/(gemini-2\\.|text-multilingual-embedding-002)", v))]) == 0
+    error_message = "Las versiones de Gemini 2.x retiradas el 20 de octubre de 2026 no deben quedar en la política."
   }
 }
 

@@ -9,12 +9,12 @@ La lista de modelos de Model Garden que se pueden usar en `ai-sandbox`. `4-ai-pl
 
 | Familia | Editor | Acciones |
 |---|---|---|
-| `gemini` | `google` | `predict`, y `tune` en los modelos que se pueden ajustar |
+| `gemini` | `google` | `predict` |
 | `gemma` | `google` | `deploy`, `tune` |
 | `llama` | `meta` | `deploy`, `tune`; `predict` en el modelo como servicio |
 | `mistral` | `mistralai` | `predict` |
 
-- Los modelos de embeddings de Vertex AI (`text-embedding-005`, `text-multilingual-embedding-002`, `gemini-embedding-001`) entran siempre, salvo que `incluir_embeddings` sea `false`, porque Vector Search los necesita.
+- Los modelos de embeddings de Vertex AI (`text-embedding-005`, `gemini-embedding-001`) entran siempre, salvo que `incluir_embeddings` sea `false`, porque Vector Search los necesita.
 
 Las acciones: `predict` es usar un modelo administrado por API (Gemini, modelos como servicio), `deploy` es desplegar un modelo abierto en un endpoint propio y `tune` es ajustarlo.
 
@@ -26,6 +26,10 @@ Un modelo nuevo necesita revisión de licencia y de seguridad. Aprobada, se agre
 - Un valor explícito directo en `allowed_models`, por ejemplo `publishers/google/models/gemma3:deploy`.
 
 El ID del modelo es el que aparece en la ficha de Model Garden. Cuando sale una versión nueva de Gemini hay que agregarla a `familias`: la política no la habilita sola.
+
+## Revisión trimestral
+
+Google retira versiones de modelos con fecha fija y una versión retirada deja de responder aunque siga en la política. La lista de `familias` y `modelos_embeddings` se revisa cada trimestre contra la [página de versiones de modelos](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/model-versions): se quitan las versiones retiradas y se agregan las vigentes. La última revisión (noviembre de 2026) dejó en `gemini` a `gemini-3.8-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite` y `gemini-3.1-flash-lite`, porque Google retiró `gemini-2.0-flash-001` y la familia `gemini-2.5` el 20 de octubre de 2026. `text-embedding-005` se retira en abril de 2027.
 
 ## Entradas
 
