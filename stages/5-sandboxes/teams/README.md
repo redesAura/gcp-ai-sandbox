@@ -35,7 +35,10 @@ CODEOWNERS solo dice quién tiene que aprobar cada archivo; el número de aproba
 
 - Requerir PR, revisión de los code owners y que pasen los checks de `terraform-ci` (incluye `policies`) y `terraform-plan`.
 - Dos aprobaciones de plataforma para la base (`modules/`, `stages/0-bootstrap` a `stages/4-ai-platform`, el código de `5-sandboxes`, `policies/` y `.github/`). Si los rulesets de la organización permiten exigir revisores por ruta, esa regla se pone solo sobre esas rutas; si no, la protección de rama pide dos aprobaciones en todos los PR, y en los de equipo una de ellas es la del líder.
-- Environments `1-org` a `5-sandboxes` con los aprobadores del apply de cada etapa (plataforma para 1 a 4; `5-sandboxes` puede ir sin aprobación extra porque el líder ya aprobó el PR).
+- Environments `1-org` a `5-sandboxes` con los aprobadores del apply de cada etapa (plataforma para 1 a 4; `5-sandboxes` puede ir sin aprobación extra porque el líder ya aprobó el PR), limitados a la rama `main`.
+- Environment `plan` con aprobadores de plataforma: un mantenedor revisa el PR antes de que su código reciba credenciales de solo lectura para el plan.
+- Environment `drift` limitado a la rama `main`, sin aprobadores, para la detección de drift diaria.
+- Cada cuenta de GCP solo se entrega a jobs de su environment (lo exige Workload Identity Federation en 0-bootstrap), así que estas reglas no se pueden saltar editando los workflows en un PR.
 
 ## Qué necesita el pipeline para conectarse a GCP
 

@@ -76,17 +76,22 @@ run "bucket_usa_cmek" {
   }
 }
 
-run "cuentas_de_aplicar_solo_desde_main" {
+run "cuentas_solo_desde_su_environment" {
   command = plan
 
   assert {
-    condition     = alltrue([for m in google_service_account_iam_member.wif : endswith(m.member, "/attribute.ref/refs/heads/main")])
-    error_message = "Las cuentas que aplican cambios solo deben poder usarse desde main."
+    condition     = alltrue([for etapa, m in google_service_account_iam_member.wif : endswith(m.member, "/attribute.environment/${etapa}")])
+    error_message = "La cuenta que aplica una etapa solo debe poder usarse desde el environment de esa etapa."
   }
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.github.attribute_mapping["attribute.ref"] == "assertion.ref"
-    error_message = "El proveedor de WIF debe exponer la rama (attribute.ref)."
+    condition     = alltrue([for m in google_service_account_iam_member.wif_plan : endswith(m.member, "/attribute.environment/plan") || endswith(m.member, "/attribute.environment/drift")])
+    error_message = "Las cuentas de plan solo deben poder usarse desde los environments plan y drift."
+  }
+
+  assert {
+    condition     = google_iam_workload_identity_pool_provider.github.attribute_mapping["attribute.environment"] == "assertion.environment"
+    error_message = "El proveedor de WIF debe exponer el environment del job."
   }
 }
 

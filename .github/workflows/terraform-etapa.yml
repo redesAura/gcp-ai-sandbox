@@ -25,8 +25,10 @@ on:
 jobs:
   terraform:
     runs-on: ubuntu-latest
-    # Solo el apply pasa por el environment de la etapa (ahí se configuran los aprobadores)
-    environment: ${{ inputs.accion == 'apply' && inputs.etapa || '' }}
+    # Las cuentas de GCP solo se entregan a jobs de un environment (lo exige WIF en 0-bootstrap):
+    # apply usa el de la etapa, plan el environment "plan" (aprobación antes de dar credenciales
+    # a código de un PR) y drift el environment "drift" (solo main)
+    environment: ${{ inputs.accion == 'apply' && inputs.etapa || inputs.accion }}
     defaults:
       run:
         working-directory: stages/${{ inputs.etapa }}
