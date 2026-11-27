@@ -1,0 +1,37 @@
+# Límites y listas que aplica sandbox.rego. Cambiarlos aquí, no en la política.
+max_monthly_budget_usd: 10000
+max_subnet_index: 31
+gpu_limits_without_approval:
+  nvidia-l4: 4
+  nvidia-a100: 1
+accelerators_requiring_approval:
+  - nvidia-h100
+  - tpu
+valid_services:
+  - workbench
+  - vertex-training
+  - vertex-endpoints
+  - vector-search
+  - gke-gpu
+  - agents
+# Igual al valor por defecto de familias permitidas en 4-ai-platform (vertex-models)
+allowed_models:
+  - gemini
+  - gemma
+  - llama
+valid_profiles:
+  - cientifico_datos
+  - ingeniero_ml
+  - revisor
+valid_keys:
+  - team
+  - owner_group
+  - expires
+  - monthly_budget_usd
+  - subnet_index
+  - gpu_quota
+  - accelerator_approval
+  - allowed_services
+  - data_access
+  - groups
+  - models
