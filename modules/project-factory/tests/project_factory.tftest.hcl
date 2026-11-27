@@ -32,6 +32,7 @@ variables {
   billing_account = "ABCDEF-012345-6789AB"
   apis            = ["compute.googleapis.com", "storage.googleapis.com", "aiplatform.googleapis.com"]
   identidades     = ["storage.googleapis.com", "aiplatform.googleapis.com"]
+  contacto_cuotas = "plataforma-cuotas@empresa.com"
 
   etiquetas = {
     team        = "plataforma"
@@ -305,7 +306,7 @@ run "sin_cuotas_gpu_no_crea_preferencias" {
   command = plan
 
   assert {
-    condition     = length(google_cloud_quotas_quota_preference.gpu) == 0
+    condition     = length(google_cloud_quotas_quota_preference.gpu) == 0 && length(google_cloud_quotas_quota_preference.gpu_global) == 0
     error_message = "Sin cuotas_gpu no se crean preferencias de cuota."
   }
 }
@@ -354,6 +355,33 @@ run "cuotas_gpu_por_familia_y_tipo" {
     )
     error_message = "El valor preferido debe ser la cantidad pedida por familia."
   }
+  assert {
+    condition = (
+      google_cloud_quotas_quota_preference.gpu_global[0].quota_id == "GPUS-ALL-REGIONS-per-project" &&
+      google_cloud_quotas_quota_preference.gpu_global[0].service == "compute.googleapis.com" &&
+      length(google_cloud_quotas_quota_preference.gpu_global[0].dimensions) == 0 &&
+      google_cloud_quotas_quota_preference.gpu_global[0].quota_config[0].preferred_value == "5"
+    )
+    error_message = "La cuota global de GPU, sin dimensiones, debe ser la suma de las GPU bajo demanda (4 + 1)."
+  }
+
+  assert {
+    condition     = alltrue([for c in concat(values(google_cloud_quotas_quota_preference.gpu), google_cloud_quotas_quota_preference.gpu_global) : c.contact_email == "plataforma-cuotas@empresa.com"])
+    error_message = "Cada preferencia de cuota lleva el correo de contacto."
+  }
+}
+
+run "cuotas_gpu_sin_contacto_falla" {
+  command = plan
+
+  variables {
+    apis            = ["compute.googleapis.com", "cloudquotas.googleapis.com"]
+    identidades     = []
+    cuotas_gpu      = { nvidia-l4 = 4 }
+    contacto_cuotas = null
+  }
+
+  expect_failures = [var.contacto_cuotas]
 }
 
 run "cuotas_gpu_en_region_alterna" {

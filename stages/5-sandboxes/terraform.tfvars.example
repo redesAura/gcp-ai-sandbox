@@ -6,6 +6,9 @@ billing_account = "0123AB-4567CD-89EF01"
 # Salida proyecto_semilla de 0-bootstrap; ahí se cobran las llamadas a Billing Budgets
 proyecto_cuota = "redesaura-seed"
 
+# Correo de plataforma que Google contacta por las solicitudes de cuota de GPU
+contacto_cuotas = "plataforma-cuotas@redesaura.com"
+
 # Salida carpetas["equipos"] de 1-org
 carpeta_equipos = "folders/666666666666"
 

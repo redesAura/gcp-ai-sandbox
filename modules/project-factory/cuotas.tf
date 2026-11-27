@@ -24,6 +24,9 @@ locals {
       }
     }
   ]...)
+
+  # GPUS-ALL-REGIONS suele ser 0 en proyectos nuevos y bloquea cualquier GPU aunque haya cuota regional
+  total_gpu_demanda = sum(concat([0], values(var.cuotas_gpu)))
 }
 
 resource "google_cloud_quotas_quota_preference" "gpu" {
@@ -45,6 +48,27 @@ resource "google_cloud_quotas_quota_preference" "gpu" {
 
   quota_config {
     preferred_value = tostring(each.value.cantidad)
+  }
+
+  depends_on = [google_project_service.api]
+}
+
+resource "google_cloud_quotas_quota_preference" "gpu_global" {
+  count = length(var.cuotas_gpu) > 0 ? 1 : 0
+
+  parent               = "projects/${google_project.proyecto.project_id}"
+  name                 = "compute_googleapis_com-gpus-all-regions"
+  service              = "compute.googleapis.com"
+  quota_id             = "GPUS-ALL-REGIONS-per-project"
+  contact_email        = var.contacto_cuotas
+  justification        = "Total de GPU bajo demanda del sandbox definido en su archivo de equipo"
+  ignore_safety_checks = "QUOTA_DECREASE_PERCENTAGE_TOO_HIGH"
+
+  # Cuota global: sin dimensiones
+  dimensions = {}
+
+  quota_config {
+    preferred_value = tostring(local.total_gpu_demanda)
   }
 
   depends_on = [google_project_service.api]

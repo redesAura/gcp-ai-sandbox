@@ -27,6 +27,7 @@ mock_provider "google" {
 variables {
   prefijo_empresa    = "redesaura"
   proyecto_cuota     = "redesaura-seed"
+  contacto_cuotas    = "plataforma-cuotas@empresa.com"
   carpeta_equipos    = "folders/666666666666"
   billing_account    = "0123AB-4567CD-89EF01"
   directorio_equipos = "tests/equipos/completo"
@@ -132,8 +133,13 @@ run "apis_y_cuotas_segun_servicios" {
   }
 
   assert {
-    condition     = toset(keys(module.proyecto["alfa"].cuotas_gpu)) == toset(["nvidia-l4/demanda", "nvidia-l4/spot"])
-    error_message = "Las cuotas de GPU salen de gpu_quota sin la llave tpu."
+    condition     = toset(keys(module.proyecto["alfa"].cuotas_gpu)) == toset(["nvidia-l4/demanda", "nvidia-l4/spot", "todas/demanda"])
+    error_message = "Las cuotas de GPU salen de gpu_quota sin la llave tpu, más la cuota global de GPU."
+  }
+
+  assert {
+    condition     = length(module.proyecto["beta"].cuotas_gpu) == 0
+    error_message = "Un equipo sin gpu_quota no pide cuotas."
   }
 }
 

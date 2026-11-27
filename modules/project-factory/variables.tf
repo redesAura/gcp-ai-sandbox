@@ -142,12 +142,17 @@ variable "cuotas_gpu" {
 }
 
 variable "contacto_cuotas" {
-  description = "Correo de contacto para Google si una cuota pedida supera la actual; null si no se piden aumentos"
+  description = "Correo de contacto que Cloud Quotas exige para pedir aumentos; obligatorio si cuotas_gpu no está vacío"
   type        = string
   default     = null
 
   validation {
     condition     = var.contacto_cuotas == null || can(regex("^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$", var.contacto_cuotas))
     error_message = "contacto_cuotas debe ser un correo válido."
+  }
+
+  validation {
+    condition     = length(var.cuotas_gpu) == 0 || var.contacto_cuotas != null
+    error_message = "contacto_cuotas es obligatorio cuando se pide cuotas_gpu."
   }
 }

@@ -21,7 +21,7 @@ Para que esos agentes existan antes del permiso, conviene incluir sus servicios 
 
 ## Cuotas de GPU
 
-`cuotas_gpu` fija el máximo de GPU por familia en `region` con `google_cloud_quotas_quota_preference` (servicio `compute.googleapis.com`, dimensiones `region` y `gpu_family`). Cada familia crea dos preferencias: `GPUS-PER-GPU-FAMILY-per-project-region` para GPU bajo demanda y `PREEMPTIBLE-GPUS-PER-GPU-FAMILY-per-project-region` para Spot, porque las VM Spot consumen esa cuota aparte. Requiere `compute.googleapis.com` y `cloudquotas.googleapis.com` en `apis`.
+`cuotas_gpu` fija el máximo de GPU por familia en `region` con `google_cloud_quotas_quota_preference` (servicio `compute.googleapis.com`, dimensiones `region` y `gpu_family`). Cada familia crea dos preferencias: `GPUS-PER-GPU-FAMILY-per-project-region` para GPU bajo demanda y `PREEMPTIBLE-GPUS-PER-GPU-FAMILY-per-project-region` para Spot, porque las VM Spot consumen esa cuota aparte. Requiere `compute.googleapis.com` y `cloudquotas.googleapis.com` en `apis`. Además crea una preferencia `GPUS-ALL-REGIONS-per-project` (cuota global, sin dimensiones) igual a la suma de las GPU bajo demanda, porque en proyectos nuevos suele ser 0 y bloquearía cualquier GPU. Cloud Quotas exige un correo de contacto para pedir aumentos, así que `contacto_cuotas` es obligatorio cuando `cuotas_gpu` no está vacío.
 
 Familias válidas: `nvidia-l4`, `nvidia-t4`, `nvidia-a100`, `nvidia-a100-80gb`, `nvidia-h100`, `nvidia-h100-mega`. Los topes sin aprobación (4 L4, 1 A100; H100 y TPU solo con solicitud) los revisa la política de conftest sobre el archivo del equipo, no este módulo. Las cuotas de TPU y las de GPU de Vertex AI son de otros servicios y no se manejan aquí.
 
@@ -41,7 +41,7 @@ Familias válidas: `nvidia-l4`, `nvidia-t4`, `nvidia-a100`, `nvidia-a100-80gb`, 
 | `politica_borrado` | `PREVENT` (por defecto), `DELETE` o `ABANDON` |
 | `region` | Región de las cuotas de GPU: `us-central1` (por defecto) o `us-east4` |
 | `cuotas_gpu` | Familia => máximo de GPU, como `{ nvidia-l4 = 4, nvidia-a100 = 1 }` |
-| `contacto_cuotas` | Correo para Google si una cuota supera la actual; por defecto `null` |
+| `contacto_cuotas` | Correo de contacto de Cloud Quotas; obligatorio con `cuotas_gpu`, por defecto `null` |
 
 ## Salidas
 
@@ -50,7 +50,7 @@ Familias válidas: `nvidia-l4`, `nvidia-t4`, `nvidia-a100`, `nvidia-a100-80gb`, 
 | `project_id` | ID del proyecto |
 | `numero` | Número del proyecto |
 | `agentes` | Servicio => correo de su agente |
-| `cuotas_gpu` | `<familia>/<demanda\|spot>` => nombre de la preferencia de cuota |
+| `cuotas_gpu` | `<familia>/<demanda\|spot>` => nombre de la preferencia de cuota, más `todas/demanda` para la cuota global |
 
 ## Ejemplo
 

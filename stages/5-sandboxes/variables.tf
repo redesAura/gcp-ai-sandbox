@@ -46,6 +46,16 @@ variable "proyecto_cuota" {
   }
 }
 
+variable "contacto_cuotas" {
+  description = "Correo de plataforma que Cloud Quotas usa como contacto en las solicitudes de cuota de GPU de los sandboxes"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$", var.contacto_cuotas))
+    error_message = "contacto_cuotas debe ser un correo."
+  }
+}
+
 variable "carpeta_equipos" {
   description = "Carpeta equipos dentro de ai-sandbox, donde viven los proyectos de los sandboxes (salida carpetas[\"equipos\"] de 1-org), formato folders/<id>"
   type        = string

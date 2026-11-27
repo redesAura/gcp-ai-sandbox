@@ -16,7 +16,7 @@ Todo con `for_each` por nombre de equipo, así que cada dirección lleva `["<equ
 |---|---|
 | Proyecto | `<prefijo>-aisbx-<equipo>` en la carpeta `equipos` de `ai-sandbox`, con `deletion_policy = DELETE`, conectado a la Shared VPC de `net-hub` y con las etiquetas `team`, `owner` (parte local de `owner_group`), `cost_center`, `expires` y `managed_by` |
 | APIs | Siempre compute, iam, logging, monitoring, cloudquotas, aiplatform, modelarmor, storage y bigquery; notebooks con `workbench`, run con `agents` y tpu con cuota de TPU aprobada |
-| Cuotas de GPU | `gpu_quota` sin `tpu`, bajo demanda y Spot, en la región |
+| Cuotas de GPU | `gpu_quota` sin `tpu`, bajo demanda y Spot, en la región, más la cuota global `GPUS-ALL-REGIONS` con la suma bajo demanda; `contacto_cuotas` es el correo de plataforma que Cloud Quotas exige |
 | Subred | `<prefijo>-aisbx-<equipo>-snet-<región>` en la spoke: el `/22` número `subnet_index` de `bloque_sandboxes` (`cidrsubnet(bloque, 5, subnet_index)`), con Private Google Access y flow logs. Solo el proyecto del equipo es usuario de red de esa subred |
 | Firewall | Allow de su `/22` a su `/22` con prioridad 800, antes del deny entre sandboxes (900) de la spoke |
 | CMEK | `cryptoKeyEncrypterDecrypter` en las llaves de 2-security para los agentes de las APIs que el sandbox activa: storage, bigquery, compute (y notebooks con Workbench), aiplatform y run (con agents) |
@@ -89,6 +89,7 @@ Todas salen de otras etapas por variables; [`terraform.tfvars.example`](terrafor
 | `proyecto_host`, `red_spoke`, `bloque_sandboxes` | 3-networks |
 | `proyecto_ai_platform`, `lago_datos`, `repositorios`, `cost_guard` | 4-ai-platform |
 | `proyecto_cuota` | `proyecto_semilla` de 0-bootstrap. Solo los presupuestos usan un proveedor con `user_project_override` que cobra las llamadas a Billing Budgets a este proyecto; el resto de las llamadas, incluidas las preferencias de Cloud Quotas, van con el proveedor por defecto y se cobran al proyecto de la cuenta de la etapa (el semilla, donde 0-bootstrap activa `billingbudgets` y `cloudquotas` y le da `serviceusage.serviceUsageConsumer`) |
+| `contacto_cuotas` | Correo de plataforma para las solicitudes de cuota de GPU |
 | `default_sandbox_budget_usd`, `workbench_idle_minutes`, `prompt_log_retention_days` | Variables del reto (2000, 60, 90) |
 | `directorio_equipos` | `teams` por defecto; las pruebas apuntan a `tests/equipos/` |
 

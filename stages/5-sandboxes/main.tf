@@ -63,6 +63,7 @@ module "proyecto" {
   politica_borrado = "DELETE"
   region           = var.region
   cuotas_gpu       = { for f, n in each.value.gpu_quota : f => n if f != "tpu" }
+  contacto_cuotas  = var.contacto_cuotas
 
   proyecto_host = var.proyecto_host
   subredes      = { subred = google_compute_subnetwork.equipo[each.key].id }

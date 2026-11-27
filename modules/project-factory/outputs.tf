@@ -18,6 +18,9 @@ output "agentes" {
 }
 
 output "cuotas_gpu" {
-  description = "Familia/tipo (demanda o spot) => nombre de la preferencia de cuota de GPU"
-  value       = { for k, c in google_cloud_quotas_quota_preference.gpu : k => c.name }
+  description = "Familia/tipo (demanda o spot) => nombre de la preferencia de cuota de GPU; todas/demanda es la cuota global GPUS-ALL-REGIONS"
+  value = merge(
+    { for k, c in google_cloud_quotas_quota_preference.gpu : k => c.name },
+    { for c in google_cloud_quotas_quota_preference.gpu_global : "todas/demanda" => c.name },
+  )
 }
