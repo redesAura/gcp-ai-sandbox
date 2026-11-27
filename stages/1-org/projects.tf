@@ -2,6 +2,8 @@ locals {
   proyectos_common = {
     net-hub = [
       "compute.googleapis.com",
+      # GKE con Shared VPC necesita la API también en el proyecto host
+      "container.googleapis.com",
       "dns.googleapis.com",
       "networkconnectivity.googleapis.com",
       "servicenetworking.googleapis.com",
