@@ -90,6 +90,8 @@ jobs:
       CONFTEST_SHA256: 620f41640d63bbde1646a108ce2816ba54c980466ceebb7e754dda2d508e8cd5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: open-policy-agent/setup-opa@v2
         with:
@@ -110,7 +112,11 @@ jobs:
       - name: opa test
         run: opa test policies/ -v
 
+      # La fecha futura solo se exige a los archivos de equipo que cambian en el PR
       - name: conftest
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           shopt -s nullglob
           archivos=(stages/5-sandboxes/teams/*.yaml stages/5-sandboxes/teams/*.yml)
@@ -118,4 +124,8 @@ jobs:
             echo "No hay archivos de equipo"
             exit 0
           fi
-          conftest test --combine --policy policies --data policies/data.yaml "${archivos[@]}"
+          git diff --name-only --diff-filter=d "$BASE"..."$HEAD" -- 'stages/5-sandboxes/teams/*.yaml' 'stages/5-sandboxes/teams/*.yml' \
+            | jq -R . | jq -s '{changed_team_files: .}' > "$RUNNER_TEMP/cambios.json"
+          cat "$RUNNER_TEMP/cambios.json"
+          conftest test --combine --policy policies --data policies/data.yaml \
+            --data "$RUNNER_TEMP/cambios.json" "${archivos[@]}"
