@@ -12,8 +12,3 @@ output "cuenta_funcion" {
   description = "Correo de la cuenta de servicio de la función"
   value       = google_service_account.funcion.email
 }
-
-output "roles_carpeta" {
-  description = "Roles que la etapa debe dar a cuenta_funcion en la carpeta ai-sandbox para poder apagar recursos"
-  value       = local.roles_carpeta
-}

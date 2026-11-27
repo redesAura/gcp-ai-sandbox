@@ -158,18 +158,8 @@ run "solo_la_dispara_el_topico" {
   }
 }
 
-run "roles_para_la_carpeta" {
+run "compilacion_solo_escribe_logs" {
   command = plan
-
-  assert {
-    condition = toset(output.roles_carpeta) == toset([
-      "roles/compute.instanceAdmin.v1",
-      "roles/notebooks.admin",
-      "roles/container.clusterAdmin",
-      "roles/aiplatform.user",
-    ])
-    error_message = "La función necesita detener VM y Workbench, redimensionar node pools y retirar modelos."
-  }
 
   assert {
     condition     = google_project_iam_member.build.role == "roles/logging.logWriter" && google_project_iam_member.build.member == "serviceAccount:${google_service_account.build.email}"

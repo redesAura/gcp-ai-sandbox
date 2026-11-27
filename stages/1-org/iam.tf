@@ -104,6 +104,17 @@ locals {
     "aiplatform.endpoints.list",
     "aiplatform.endpoints.get",
     "aiplatform.endpoints.undeploy",
+    "tpu.locations.list",
+    "tpu.nodes.list",
+    "tpu.nodes.get",
+    "tpu.nodes.stop",
+    "tpu.operations.get",
+    "aiplatform.customJobs.list",
+    "aiplatform.customJobs.cancel",
+    "aiplatform.hyperparameterTuningJobs.list",
+    "aiplatform.hyperparameterTuningJobs.cancel",
+    "aiplatform.pipelineJobs.list",
+    "aiplatform.pipelineJobs.cancel",
     "resourcemanager.projects.get",
   ]
 
@@ -259,7 +270,7 @@ resource "google_organization_iam_custom_role" "apagado_cost_guard" {
   org_id      = var.org_id
   role_id     = "apagadoCostGuard"
   title       = "Apagado por costo"
-  description = "Detener VM y Workbench, escalar node pools a cero y retirar modelos de endpoints"
+  description = "Detener VM, TPU y Workbench, escalar node pools a cero, retirar modelos de endpoints y cancelar trabajos de Vertex AI"
   permissions = local.permisos_cost_guard
 }
 

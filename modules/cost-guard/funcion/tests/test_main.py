@@ -93,6 +93,60 @@ class EndpointsFalso:
         e.deployed_models = [m for m in e.deployed_models if m.id != deployed_model_id]
 
 
+class TpuFalso:
+    def __init__(self, zonas):
+        # zona => lista de nodos
+        self.zonas = zonas
+        self.stop_node = mock.Mock(side_effect=self._stop)
+
+    def list_locations(self, request):
+        assert request == {"name": f"projects/{PROYECTO}"}
+        return SimpleNamespace(locations=[SimpleNamespace(location_id=z) for z in self.zonas])
+
+    def list_nodes(self, parent):
+        return self.zonas[parent.split("/")[-1]]
+
+    def _stop(self, request):
+        for nodos in self.zonas.values():
+            for n in nodos:
+                if n.name == request["name"]:
+                    n.state = estado("STOPPED")
+
+
+class TrabajosFalso:
+    def __init__(self, custom, tuning):
+        self.custom = custom
+        self.tuning = tuning
+        self.cancel_custom_job = mock.Mock(side_effect=lambda name: self._cancelar(self.custom, name, "JOB_STATE_CANCELLED"))
+        self.cancel_hyperparameter_tuning_job = mock.Mock(side_effect=lambda name: self._cancelar(self.tuning, name, "JOB_STATE_CANCELLED"))
+
+    @staticmethod
+    def _cancelar(lista, name, final):
+        next(t for t in lista if t.name == name).state = estado(final)
+
+    def list_custom_jobs(self, parent):
+        return [t for t in self.custom if t.name.startswith(parent + "/")]
+
+    def list_hyperparameter_tuning_jobs(self, parent):
+        return [t for t in self.tuning if t.name.startswith(parent + "/")]
+
+
+class PipelinesFalso:
+    def __init__(self, pipelines):
+        self.pipelines = pipelines
+        self.cancel_pipeline_job = mock.Mock(side_effect=self._cancelar)
+
+    def _cancelar(self, name):
+        next(p for p in self.pipelines if p.name == name).state = estado("PIPELINE_STATE_CANCELLED")
+
+    def list_pipeline_jobs(self, parent):
+        return [p for p in self.pipelines if p.name.startswith(parent + "/")]
+
+
+def trabajo(region, tipo, numero, estado_trabajo):
+    return SimpleNamespace(name=f"projects/{PROYECTO}/locations/{region}/{tipo}/{numero}", state=estado(estado_trabajo))
+
+
 def vm(nombre, estado_vm="RUNNING", gpus=0, maquina="n1-standard-8", etiquetas=None, id_vm="1"):
     return SimpleNamespace(
         name=nombre,
@@ -153,7 +207,46 @@ def clientes(monkeypatch):
         "us-central1": EndpointsFalso([endpoint("us-central1", 1, ["m1", "m2"]), endpoint("us-central1", 2, [])]),
         "us-east4": EndpointsFalso([endpoint("us-east4", 3, ["m3"])]),
     }
-    return SimpleNamespace(compute=compute, workbench=workbench, gke=gke, endpoints=lambda r: endpoints[r], _endpoints=endpoints)
+    tpu = TpuFalso(
+        {
+            "us-central1-a": [
+                SimpleNamespace(name=f"projects/{PROYECTO}/locations/us-central1-a/nodes/tpu-v5e", state=estado("READY")),
+                SimpleNamespace(name=f"projects/{PROYECTO}/locations/us-central1-a/nodes/tpu-parada", state=estado("STOPPED")),
+            ],
+            "us-east4-a": [SimpleNamespace(name=f"projects/{PROYECTO}/locations/us-east4-a/nodes/tpu-este", state=estado("READY"))],
+            # Fuera de las regiones permitidas no se busca
+            "europe-west4-a": [SimpleNamespace(name=f"projects/{PROYECTO}/locations/europe-west4-a/nodes/tpu-eu", state=estado("READY"))],
+        }
+    )
+    trabajos = {
+        "us-central1": TrabajosFalso(
+            custom=[
+                trabajo("us-central1", "customJobs", 1, "JOB_STATE_RUNNING"),
+                trabajo("us-central1", "customJobs", 2, "JOB_STATE_SUCCEEDED"),
+                trabajo("us-central1", "customJobs", 3, "JOB_STATE_PENDING"),
+            ],
+            tuning=[trabajo("us-central1", "hyperparameterTuningJobs", 4, "JOB_STATE_RUNNING")],
+        ),
+        "us-east4": TrabajosFalso(custom=[trabajo("us-east4", "customJobs", 5, "JOB_STATE_CANCELLED")], tuning=[]),
+    }
+    pipelines = {
+        "us-central1": PipelinesFalso([trabajo("us-central1", "pipelineJobs", "p1", "PIPELINE_STATE_RUNNING")]),
+        "us-east4": PipelinesFalso(
+            [trabajo("us-east4", "pipelineJobs", "p2", "PIPELINE_STATE_QUEUED"), trabajo("us-east4", "pipelineJobs", "p3", "PIPELINE_STATE_FAILED")]
+        ),
+    }
+    return SimpleNamespace(
+        compute=compute,
+        workbench=workbench,
+        gke=gke,
+        tpu=tpu,
+        endpoints=lambda r: endpoints[r],
+        trabajos=lambda r: trabajos[r],
+        pipelines=lambda r: pipelines[r],
+        _endpoints=endpoints,
+        _trabajos=trabajos,
+        _pipelines=pipelines,
+    )
 
 
 def aviso(costo, presupuesto=3000.0, nombre=PROYECTO):
@@ -179,6 +272,15 @@ def total_llamadas(c):
         + c.gke.set_node_pool_autoscaling.call_count
         + c.gke.set_node_pool_size.call_count
         + sum(e.undeploy_model.call_count for e in c._endpoints.values())
+        + c.tpu.stop_node.call_count
+        + llamadas_cancelar(c)
+    )
+
+
+def llamadas_cancelar(c):
+    return (
+        sum(t.cancel_custom_job.call_count + t.cancel_hyperparameter_tuning_job.call_count for t in c._trabajos.values())
+        + sum(p.cancel_pipeline_job.call_count for p in c._pipelines.values())
     )
 
 
@@ -217,6 +319,26 @@ def test_al_100_o_mas_apaga_todo(clientes, costo):
     clientes._endpoints["us-east4"].undeploy_model.assert_called_once()
 
 
+def test_al_100_detiene_tpus_en_las_regiones_permitidas(clientes):
+    resultado = main.procesar(aviso(3000.0), clientes, sin_dormir)
+
+    detenidas = {c.kwargs["request"]["name"].split("/")[-1] for c in clientes.tpu.stop_node.call_args_list}
+    assert detenidas == {"tpu-v5e", "tpu-este"}
+    assert f"tpu detenida: projects/{PROYECTO}/locations/us-central1-a/nodes/tpu-v5e" in resultado["acciones"]
+
+
+def test_al_100_cancela_trabajos_de_vertex_en_curso(clientes):
+    main.procesar(aviso(3000.0), clientes, sin_dormir)
+
+    usc1 = clientes._trabajos["us-central1"]
+    assert [c.kwargs["name"].split("/")[-1] for c in usc1.cancel_custom_job.call_args_list] == ["1", "3"]
+    usc1.cancel_hyperparameter_tuning_job.assert_called_once_with(name=f"projects/{PROYECTO}/locations/us-central1/hyperparameterTuningJobs/4")
+    assert clientes._trabajos["us-east4"].cancel_custom_job.call_count == 0
+
+    clientes._pipelines["us-central1"].cancel_pipeline_job.assert_called_once_with(name=f"projects/{PROYECTO}/locations/us-central1/pipelineJobs/p1")
+    clientes._pipelines["us-east4"].cancel_pipeline_job.assert_called_once_with(name=f"projects/{PROYECTO}/locations/us-east4/pipelineJobs/p2")
+
+
 def test_nombre_con_prefijo_usa_el_ultimo_token(clientes):
     resultado = main.procesar(aviso(3100.0, nombre=f"Presupuesto {PROYECTO}"), clientes, sin_dormir)
 
@@ -229,10 +351,19 @@ def test_es_idempotente(clientes):
         m.reset_mock()
     for e in clientes._endpoints.values():
         e.undeploy_model.reset_mock()
+    clientes.tpu.stop_node.reset_mock()
+    for t in clientes._trabajos.values():
+        t.cancel_custom_job.reset_mock()
+        t.cancel_hyperparameter_tuning_job.reset_mock()
+    for p in clientes._pipelines.values():
+        p.cancel_pipeline_job.reset_mock()
 
     resultado = main.procesar(aviso(3400.0), clientes, sin_dormir)
 
     assert resultado["accion"] == "apagado"
+    assert resultado["errores"] == []
+    assert clientes.tpu.stop_node.call_count == 0
+    assert llamadas_cancelar(clientes) == 0
     assert clientes.compute.stop.call_count == 0
     assert clientes.workbench.stop_instance.call_count == 0
     assert clientes.gke.set_node_pool_autoscaling.call_count == 0
@@ -249,6 +380,17 @@ def test_un_paso_que_falla_no_detiene_los_demas(clientes):
     assert resultado["errores"] and resultado["errores"][0].startswith("workbench:")
     assert clientes.compute.stop.call_count == 3
     assert clientes._endpoints["us-east4"].undeploy_model.call_count == 1
+    assert clientes.tpu.stop_node.call_count == 2
+    assert llamadas_cancelar(clientes) == 5
+
+
+def test_tpu_que_falla_no_impide_cancelar_trabajos(clientes):
+    clientes.tpu.list_locations = mock.Mock(side_effect=RuntimeError("tpu.googleapis.com no activada"))
+
+    resultado = main.procesar(aviso(3000.0), clientes, sin_dormir)
+
+    assert [e.split(":")[0] for e in resultado["errores"]] == ["tpu"]
+    assert llamadas_cancelar(clientes) == 5
 
 
 def test_espera_a_que_termine_la_operacion_de_gke(clientes):

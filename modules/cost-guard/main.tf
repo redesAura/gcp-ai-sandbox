@@ -1,12 +1,4 @@
 locals {
-  # Roles que la etapa debe dar a la cuenta de la función en la carpeta ai-sandbox
-  roles_carpeta = [
-    "roles/compute.instanceAdmin.v1",
-    "roles/notebooks.admin",
-    "roles/container.clusterAdmin",
-    "roles/aiplatform.user",
-  ]
-
   miembro_funcion = "serviceAccount:${google_service_account.funcion.email}"
   miembro_build   = "serviceAccount:${google_service_account.build.email}"
 }
@@ -123,7 +115,7 @@ resource "google_cloudfunctions2_function" "apagado" {
   name         = "${var.nombre}-apagado"
   project      = var.proyecto
   location     = var.region
-  description  = "Detiene GPU, Workbench y endpoints de un sandbox con el presupuesto agotado o una GPU ociosa"
+  description  = "Detiene GPU, TPU, Workbench, endpoints y trabajos de Vertex AI de un sandbox con el presupuesto agotado o una GPU ociosa"
   kms_key_name = var.llave_artifactregistry
   labels       = var.etiquetas
 

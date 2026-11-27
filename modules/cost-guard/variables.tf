@@ -55,7 +55,7 @@ variable "llave_artifactregistry" {
 }
 
 variable "regiones_vertex" {
-  description = "Regiones donde la función busca endpoints de Vertex AI para retirar sus modelos"
+  description = "Regiones donde la función busca endpoints y trabajos de Vertex AI y TPU VM (en sus zonas)"
   type        = list(string)
   default     = ["us-central1", "us-east4"]
 

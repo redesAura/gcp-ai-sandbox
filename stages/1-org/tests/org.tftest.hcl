@@ -464,9 +464,13 @@ run "cost_guard_apaga_recursos_en_ai_sandbox" {
       "notebooks.instances.list", "notebooks.instances.get", "notebooks.instances.stop",
       "container.clusters.list", "container.clusters.get", "container.clusters.update", "container.operations.get",
       "aiplatform.endpoints.list", "aiplatform.endpoints.get", "aiplatform.endpoints.undeploy",
+      "tpu.locations.list", "tpu.nodes.list", "tpu.nodes.get", "tpu.nodes.stop", "tpu.operations.get",
+      "aiplatform.customJobs.list", "aiplatform.customJobs.cancel",
+      "aiplatform.hyperparameterTuningJobs.list", "aiplatform.hyperparameterTuningJobs.cancel",
+      "aiplatform.pipelineJobs.list", "aiplatform.pipelineJobs.cancel",
       "resourcemanager.projects.get",
     ])
-    error_message = "El rol de apagado solo debe listar, leer y detener; nada de borrar ni crear."
+    error_message = "El rol de apagado solo debe listar, leer, detener y cancelar; nada de borrar ni crear."
   }
 
   assert {

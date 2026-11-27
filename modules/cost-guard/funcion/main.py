@@ -1,5 +1,5 @@
-"""Apaga GPU, Workbench y endpoints de un sandbox cuando su presupuesto llega al 100 %
-o cuando una alerta de Cloud Monitoring avisa de una GPU ociosa."""
+"""Apaga GPU, TPU, Workbench, endpoints y trabajos de Vertex AI de un sandbox cuando su
+presupuesto llega al 100 % o cuando una alerta de Cloud Monitoring avisa de una GPU ociosa."""
 
 import base64
 import json
@@ -15,6 +15,8 @@ PREFIJOS_MAQUINA_GPU = ("a2-", "a3-", "a4-", "g2-", "g4-")
 # Nodos de GKE: los maneja su grupo de instancias, se apagan bajando el node pool a cero
 ETIQUETAS_NODO_GKE = ("goog-gke-node", "goog-k8s-cluster-name")
 ESTADOS_WORKBENCH_ENCENDIDO = ("ACTIVE", "STARTING", "PROVISIONING", "INITIALIZING")
+ESTADOS_TRABAJO_ACTIVO = ("JOB_STATE_QUEUED", "JOB_STATE_PENDING", "JOB_STATE_RUNNING")
+ESTADOS_PIPELINE_ACTIVO = ("PIPELINE_STATE_QUEUED", "PIPELINE_STATE_PENDING", "PIPELINE_STATE_RUNNING")
 
 
 def registrar(severidad, mensaje, **campos):
@@ -60,13 +62,28 @@ class Clientes:
 
         return self._obtener("gke", container_v1.ClusterManagerClient)
 
-    def endpoints(self, region):
+    @property
+    def tpu(self):
+        from google.cloud import tpu_v2
+
+        return self._obtener("tpu", tpu_v2.TpuClient)
+
+    def _vertex(self, servicio, region):
         from google.cloud import aiplatform_v1
 
         return self._obtener(
-            f"endpoints/{region}",
-            lambda: aiplatform_v1.EndpointServiceClient(client_options={"api_endpoint": f"{region}-aiplatform.googleapis.com"}),
+            f"{servicio}/{region}",
+            lambda: getattr(aiplatform_v1, servicio)(client_options={"api_endpoint": f"{region}-aiplatform.googleapis.com"}),
         )
+
+    def endpoints(self, region):
+        return self._vertex("EndpointServiceClient", region)
+
+    def trabajos(self, region):
+        return self._vertex("JobServiceClient", region)
+
+    def pipelines(self, region):
+        return self._vertex("PipelineServiceClient", region)
 
 
 def leer_mensaje(cloud_event):
@@ -165,12 +182,56 @@ def retirar_modelos(clientes, proyecto):
     return acciones
 
 
+def nombre_estado(estado):
+    return getattr(estado, "name", str(estado))
+
+
+def detener_tpus(clientes, proyecto):
+    """Detiene las TPU VM encendidas en las zonas de las regiones permitidas."""
+    acciones = []
+    regiones = regiones_vertex()
+    ubicaciones = clientes.tpu.list_locations(request={"name": f"projects/{proyecto}"}).locations
+    for ubicacion in ubicaciones:
+        zona = ubicacion.location_id
+        if not any(zona.startswith(f"{region}-") for region in regiones):
+            continue
+        for nodo in clientes.tpu.list_nodes(parent=f"projects/{proyecto}/locations/{zona}"):
+            if nombre_estado(nodo.state) != "READY":
+                continue
+            clientes.tpu.stop_node(request={"name": nodo.name})
+            acciones.append(f"tpu detenida: {nodo.name}")
+    return acciones
+
+
+def cancelar_trabajos_vertex(clientes, proyecto):
+    """Cancela los trabajos de entrenamiento, ajuste de hiperparámetros y pipelines en curso."""
+    acciones = []
+    for region in regiones_vertex():
+        padre = f"projects/{proyecto}/locations/{region}"
+        trabajos = clientes.trabajos(region)
+        pipelines = clientes.pipelines(region)
+        tipos = [
+            ("custom job", trabajos.list_custom_jobs, trabajos.cancel_custom_job, ESTADOS_TRABAJO_ACTIVO),
+            ("tuning job", trabajos.list_hyperparameter_tuning_jobs, trabajos.cancel_hyperparameter_tuning_job, ESTADOS_TRABAJO_ACTIVO),
+            ("pipeline", pipelines.list_pipeline_jobs, pipelines.cancel_pipeline_job, ESTADOS_PIPELINE_ACTIVO),
+        ]
+        for tipo, listar, cancelar, activos in tipos:
+            for trabajo in listar(parent=padre):
+                if nombre_estado(trabajo.state) not in activos:
+                    continue
+                cancelar(name=trabajo.name)
+                acciones.append(f"{tipo} cancelado: {trabajo.name}")
+    return acciones
+
+
 def apagar_proyecto(clientes, proyecto, dormir=time.sleep):
     pasos = {
         "vms_gpu": lambda: detener_vms_gpu(clientes, proyecto),
+        "tpu": lambda: detener_tpus(clientes, proyecto),
         "workbench": lambda: detener_workbench(clientes, proyecto),
         "gke": lambda: escalar_gke_a_cero(clientes, proyecto, dormir),
         "endpoints": lambda: retirar_modelos(clientes, proyecto),
+        "trabajos_vertex": lambda: cancelar_trabajos_vertex(clientes, proyecto),
     }
     acciones, errores = [], []
     for paso, ejecutar in pasos.items():
