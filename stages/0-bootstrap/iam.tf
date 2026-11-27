@@ -113,3 +113,16 @@ resource "google_storage_bucket_iam_member" "estado_plan" {
     expression = "resource.name == \"projects/_/buckets/${google_storage_bucket.estado.name}\" || resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.estado.name}/objects/${each.key}/\")"
   }
 }
+
+# 5-sandboxes usa la semilla como proyecto de cuota para las APIs de presupuestos y cuotas; el
+# plan también las lee
+resource "google_project_iam_member" "consumo_semilla" {
+  for_each = {
+    "5-sandboxes"      = google_service_account.etapa["5-sandboxes"].email
+    "plan-5-sandboxes" = google_service_account.plan["5-sandboxes"].email
+  }
+
+  project = google_project.seed.project_id
+  role    = "roles/serviceusage.serviceUsageConsumer"
+  member  = "serviceAccount:${each.value}"
+}

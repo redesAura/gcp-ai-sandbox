@@ -122,3 +122,17 @@ run "roles_de_5_sandboxes_en_la_organizacion" {
     error_message = "sa-5-sandboxes solo debe tener sus 4 roles de organización; crear y borrar proyectos lo da 1-org en la carpeta equipos."
   }
 }
+
+run "sandboxes_usa_la_semilla_como_proyecto_de_cuota" {
+  command = plan
+
+  assert {
+    condition     = contains(keys(google_project_service.apis), "billingbudgets.googleapis.com") && contains(keys(google_project_service.apis), "cloudquotas.googleapis.com")
+    error_message = "La semilla debe tener habilitadas las APIs de presupuestos y cuotas."
+  }
+
+  assert {
+    condition     = toset(keys(google_project_iam_member.consumo_semilla)) == toset(["5-sandboxes", "plan-5-sandboxes"]) && alltrue([for m in google_project_iam_member.consumo_semilla : m.role == "roles/serviceusage.serviceUsageConsumer" && m.project == "redesaura-seed"])
+    error_message = "La cuenta de apply y la de plan de 5-sandboxes deben poder usar la semilla como proyecto de cuota."
+  }
+}

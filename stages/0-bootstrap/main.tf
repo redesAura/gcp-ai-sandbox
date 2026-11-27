@@ -42,6 +42,9 @@ resource "google_project_service" "apis" {
     "logging.googleapis.com",
     "compute.googleapis.com",
     "modelarmor.googleapis.com",
+    # 5-sandboxes crea presupuestos y lee cuotas con este proyecto como proyecto de cuota
+    "billingbudgets.googleapis.com",
+    "cloudquotas.googleapis.com",
   ])
 
   project            = google_project.seed.project_id
