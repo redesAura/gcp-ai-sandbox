@@ -459,8 +459,8 @@ run "contrato_de_salidas" {
   }
 
   assert {
-    condition     = output.vertex.plantilla_model_armor != null && output.vertex.bucket_pipelines == "redesaura-mlops-pipelines"
-    error_message = "vertex debe incluir la plantilla de Model Armor y el bucket de pipelines."
+    condition     = output.vertex.plantilla_model_armor != null && output.vertex.bucket_pipelines == "redesaura-mlops-pipelines" && output.vertex.feature_store == null
+    error_message = "vertex debe incluir la plantilla de Model Armor y el bucket de pipelines, sin tienda de Feature Store (no admite CMEK)."
   }
 
   assert {

@@ -88,9 +88,13 @@ run "metadata_store_default_con_cmek" {
 run "feature_store_optimizado_y_privado" {
   command = plan
 
+  variables {
+    feature_store = true
+  }
+
   assert {
     condition     = length(google_vertex_ai_feature_online_store.tienda) == 1 && length(google_vertex_ai_feature_online_store.tienda[0].optimized) == 1
-    error_message = "Por defecto se crea una tienda en línea optimizada."
+    error_message = "Con feature_store = true se crea una tienda en línea optimizada."
   }
 
   assert {
@@ -104,16 +108,12 @@ run "feature_store_optimizado_y_privado" {
   }
 }
 
-run "sin_feature_store" {
+run "sin_feature_store_por_defecto" {
   command = plan
 
-  variables {
-    feature_store = false
-  }
-
   assert {
-    condition     = length(google_vertex_ai_feature_online_store.tienda) == 0 && output.feature_store == null
-    error_message = "Con feature_store = false no se crea la tienda."
+    condition     = length(google_vertex_ai_feature_online_store.tienda) == 0 && output.feature_store == null && output.adjunto_psc_feature_store == null
+    error_message = "Por defecto no se crea la tienda: no admite CMEK en el proveedor 6.50."
   }
 }
 

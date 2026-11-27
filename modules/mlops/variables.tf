@@ -37,9 +37,9 @@ variable "formatos" {
 }
 
 variable "feature_store" {
-  description = "Crea la tienda en línea de Vertex AI Feature Store"
+  description = "Crea la tienda en línea de Vertex AI Feature Store; apagada porque el proveedor 6.50 no le pone llave CMEK y la política de CMEK de ai-sandbox la rechaza"
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "proyectos_feature_store" {
