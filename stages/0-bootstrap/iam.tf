@@ -12,14 +12,13 @@ locals {
       "roles/resourcemanager.tagAdmin",
       "roles/resourcemanager.tagUser",
     ]
+    # Los roles que solo hacen falta en un proyecto de common los da 1-org sobre ese proyecto
     "2-security" = [
-      "roles/cloudkms.admin",
       "roles/accesscontextmanager.policyAdmin",
-      "roles/secretmanager.admin",
       "roles/compute.orgFirewallPolicyAdmin",
       "roles/compute.orgSecurityResourceAdmin",
     ]
-    "3-networks"    = ["roles/compute.xpnAdmin", "roles/compute.networkAdmin", "roles/compute.securityAdmin"]
+    "3-networks"    = ["roles/compute.xpnAdmin"]
     "4-ai-platform" = ["roles/resourcemanager.projectCreator", "roles/aiplatform.admin", "roles/container.admin"]
     "5-sandboxes"   = ["roles/resourcemanager.projectCreator", "roles/billing.user"]
   }
