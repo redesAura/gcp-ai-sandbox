@@ -1,0 +1,35 @@
+# policies
+
+Políticas como código para los archivos de equipo (`stages/5-sandboxes/teams/*.yaml`). Están escritas en Rego (sintaxis de OPA v1) y corren con Conftest en cada pull request, antes de cualquier plan. Si un archivo no cumple, el PR no pasa.
+
+- `sandbox.rego`: las reglas.
+- `data.yaml`: los límites y las listas. Para cambiar un límite se edita este archivo, no la política.
+- `sandbox_test.rego`: pruebas unitarias de cada regla, en el caso que pasa y en el que falla.
+
+## Qué se rechaza
+
+- Falta alguno de los campos obligatorios: `team`, `owner_group`, `expires`, `monthly_budget_usd`, `subnet_index`. También cualquier campo que no esté en `valid_keys` (atrapa errores como `expire:`).
+- `team` que no tenga de 2 a 13 caracteres `[a-z0-9-]`, o que no coincida con el nombre del archivo.
+- `owner_group` que no sea un correo.
+- `expires` que no sea una fecha `AAAA-MM-DD` o que no sea futura. La comparación usa `time.now_ns()`, o sea, el reloj del runner en el momento en que corre el pipeline: un archivo que pasó ayer puede fallar hoy si ya venció.
+- `monthly_budget_usd` que no sea un número mayor que 0, o que pase de `max_monthly_budget_usd` (10 000 USD, el tope que puede aprobar un líder de equipo; arriba de eso lo decide plataforma cambiando `data.yaml`).
+- `subnet_index` fuera de 0 a 31, o repetido en dos archivos.
+- Cuotas de acelerador sin `accelerator_approval`: más de 4 `nvidia-l4`, más de 1 `nvidia-a100`, o cualquier `nvidia-h100` o `tpu`. Con una aprobación (texto no vacío, por ejemplo el número de la solicitud de cuota) se permiten. Cualquier otro acelerador se rechaza.
+- Servicios fuera de la lista: `workbench`, `vertex-training`, `vertex-endpoints`, `vector-search`, `gke-gpu`, `agents`.
+- Rutas de `data_access` que no empiecen con `curated/` o que mencionen `raw`. Los sandboxes nunca leen la zona raw.
+- Perfiles de `groups` distintos de `cientifico_datos`, `ingeniero_ml` y `revisor`, o grupos que no sean correos.
+
+## Modelos permitidos
+
+El archivo de equipo no tiene un campo de modelos: qué modelos puede llamar un sandbox lo decide la política de organización `vertexai.allowedModels` que aplica `4-ai-platform` (módulo `vertex-models`) sobre la carpeta `ai-sandbox`, y se hace cumplir en tiempo de ejecución. Para que un equipo pueda declarar los que piensa usar, la política acepta un campo opcional `models`; si aparece, cada valor tiene que estar en `allowed_models` de `data.yaml`, que repite el valor por defecto de 4-ai-platform (`gemini`, `gemma`, `llama`). Si cambia esa lista en 4-ai-platform, hay que cambiarla aquí también.
+
+## Cómo correrlas
+
+Se usa el modo `--combine` para que la política vea todos los archivos juntos (así revisa que `subnet_index` no se repita y que `team` coincida con el nombre del archivo):
+
+```
+conftest test --combine --policy policies --data policies/data.yaml stages/5-sandboxes/teams/*.yaml
+opa test policies/
+```
+
+Probado con Conftest 0.56 y OPA 0.70.
