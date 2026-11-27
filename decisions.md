@@ -201,3 +201,33 @@ The policy that rejects past expiry dates only looks at team files changed in th
 The pipeline never applies 0-bootstrap
 
 0-bootstrap creates the pipeline's own accounts and state bucket, so it has to be applied by hand once. The pipeline applies 1-org to 5-sandboxes in order, only for stages whose files or modules changed.
+
+
+Team sandboxes live in their own subfolder
+
+Sandbox projects go in ai-sandbox/equipos instead of directly in ai-sandbox. The sandbox pipeline can only create and delete projects in that subfolder, so it can never delete ai-platform or ai-data. The budget shutdown function also only has its stop permissions there. Org policies and the firewall are inherited from ai-sandbox, so nothing else changes.
+
+
+The sandbox pipeline can hand out a few specific roles, nothing else
+
+A sandbox has to be created from one team file, so 5-sandboxes has to grant some access on shared things it doesn't own: the network a team's subnet lives in, the encryption keys, the shared image repositories, the curated bucket, the budget topic and the GPU cluster. Instead of admin roles on those, it gets small custom roles that can only read and set the IAM policy of that one resource, plus a condition saying which role it's allowed to grant there (networkUser on sandbox subnets, encrypter/decrypter on sandbox keys, reader on repositories, objectViewer on the curated bucket, publisher on the budget topic, cluster viewer on the shared GKE project). Two caveats we couldn't confirm without an account. First, the "which role it can grant" condition is documented for projects; on buckets, keys, topics, repositories and subnets Google might reject it or might not enforce it, in which case the per-resource scoping is the only limit. Second, the Shared VPC admin role 5-sandboxes needs at the org level very likely already lets it set IAM on any subnet; fully closing that would take an IAM deny policy.
+
+
+1-org runs a second time too
+
+The budget shutdown function's account is created in stage 4, but the permissions to stop things in team sandboxes are granted at the folder level, which only 1-org can do. So after stage 4, 1-org is applied again with that account, the same way 2-security is.
+
+
+The budget shutdown function only touches sandboxes
+
+Even with permissions only on the equipos folder, the function also refuses any project whose ID doesn't start with the sandbox prefix (<prefijo>-aisbx-). Anyone who can publish to the budget topic could otherwise send a fake "budget exhausted" message naming a project and get it shut down.
+
+
+Pull requests plan with read-only accounts
+
+Code in a pull request hasn't been reviewed yet, so it never runs with the accounts that change things. 0-bootstrap creates a read-only plan account per stage, which pull requests use (with no state lock, since they can't write the state). The accounts that apply changes can only be used from the main branch, which Workload Identity Federation checks. All third-party GitHub Actions are pinned to an exact commit, and Dependabot proposes updates.
+
+
+Prompt logs go away with their sandbox
+
+Each sandbox keeps its prompt and response logs for 90 days in its own dataset. When a sandbox expires and its project is deleted, those logs are deleted with it. The audit trail that matters (who did what, and data access on sensitive services) is in the organization log bucket for 400 days regardless, and teams get warnings 14 and 3 days before expiry if they want to export anything.
