@@ -33,11 +33,12 @@ La idea general es cerrar por defecto lo que suele salir mal en una organizació
 - Los buckets usan acceso uniforme y nunca pueden ser públicos.
 - Los contactos esenciales, y si se define `ids_cliente_permitidos`, cualquier identidad en IAM, tienen que ser del dominio de la empresa.
 
-La carpeta `ai-sandbox` tiene tres reglas extra, porque ahí es donde los equipos trabajan con datos:
+La carpeta `ai-sandbox` tiene cuatro reglas extra, porque ahí es donde los equipos trabajan con datos:
 
 - Vertex AI, BigQuery, Storage, discos, GKE, Workbench, Artifact Registry, Pub/Sub, Dataflow y Secret Manager solo aceptan recursos cifrados con CMEK. La lista (`servicios_cmek_obligatorio`) coincide con las llaves que crea `2-security`.
 - Esas llaves solo pueden venir de `redesaura-security`.
 - Los proyectos solo pueden conectarse a una Shared VPC de `common` o de `ai-sandbox`, nunca a una red de producción.
+- Solo se pueden usar los modelos de Model Garden de `allowed_models` (por defecto `gemini`, `gemma` y `llama`, más los de embeddings que usa Vector Search), con la política `vertexai.allowedModels` del módulo [`vertex-models`](../../modules/vertex-models). Agregar un modelo pide revisión de licencia y de seguridad.
 
 La lista completa de constraints está en [`org_policies.tf`](org_policies.tf).
 
@@ -91,7 +92,6 @@ Las pruebas usan `mock_provider`, así que corren sin credenciales.
 ## Cosas que no están aquí (a propósito)
 
 - **CMEK en `common`.** El bucket de logs, el dataset de facturación y el tópico de SCC se crean antes que las llaves de `2-security`, así que por ahora usan cifrado de Google. Se pueden migrar a CMEK después.
-- **Modelos permitidos de Model Garden.** `vertexai.allowedModels` lo maneja el módulo `vertex-models`, junto con su lista `allowed_models`.
 - **VPC Service Controls y firewall jerárquico.** El perímetro y la política de firewall jerárquica de `ai-sandbox` los crea `2-security`; `3-networks` solo administra las reglas de cada VPC.
 
 ## Salidas para otras etapas

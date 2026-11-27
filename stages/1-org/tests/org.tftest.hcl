@@ -1,4 +1,10 @@
 mock_provider "google" {
+  mock_resource "google_folder" {
+    defaults = {
+      name = "folders/111111111111"
+    }
+  }
+
   mock_resource "google_logging_organization_sink" {
     defaults = {
       writer_identity = "serviceAccount:o123456789012-000000@gcp-sa-logging.iam.gserviceaccount.com"
@@ -349,4 +355,42 @@ run "roles_de_4_ai_platform_fuera_de_la_organizacion" {
     condition     = length(google_tags_tag_key_iam_member.pipeline_sensibilidad) == 1
     error_message = "sa-4-ai-platform debe poder usar la tag sensibilidad."
   }
+}
+
+run "modelos_permitidos_en_ai_sandbox" {
+  command = plan
+
+  assert {
+    condition     = module.modelos_permitidos.politica == "${google_folder.ai_sandbox.name}/policies/vertexai.allowedModels"
+    error_message = "La política de modelos debe aplicarse sobre la carpeta ai-sandbox."
+  }
+
+  assert {
+    condition     = var.allowed_models == tolist(["gemini", "gemma", "llama"])
+    error_message = "Por defecto se permiten las familias gemini, gemma y llama."
+  }
+
+  assert {
+    condition = alltrue([for v in [
+      "publishers/google/models/gemini-2.5-flash:predict",
+      "publishers/google/models/gemma3:deploy",
+      "publishers/meta/models/llama3-3:deploy",
+    ] : contains(module.modelos_permitidos.valores_permitidos, v)])
+    error_message = "La política debe incluir modelos de gemini, gemma y llama."
+  }
+
+  assert {
+    condition     = length([for v in module.modelos_permitidos.valores_permitidos : v if startswith(v, "publishers/mistralai/")]) == 0
+    error_message = "mistral no está en las familias por defecto."
+  }
+}
+
+run "modelos_permitidos_vacio_falla" {
+  command = plan
+
+  variables {
+    allowed_models = []
+  }
+
+  expect_failures = [var.allowed_models]
 }

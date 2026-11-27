@@ -165,3 +165,10 @@ resource "google_org_policy_policy" "sandbox_llaves_de_security" {
     }
   }
 }
+
+module "modelos_permitidos" {
+  source = "../../modules/vertex-models"
+
+  padre              = google_folder.ai_sandbox.name
+  modelos_permitidos = var.allowed_models
+}

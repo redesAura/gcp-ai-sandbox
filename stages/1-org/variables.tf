@@ -160,3 +160,14 @@ variable "servicios_auditoria_datos" {
     "storage.googleapis.com",
   ]
 }
+
+variable "allowed_models" {
+  description = "Familias de modelos de Model Garden permitidas en ai-sandbox (gemini, gemma, llama, mistral) o valores publishers/<editor>/models/<modelo>:<acción>. Un modelo nuevo requiere revisión de licencia y de seguridad"
+  type        = list(string)
+  default     = ["gemini", "gemma", "llama"]
+
+  validation {
+    condition     = length(var.allowed_models) > 0
+    error_message = "allowed_models no puede estar vacía: la política bloquearía todos los modelos."
+  }
+}

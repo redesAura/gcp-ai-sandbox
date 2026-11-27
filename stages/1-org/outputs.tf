@@ -33,3 +33,7 @@ output "valores_tags" {
 output "roles_por_perfil" {
   value = local.roles_por_perfil
 }
+
+output "modelos_permitidos" {
+  value = module.modelos_permitidos.valores_permitidos
+}
