@@ -61,3 +61,18 @@ The tunnels read the pre-shared key from Secret Manager, and Terraform stores it
 Pipeline accounts only get org-wide roles when they really need them
 
 0-bootstrap gives each stage's service account its roles across the whole organization. That's fine for things that only exist at that level (folders, org policies, Shared VPC admin), but most roles only matter in one project. Those get granted on that project by the stage that creates it instead. For example, 1-org creates net-hub, so 1-org gives sa-3-networks its DNS, Network Connectivity Center and Service Networking roles on net-hub only. Later stages follow the same rule.
+
+
+The sandbox firewall is attached to the common folder too
+
+The firewall policy that only lets sandboxes reach approved package and model sites was first attached only to the ai-sandbox folder. That never applied to anything: sandbox machines use networks owned by net-hub, and with Shared VPC Google applies the folder policies of the project that owns the network, which is net-hub in the common folder. So the policy now lives at the organization level and is attached to both folders. The hub VPC has no machines, and the traffic it does carry (VPN and DNS to on-prem) uses internal ranges that the policy hands over to the VPC firewall.
+
+
+Detailed audit logs only for services that hold sensitive data
+
+Admin activity is logged for every service. Data reads and writes are only logged for Vertex AI, BigQuery, Cloud Storage, KMS and Secret Manager. Logging every read of every service across the whole org would make logs one of the biggest costs of the platform, and the PDF says cost is the main risk.
+
+
+Billing account permissions assume the billing account belongs to the organization
+
+0-bootstrap gives the pipeline accounts billing.user at the organization level. That only works if the billing account is owned by the organization. If it isn't, that role has to be granted directly on the billing account instead.
