@@ -31,7 +31,7 @@ Un servicio personalizado con un SLO de `objetivo_slo` (99.5 %) por mes calendar
 
 ## Vista de costos
 
-Crea el dataset `<nombre>_costos` (CMEK) con la vista `costo_por_equipo` sobre la exportación estándar de facturación del dataset de `1-org`. Agrupa por mes, equipo (etiqueta `team` del proyecto), proyecto, servicio, SKU, tipo de acelerador (`l4`, `a100`, `h100`, `tpu`...), modelo (Gemini, Gemma, Llama, Mistral, Claude, según el SKU) y moneda, con costo, créditos y costo neto. Es la fuente del tablero de costos en Looker Studio o en la consola de BigQuery.
+Crea el dataset `<nombre>_costos` (CMEK) con la vista `costo_por_equipo` sobre la exportación estándar de facturación del dataset de `1-org`. Agrupa por mes, equipo (etiqueta `team` del proyecto), proyecto, servicio, SKU, tipo de acelerador (`l4`, `a100`, `h100`, `tpu`...), modelo (Gemini, Gemma, Llama o Mistral, según el SKU) y moneda, con costo, créditos y costo neto. Es la fuente del tablero de costos en Looker Studio o en la consola de BigQuery.
 
 La tabla la crea Google al activar la exportación y se llama `gcp_billing_export_v1_<cuenta con guiones bajos>`; `tabla_facturacion` permite usar otra (por ejemplo la detallada, `gcp_billing_export_resource_v1_...`). El dataset de costos debe estar en la misma región que el de facturación, y quien consulte la vista necesita leer el dataset de facturación (`1-org` ya se lo da al grupo de facturación).
 

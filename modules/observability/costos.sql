@@ -8,7 +8,7 @@ SELECT
     WHEN REGEXP_CONTAINS(LOWER(sku.description), r'\btpu') THEN 'tpu'
     ELSE REGEXP_EXTRACT(LOWER(sku.description), r'nvidia (?:tesla )?([a-z][0-9]+[a-z0-9]*)')
   END AS acelerador,
-  REGEXP_EXTRACT(LOWER(sku.description), r'(gemini [0-9.]+ [a-z-]+|gemma|llama|mistral|claude)') AS modelo,
+  REGEXP_EXTRACT(LOWER(sku.description), r'(gemini [0-9.]+ [a-z-]+|gemma|llama|mistral)') AS modelo,
   currency AS moneda,
   SUM(cost) AS costo,
   SUM(IFNULL((SELECT SUM(c.amount) FROM UNNEST(credits) AS c), 0)) AS creditos,
