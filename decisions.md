@@ -10,7 +10,7 @@ Every stage gets what it needs from earlier stages as input variables, and each 
 
 Both VPCs live in the net-hub project
 
-The PDF wants a hub-and-spoke Shared VPC but only lists three projects in the common folder: net-hub, logging and security. The ai-platform project could host the spoke, but it's created in stage 4, after networks. So net-hub hosts both the hub VPC (on-prem connectivity, DNS, NAT, the Private Service Connect endpoint) and the spoke VPC where AI workloads run. They're still two separate networks joined through Network Connectivity Center, and every project in ai-sandbox attaches to net-hub as a Shared VPC service project.
+The PDF wants a hub-and-spoke Shared VPC but only lists three projects in the common folder: net-hub, logging and security. The ai-platform project could host the spoke, but it's created in stage 4, after networks. So net-hub hosts both the hub VPC (on-prem connectivity and DNS) and the spoke VPC where AI workloads run, which also gets Cloud NAT since that's where the traffic starts. They're still two separate networks joined through Network Connectivity Center, and every project in ai-sandbox attaches to net-hub as a Shared VPC service project.
 
 
 Networks got rewritten
@@ -36,3 +36,23 @@ It's the example from the PDF plus a few fields we needed: subnet_index for the 
 The budget is required in the team file
 
 The PDF says the pipeline rejects sandboxes without a budget, but it also lists a default_sandbox_budget_usd variable of 2000. The policy check wins, so monthly_budget_usd has to be in the file. The Terraform variable stays only as a fallback so a plan never breaks if someone skips the check.
+
+
+The Private Service Connect endpoint for Google APIs is in the spoke
+
+The plan was one endpoint in the hub, shared with the spoke through Network Connectivity Center. Sharing endpoints for global Google APIs that way is still a preview feature that Terraform's provider doesn't support yet, so the endpoint (10.255.255.10, pointed at the VPC Service Controls bundle) lives in the spoke, next to the workloads. The hub and on-prem can't reach it, so they get their own copy of the googleapis.com DNS zones that points to the restricted.googleapis.com range instead.
+
+
+Sandboxes can't reach each other or the data subnet
+
+The spoke firewall blocks traffic from the sandbox block to other sandboxes and to the data subnet. Sandboxes still reach the platform subnet, because that's where the shared GPU cluster and the model endpoints live, and they still reach Private Service Access for Vector Search. Data only gets to sandboxes through Google APIs, never over the network. 5-sandboxes adds one allow rule per team so machines inside the same sandbox can talk to each other.
+
+
+On-prem doesn't get routes to the sandboxes
+
+The VPN tells on-prem about the platform and data subnets and Google's API ranges, but not about the sandbox block. On-prem data sources are something the platform pulls from, and nobody on-prem needs to open connections into a team's sandbox.
+
+
+The VPN key ends up in Terraform state
+
+The tunnels read the pre-shared key from Secret Manager, and Terraform stores it in state. Terraform 1.9 doesn't have ephemeral values, which is what would avoid that. The state bucket is private and encrypted with our own key, so we're living with it. The VPN stays off until we know the on-prem gateway IPs anyway.
