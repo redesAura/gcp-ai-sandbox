@@ -91,6 +91,22 @@ test_expires_format_rejected if {
 
 test_expires_in_past_rejected if denied(with_fields({"expires": "2026-11-01"}), "fecha futura")
 
+test_expired_file_outside_pr_ignored if {
+	expired := object.union(base, {"expires": "2026-11-01"})
+	result := main.deny with input as [{"path": path, "contents": expired}]
+		with time.now_ns as now
+		with data.changed_team_files as ["stages/5-sandboxes/teams/ventas.yaml"]
+	count(result) == 0
+}
+
+test_expired_file_in_pr_rejected if {
+	expired := object.union(base, {"expires": "2026-11-01"})
+	some m in main.deny with input as [{"path": path, "contents": expired}]
+		with time.now_ns as now
+		with data.changed_team_files as [path]
+	contains(m, "fecha futura")
+}
+
 test_expires_today_rejected if denied(with_fields({"expires": "2026-11-27"}), "fecha futura")
 
 test_expires_tomorrow_allowed if allowed(with_fields({"expires": "2026-11-28"}))

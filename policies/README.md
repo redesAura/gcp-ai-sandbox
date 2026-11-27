@@ -11,7 +11,7 @@ Políticas como código para los archivos de equipo (`stages/5-sandboxes/teams/*
 - Falta alguno de los campos obligatorios: `team`, `owner_group`, `expires`, `monthly_budget_usd`, `subnet_index`. También cualquier campo que no esté en `valid_keys` (atrapa errores como `expire:`).
 - `team` que no tenga de 2 a 13 caracteres `[a-z0-9-]`, o que no coincida con el nombre del archivo.
 - `owner_group` que no sea un correo.
-- `expires` que no sea una fecha `AAAA-MM-DD` o que no sea futura. La comparación usa `time.now_ns()`, o sea, el reloj del runner en el momento en que corre el pipeline: un archivo que pasó ayer puede fallar hoy si ya venció.
+- `expires` que no sea una fecha `AAAA-MM-DD` o que no sea futura. La comparación usa `time.now_ns()`, o sea, el reloj del runner en el momento en que corre el pipeline: un archivo que pasó ayer puede fallar hoy si ya venció. En el CI esta regla solo se aplica a los archivos que cambian en el PR (se pasan en `data.changed_team_files`); así un sandbox vencido que espera su PR de borrado no bloquea los PR de otros equipos. Sin ese dato, como al correrla en local, se revisan todos.
 - `monthly_budget_usd` que no sea un número mayor que 0, o que pase de `max_monthly_budget_usd` (10 000 USD, el tope que puede aprobar un líder de equipo; arriba de eso lo decide plataforma cambiando `data.yaml`).
 - `subnet_index` fuera de 0 a 31, o repetido en dos archivos.
 - Cuotas de acelerador sin `accelerator_approval`: más de 4 `nvidia-l4`, más de 1 `nvidia-a100`, o cualquier `nvidia-h100` o `tpu`. Con una aprobación (texto no vacío, por ejemplo el número de la solicitud de cuota) se permiten. Cualquier otro acelerador se rechaza.
@@ -31,5 +31,7 @@ Se usa el modo `--combine` para que la política vea todos los archivos juntos (
 conftest test --combine --policy policies --data policies/data.yaml stages/5-sandboxes/teams/*.yaml
 opa test policies/
 ```
+
+Para imitar al CI y exigir la fecha futura solo a algunos archivos, se agrega `--data` con un JSON como `{"changed_team_files": ["stages/5-sandboxes/teams/analitica.yaml"]}`.
 
 Probado con Conftest 0.56 y OPA 0.70.

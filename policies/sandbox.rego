@@ -1,7 +1,9 @@
 # Política de archivos de equipo (stages/5-sandboxes/teams/*.yaml).
 # Se ejecuta con `conftest test --combine`: input es una lista de { path, contents }.
 # La fecha de expiración se compara con time.now_ns(), es decir, con el reloj del momento
-# en que corre el pipeline.
+# en que corre el pipeline. Si se pasa data.changed_team_files (lo hace el CI), esa revisión
+# solo aplica a los archivos del PR, para que un sandbox vencido que espera su borrado no
+# bloquee los PR de otros equipos.
 package main
 
 import rego.v1
@@ -27,6 +29,10 @@ valid_date(e) if {
 	regex.match(`^\d{4}-\d{2}-\d{2}`, e)
 	time.parse_ns("2006-01-02", substring(e, 0, 10))
 }
+
+expiry_checked(_) if not data.changed_team_files
+
+expiry_checked(path) if path in data.changed_team_files
 
 date_ns(e) := time.parse_ns("2006-01-02", substring(e, 0, 10))
 
@@ -97,6 +103,7 @@ deny contains msg if {
 deny contains msg if {
 	some f in teams
 	valid_date(f.contents.expires)
+	expiry_checked(f.path)
 	date_ns(f.contents.expires) <= time.now_ns()
 	msg := sprintf("%s: expires (%s) debe ser una fecha futura", [f.path, f.contents.expires])
 }
