@@ -141,3 +141,8 @@ The prompt and response log table is split by day and each day is deleted after 
 The Feature Store is reachable only through Private Service Connect
 
 It's the same rule as everything else in the sandbox: no public endpoints. It also can't use our own key, see the Vector Search entry above.
+
+
+The allowed models policy lives in 1-org
+
+The vertex-models module was first used from stage 4. That would have needed the stage 4 pipeline account to be an org policy admin, a role Google only grants for the whole organization, which would also let it change the key policies 1-org sets. So 1-org, which already owns every org policy, calls the module with the allowed_models list. Stage 4 only gets permission to manage the Model Armor floor setting on the ai-sandbox folder.
