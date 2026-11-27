@@ -11,8 +11,14 @@ variables {
   }
 
   proyectos_ia = {
-    ai-platform = "222222222222"
-    ai-data     = "333333333333"
+    ai-platform = {
+      numero    = "222222222222"
+      servicios = ["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub"]
+    }
+    ai-data = {
+      numero    = "333333333333"
+      servicios = ["storage", "bigquery"]
+    }
   }
 
   proyectos_perimetro_extra = {
@@ -69,6 +75,15 @@ run "agentes_de_ia_pueden_cifrar" {
 run "llave_de_cloud_run" {
   command = plan
 
+  variables {
+    proyectos_ia = {
+      ai-platform = {
+        numero    = "222222222222"
+        servicios = ["run"]
+      }
+    }
+  }
+
   assert {
     condition     = alltrue([for u in ["us-central1", "us-east4"] : contains(keys(module.kms.llaves[u]), "run")])
     error_message = "Debe existir la llave run en ambas regiones para los servicios de Cloud Run."
@@ -78,6 +93,45 @@ run "llave_de_cloud_run" {
     condition     = contains(local.encriptadores["run"], "serviceAccount:service-222222222222@serverless-robot-prod.iam.gserviceaccount.com")
     error_message = "El agente de Cloud Run debe poder usar la llave run."
   }
+}
+
+run "solo_agentes_de_servicios_activos" {
+  command = plan
+
+  assert {
+    condition     = length(local.encriptadores["run"]) == 0 && length(local.encriptadores["dataflow"]) == 0
+    error_message = "Ningún proyecto activa Cloud Run ni Dataflow; sus agentes no existen y no deben recibir permisos."
+  }
+
+  assert {
+    condition     = local.encriptadores["aiplatform"] == tolist(["serviceAccount:service-222222222222@gcp-sa-aiplatform.iam.gserviceaccount.com"])
+    error_message = "ai-data no activa Vertex AI; solo el agente de ai-platform debe usar la llave aiplatform."
+  }
+
+  assert {
+    condition     = alltrue([for m in local.encriptadores["compute"] : !strcontains(m, "333333333333")])
+    error_message = "ai-data no lista compute; sus agentes de cómputo, GKE y Notebooks no deben recibir permisos."
+  }
+
+  assert {
+    condition     = length(local.encriptadores["compute"]) == 3
+    error_message = "ai-platform debe dar la llave compute a los agentes de Compute Engine, GKE y Notebooks."
+  }
+}
+
+run "servicio_desconocido_falla" {
+  command = plan
+
+  variables {
+    proyectos_ia = {
+      ai-data = {
+        numero    = "333333333333"
+        servicios = ["storage", "dlp"]
+      }
+    }
+  }
+
+  expect_failures = [var.proyectos_ia]
 }
 
 run "agente_de_secret_manager_se_crea" {

@@ -7,7 +7,8 @@ locals {
     managed_by  = "terraform"
   }
 
-  # Agentes de servicio que cifran con CMEK en cada proyecto de IA; %s es el número de proyecto
+  # Agentes de servicio que cifran con CMEK en cada proyecto de IA; %s es el número de proyecto.
+  # Un proyecto con compute en servicios debe tener activas container y notebooks
   agentes = {
     storage          = ["service-%s@gs-project-accounts.iam.gserviceaccount.com"]
     bigquery         = ["bq-%s@bigquery-encryption.iam.gserviceaccount.com"]
@@ -23,9 +24,9 @@ locals {
 
   encriptadores_ia = {
     for llave, plantillas in local.agentes : llave => distinct(flatten([
-      for numero in values(var.proyectos_ia) : [
-        for plantilla in plantillas : "serviceAccount:${format(plantilla, numero)}"
-      ]
+      for p in values(var.proyectos_ia) : [
+        for plantilla in plantillas : "serviceAccount:${format(plantilla, p.numero)}"
+      ] if contains(p.servicios, llave)
     ]))
   }
 
@@ -41,7 +42,7 @@ locals {
 
   proyectos_perimetro = merge(
     { security = var.proyecto_seguridad.numero },
-    var.proyectos_ia,
+    { for nombre, p in var.proyectos_ia : nombre => p.numero },
     var.proyectos_perimetro_extra,
   )
 }

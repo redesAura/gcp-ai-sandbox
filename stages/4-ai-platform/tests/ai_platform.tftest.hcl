@@ -99,7 +99,7 @@ run "proyectos_y_subredes" {
   }
 
   assert {
-    condition     = contains(local.proyectos["ai-data"].identidades, "dlp.googleapis.com") && contains(local.proyectos["ai-platform"].identidades, "container.googleapis.com")
+    condition     = contains(local.identidades["ai-data"], "dlp.googleapis.com") && contains(local.identidades["ai-platform"], "container.googleapis.com")
     error_message = "Deben crearse los agentes de DLP y GKE para los permisos CMEK."
   }
 
@@ -230,6 +230,31 @@ run "pool_sin_spot_explicito_queda_spot" {
   }
 }
 
+run "servicios_cmek_coinciden_con_apis" {
+  command = plan
+
+  assert {
+    condition     = toset(local.servicios_cmek["ai-data"]) == toset(["storage", "bigquery"])
+    error_message = "ai-data solo activa Storage y BigQuery entre los servicios con CMEK; 2-security no debe dar permisos a agentes que no existen."
+  }
+
+  assert {
+    condition     = toset(local.servicios_cmek["ai-platform"]) == toset(["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub"])
+    error_message = "ai-platform debe listar los servicios con CMEK que activa."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for nombre, servicios in local.servicios_cmek : [
+        for llave in servicios : [
+          for api in local.apis_cmek[llave] : contains(local.proyectos[nombre].apis, api) && (contains(["storage.googleapis.com", "bigquery.googleapis.com", "compute.googleapis.com"], api) || contains(local.identidades[nombre], api))
+        ]
+      ]
+    ]))
+    error_message = "Cada servicio de servicios_cmek debe tener sus APIs activas y su agente creado antes de la segunda pasada de 2-security."
+  }
+}
+
 run "apis_de_servicios_de_ia" {
   command = plan
 
@@ -239,7 +264,7 @@ run "apis_de_servicios_de_ia" {
   }
 
   assert {
-    condition     = alltrue([for api in ["aiplatform.googleapis.com", "artifactregistry.googleapis.com"] : contains(local.proyectos["ai-platform"].identidades, api)])
+    condition     = alltrue([for api in ["aiplatform.googleapis.com", "artifactregistry.googleapis.com"] : contains(local.identidades["ai-platform"], api)])
     error_message = "Deben crearse los agentes de Vertex AI y Artifact Registry para los permisos CMEK."
   }
 }
@@ -321,8 +346,8 @@ run "contrato_de_salidas" {
   command = apply # con mock es simulado, no crea nada
 
   assert {
-    condition     = toset(keys(output.proyectos)) == toset(["ai-platform", "ai-data"]) && alltrue([for p in values(output.proyectos) : toset(keys(p)) == toset(["id", "numero"])])
-    error_message = "proyectos debe tener la forma { ai-platform, ai-data } => { id, numero }."
+    condition     = toset(keys(output.proyectos)) == toset(["ai-platform", "ai-data"]) && alltrue([for p in values(output.proyectos) : toset(keys(p)) == toset(["id", "numero", "servicios_cmek"])])
+    error_message = "proyectos debe tener la forma { ai-platform, ai-data } => { id, numero, servicios_cmek }."
   }
 
   assert {

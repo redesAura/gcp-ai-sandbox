@@ -1,6 +1,12 @@
 output "proyectos" {
-  description = "Proyectos de la plataforma: { ai-platform, ai-data } => { id, numero }. Los números van a proyectos_ia de 2-security"
-  value       = { for nombre, p in module.proyecto : nombre => { id = p.project_id, numero = p.numero } }
+  description = "Proyectos de la plataforma: { ai-platform, ai-data } => { id, numero, servicios_cmek }. numero y servicios_cmek van a proyectos_ia de 2-security como { numero, servicios }"
+  value = {
+    for nombre, p in module.proyecto : nombre => {
+      id             = p.project_id
+      numero         = p.numero
+      servicios_cmek = local.servicios_cmek[nombre]
+    }
+  }
 }
 
 output "lago_datos" {

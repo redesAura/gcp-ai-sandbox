@@ -20,7 +20,7 @@ Los valores de entrada salen de los outputs de `1-org`, `2-security` y `3-networ
 | `<prefijo>-ai-platform` | `snet-ai-platform-usc1` y `snet-ai-platform-use4` (región alterna para GPU) | compute, container, aiplatform, artifactregistry, notebooks, pubsub, modelarmor, storage, bigquery, iam, logging, monitoring |
 | `<prefijo>-ai-data` | `snet-ai-data-usc1` | compute (para la Shared VPC), storage, bigquery, dlp, iam, logging |
 
-Los agentes de servicio que cifran con CMEK (GKE, Vertex AI, Artifact Registry, Notebooks, Pub/Sub y DLP; los de Storage y BigQuery los crea `project-factory` en los dos proyectos porque sus APIs están activas) se crean junto con el proyecto para que `2-security` pueda darles permisos sobre las llaves.
+Los agentes de servicio que cifran con CMEK se crean junto con el proyecto para que `2-security` pueda darles permisos sobre las llaves. `local.servicios_cmek` deduce de las APIs activas qué llaves usa cada proyecto (`ai-platform`: storage, bigquery, compute, aiplatform, artifactregistry y pubsub; `ai-data`: storage y bigquery) y la etapa fuerza con `identidades` el agente de cada una: GKE, Notebooks, Vertex AI, Artifact Registry y Pub/Sub. Los de Storage y BigQuery salen de los data sources de `project-factory` y el de Compute Engine existe al activar la API. `ai-data` también crea el agente de DLP.
 
 **Lago de datos** en `ai-data` ([`modules/data-lake`](../../modules/data-lake) y [`modules/dlp-pipeline`](../../modules/dlp-pipeline)):
 
@@ -44,14 +44,20 @@ Los agentes de servicio de `ai-platform` y `ai-data` necesitan permisos sobre la
    ```
    terraform apply -var-file=terraform.tfvars -target=module.proyecto
    ```
-2. Volver a aplicar `2-security` con los números del output `proyectos` en `proyectos_ia`:
+2. Volver a aplicar `2-security` con el número y los servicios CMEK del output `proyectos` en `proyectos_ia`:
    ```hcl
    proyectos_ia = {
-     ai-platform = "<proyectos[\"ai-platform\"].numero>"
-     ai-data     = "<proyectos[\"ai-data\"].numero>"
+     ai-platform = {
+       numero    = "<proyectos[\"ai-platform\"].numero>"
+       servicios = <proyectos[\"ai-platform\"].servicios_cmek>
+     }
+     ai-data = {
+       numero    = "<proyectos[\"ai-data\"].numero>"
+       servicios = <proyectos[\"ai-data\"].servicios_cmek>
+     }
    }
    ```
-   Así los agentes reciben `cryptoKeyEncrypterDecrypter` sobre las llaves y los dos proyectos entran al perímetro de VPC-SC.
+   Así solo los agentes que existen en cada proyecto reciben `cryptoKeyEncrypterDecrypter` sobre las llaves, y los dos proyectos entran al perímetro de VPC-SC.
 3. Aplicar esta etapa completa:
    ```
    terraform apply -var-file=terraform.tfvars
@@ -79,7 +85,7 @@ El piso de Model Armor se aplica sobre la carpeta, así que la cuenta `sa-4-ai-p
 
 | Output | Forma |
 |---|---|
-| `proyectos` | `{ ai-platform, ai-data }` => `{ id, numero }`; los números van a `proyectos_ia` de 2-security |
+| `proyectos` | `{ ai-platform, ai-data }` => `{ id, numero, servicios_cmek }`; `numero` y `servicios_cmek` van a `proyectos_ia` de 2-security como `{ numero, servicios }` |
 | `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { raw, curated } }` |
 | `gke` | `{ nombre, region, id }` |
 | `repositorios` | formato (`docker`, `kfp`) => ID del repositorio |

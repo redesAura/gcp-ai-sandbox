@@ -27,15 +27,7 @@ locals {
         "logging.googleapis.com",
         "monitoring.googleapis.com",
       ]
-      # Agentes que reciben permisos sobre las llaves CMEK en 2-security; los de storage y
-      # bigquery los crea project-factory porque sus APIs están activas
-      identidades = [
-        "container.googleapis.com",
-        "aiplatform.googleapis.com",
-        "artifactregistry.googleapis.com",
-        "notebooks.googleapis.com",
-        "pubsub.googleapis.com",
-      ]
+      identidades = []
       # use4 es la región alterna para GPU
       subredes = ["snet-ai-platform-usc1", "snet-ai-platform-use4"]
     }
@@ -53,6 +45,33 @@ locals {
       subredes    = ["snet-ai-data-usc1"]
     }
   }
+
+  # Llave de 2-security => APIs que deben estar activas para que existan sus agentes
+  apis_cmek = {
+    storage          = ["storage.googleapis.com"]
+    bigquery         = ["bigquery.googleapis.com"]
+    compute          = ["compute.googleapis.com", "container.googleapis.com", "notebooks.googleapis.com"]
+    aiplatform       = ["aiplatform.googleapis.com"]
+    artifactregistry = ["artifactregistry.googleapis.com"]
+    pubsub           = ["pubsub.googleapis.com"]
+    dataflow         = ["dataflow.googleapis.com"]
+    run              = ["run.googleapis.com"]
+  }
+
+  servicios_cmek = {
+    for nombre, p in local.proyectos : nombre => [
+      for llave, apis in local.apis_cmek : llave if alltrue([for a in apis : contains(p.apis, a)])
+    ]
+  }
+
+  # Los agentes de storage y bigquery salen de data sources de project-factory y el de
+  # compute-system existe al activar la API; el resto se fuerza antes de la segunda pasada de 2-security
+  identidades = {
+    for nombre, p in local.proyectos : nombre => distinct(concat(p.identidades, [
+      for a in flatten([for llave in local.servicios_cmek[nombre] : local.apis_cmek[llave]]) : a
+      if a != "compute.googleapis.com"
+    ]))
+  }
 }
 
 module "proyecto" {
@@ -64,7 +83,7 @@ module "proyecto" {
   billing_account = var.billing_account
   etiquetas       = local.etiquetas
   apis            = each.value.apis
-  identidades     = each.value.identidades
+  identidades     = local.identidades[each.key]
 
   proyecto_host = var.proyecto_host
   subredes      = { for s in each.value.subredes : s => var.subredes[s].id }

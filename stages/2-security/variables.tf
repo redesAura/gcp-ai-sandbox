@@ -59,13 +59,21 @@ variable "proyecto_seguridad" {
 }
 
 variable "proyectos_ia" {
-  description = "Proyectos de la carpeta ai-sandbox que usan CMEK y quedan dentro del perímetro (nombre => número de proyecto). Los crea 4-ai-platform; se deja vacío hasta que existan"
-  type        = map(string)
-  default     = {}
+  description = "Proyectos de la carpeta ai-sandbox que usan CMEK y quedan dentro del perímetro: nombre => { numero, servicios }. servicios son las llaves cuyos agentes existen en el proyecto (salida proyectos de 4-ai-platform, campo servicios_cmek). Los crea 4-ai-platform; se deja vacío hasta que existan"
+  type = map(object({
+    numero    = string
+    servicios = list(string)
+  }))
+  default = {}
 
   validation {
-    condition     = alltrue([for numero in values(var.proyectos_ia) : can(regex("^[0-9]+$", numero))])
-    error_message = "Los valores deben ser números de proyecto."
+    condition     = alltrue([for p in values(var.proyectos_ia) : can(regex("^[0-9]+$", p.numero))])
+    error_message = "numero debe ser un número de proyecto."
+  }
+
+  validation {
+    condition     = alltrue(flatten([for p in values(var.proyectos_ia) : [for s in p.servicios : contains(keys(local.agentes), s)]]))
+    error_message = "Cada servicio debe ser una llave con agentes: storage, bigquery, compute, aiplatform, artifactregistry, pubsub, dataflow o run."
   }
 }
 

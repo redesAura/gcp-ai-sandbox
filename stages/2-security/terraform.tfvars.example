@@ -8,10 +8,17 @@ proyecto_seguridad = {
   numero = "111111111111"
 }
 
-# Los crea 4-ai-platform. En la primera pasada, antes de esa etapa, se deja proyectos_ia = {}
+# Salida proyectos de 4-ai-platform: numero y servicios_cmek de cada proyecto.
+# En la primera pasada, antes de esa etapa, se deja proyectos_ia = {}
 proyectos_ia = {
-  ai-platform = "222222222222"
-  ai-data     = "333333333333"
+  ai-platform = {
+    numero    = "222222222222"
+    servicios = ["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub"]
+  }
+  ai-data = {
+    numero    = "333333333333"
+    servicios = ["storage", "bigquery"]
+  }
 }
 
 proyectos_perimetro_extra = {
