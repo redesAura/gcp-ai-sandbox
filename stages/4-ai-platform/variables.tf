@@ -216,3 +216,14 @@ variable "region_facturacion" {
     error_message = "llaves_cmek debe tener la llave bigquery de region_facturacion."
   }
 }
+
+variable "cuenta_sandboxes" {
+  description = "Correo de sa-5-sandboxes (salida cuentas_por_etapa[\"5-sandboxes\"] de 0-bootstrap). Recibe permisos sobre recursos puntuales de la plataforma para conectar cada sandbox; null no da nada"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.cuenta_sandboxes == null || can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\\.iam\\.gserviceaccount\\.com$", var.cuenta_sandboxes))
+    error_message = "cuenta_sandboxes debe ser el correo de una cuenta de servicio (<cuenta>@<proyecto>.iam.gserviceaccount.com)."
+  }
+}

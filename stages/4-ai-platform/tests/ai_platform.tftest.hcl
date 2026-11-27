@@ -543,6 +543,72 @@ run "dataset_facturacion_invalido_falla" {
   expect_failures = [var.dataset_facturacion]
 }
 
+run "sandboxes_solo_en_recursos_puntuales" {
+  command = plan
+
+  variables {
+    cuenta_sandboxes = "sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"
+  }
+
+  assert {
+    condition     = google_pubsub_topic_iam_member.sandboxes_cost_guard[0].role == "roles/pubsub.admin" && google_pubsub_topic_iam_member.sandboxes_cost_guard[0].topic == "projects/redesaura-ai-platform/topics/redesaura-cost-guard-avisos"
+    error_message = "sa-5-sandboxes debe administrar solo el tópico de cost-guard para conectar los presupuestos."
+  }
+
+  assert {
+    condition     = google_project_iam_member.sandboxes_metricas[0].role == "roles/monitoring.metricsScopesAdmin" && google_project_iam_member.sandboxes_metricas[0].project == "redesaura-ai-platform"
+    error_message = "sa-5-sandboxes debe poder agregar sandboxes al alcance de métricas de ai-platform."
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.sandboxes_curated[0].bucket == "redesaura-ai-data-lago-curated" && google_storage_bucket_iam_member.sandboxes_curated[0].role == "roles/storage.admin"
+    error_message = "sa-5-sandboxes solo administra el bucket curated, nunca raw."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset_iam_member.sandboxes_curated[0].project == "redesaura-ai-data" && google_bigquery_dataset_iam_member.sandboxes_curated[0].role == "roles/bigquery.dataOwner"
+    error_message = "sa-5-sandboxes debe ser dueño del dataset curated para dar lectura a los equipos."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset_iam_member.sandboxes_registro[0].dataset_id == "redesaura_guardrails_registro" && google_bigquery_dataset_iam_member.sandboxes_registro[0].project == "redesaura-ai-platform"
+    error_message = "sa-5-sandboxes debe poder dar escritura en el registro de peticiones."
+  }
+
+  assert {
+    condition     = toset(keys(google_artifact_registry_repository_iam_member.sandboxes)) == toset(["docker", "kfp"]) && alltrue([for m in google_artifact_registry_repository_iam_member.sandboxes : m.role == "roles/artifactregistry.admin"])
+    error_message = "sa-5-sandboxes debe administrar solo los repositorios docker y kfp."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_project_iam_member.gke_developer : m.member != "serviceAccount:sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"]) && length(google_project_iam_member.sandboxes_metricas) == 1
+    error_message = "El único rol de proyecto de sa-5-sandboxes debe ser metricsScopesAdmin."
+  }
+}
+
+run "sin_cuenta_de_sandboxes_no_hay_permisos" {
+  command = plan
+
+  assert {
+    condition = (
+      length(google_pubsub_topic_iam_member.sandboxes_cost_guard) + length(google_project_iam_member.sandboxes_metricas) +
+      length(google_storage_bucket_iam_member.sandboxes_curated) + length(google_bigquery_dataset_iam_member.sandboxes_curated) +
+      length(google_bigquery_dataset_iam_member.sandboxes_registro) + length(google_artifact_registry_repository_iam_member.sandboxes)
+    ) == 0
+    error_message = "Sin cuenta_sandboxes no debe darse ningún permiso."
+  }
+}
+
+run "cuenta_de_sandboxes_invalida_falla" {
+  command = plan
+
+  variables {
+    cuenta_sandboxes = "sandboxes@gmail.com"
+  }
+
+  expect_failures = [var.cuenta_sandboxes]
+}
+
 run "grupos_gke_despliegan_en_el_cluster" {
   command = plan
 
