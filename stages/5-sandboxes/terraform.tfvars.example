@@ -48,7 +48,7 @@ bloque_sandboxes = { us-central1 = "10.10.128.0/17", us-east4 = "10.20.128.0/17"
 # Salida proyectos["ai-platform"].id de 4-ai-platform
 proyecto_ai_platform = "redesaura-ai-platform"
 
-# Salida lago_datos de 4-ai-platform
+# Salida lago_datos de 4-ai-platform; se usa buckets.curated
 lago_datos = {
   proyecto = "redesaura-ai-data"
   buckets  = { raw = "redesaura-ai-data-raw", curated = "redesaura-ai-data-curated" }

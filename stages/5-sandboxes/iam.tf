@@ -44,12 +44,6 @@ locals {
     ]...)
   ]...)
 
-  lectura_dataset_curated = merge([
-    for n, e in local.equipos : {
-      for clave, miembro in local.lectores_datos[n] : "${n}/${clave}" => miembro
-    } if length(e.data_access) > 0
-  ]...)
-
   agente_vertex = { for n, e in local.equipos : n => "serviceAccount:service-${module.proyecto[n].numero}@gcp-sa-aiplatform.iam.gserviceaccount.com" }
   agente_run    = { for n, e in local.equipos : n => "serviceAccount:service-${module.proyecto[n].numero}@serverless-robot-prod.iam.gserviceaccount.com" }
 
@@ -90,16 +84,6 @@ resource "google_storage_bucket_iam_member" "curated" {
     description = "Solo objetos bajo ${each.value.prefijo}"
     expression  = "resource.name.startsWith(\"projects/_/buckets/${local.bucket_curated}/objects/${each.value.prefijo}\") || (resource.type == \"storage.googleapis.com/Bucket\" && api.getAttribute(\"storage.googleapis.com/objectListPrefix\", \"\").startsWith(\"${each.value.prefijo}\"))"
   }
-}
-
-# El dataset curated se comparte completo; separar por tabla requiere vistas autorizadas
-resource "google_bigquery_dataset_iam_member" "curated" {
-  for_each = local.lectura_dataset_curated
-
-  project    = var.lago_datos.proyecto
-  dataset_id = var.lago_datos.datasets.curated
-  role       = "roles/bigquery.dataViewer"
-  member     = each.value
 }
 
 resource "google_project_iam_member" "model_armor" {

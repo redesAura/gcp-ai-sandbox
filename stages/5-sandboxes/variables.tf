@@ -174,16 +174,15 @@ variable "proyecto_ai_platform" {
 }
 
 variable "lago_datos" {
-  description = "Lago de datos (salida lago_datos de 4-ai-platform): { proyecto, buckets, datasets }; se usan buckets.curated y datasets.curated"
+  description = "Lago de datos (salida lago_datos de 4-ai-platform): { proyecto, buckets, datasets }; solo se usa buckets.curated"
   type = object({
     proyecto = string
     buckets  = map(string)
-    datasets = map(string)
   })
 
   validation {
-    condition     = contains(keys(var.lago_datos.buckets), "curated") && contains(keys(var.lago_datos.datasets), "curated")
-    error_message = "lago_datos debe tener buckets.curated y datasets.curated."
+    condition     = contains(keys(var.lago_datos.buckets), "curated")
+    error_message = "lago_datos debe tener buckets.curated."
   }
 }
 

@@ -251,13 +251,13 @@ run "acceso_a_datos_solo_curated" {
   }
 
   assert {
-    condition     = length([for k in keys(google_storage_bucket_iam_member.curated) : k if startswith(k, "beta/")]) == 0 && length([for k in keys(google_bigquery_dataset_iam_member.curated) : k if startswith(k, "beta/")]) == 0
+    condition     = length([for k in keys(google_storage_bucket_iam_member.curated) : k if startswith(k, "beta/")]) == 0
     error_message = "Un equipo sin data_access no recibe acceso a curated."
   }
 
   assert {
-    condition     = alltrue([for d in google_bigquery_dataset_iam_member.curated : d.dataset_id == "curated" && d.project == "redesaura-ai-data" && d.role == "roles/bigquery.dataViewer"])
-    error_message = "El dataset curated se comparte en lectura."
+    condition     = alltrue([for d in google_bigquery_dataset_iam_member.registro : d.project != "redesaura-ai-data"])
+    error_message = "Ningún sandbox recibe permisos sobre datasets del lago: curated se lee por prefijo en el bucket."
   }
 }
 
