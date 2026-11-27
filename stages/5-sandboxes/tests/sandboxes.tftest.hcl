@@ -1,0 +1,386 @@
+mock_provider "google" {
+  mock_resource "google_project" {
+    defaults = {
+      number = "123456789012"
+    }
+  }
+
+  mock_resource "google_compute_subnetwork" {
+    defaults = {
+      id = "projects/redesaura-net-hub/regions/us-central1/subnetworks/redesaura-aisbx-prueba-snet-usc1"
+    }
+  }
+
+  mock_resource "google_service_account" {
+    defaults = {
+      email = "sa-prueba@redesaura-aisbx-prueba.iam.gserviceaccount.com"
+    }
+  }
+}
+
+mock_provider "google-beta" {}
+
+variables {
+  prefijo_empresa    = "redesaura"
+  proyecto_cuota     = "redesaura-seed"
+  carpeta_equipos    = "folders/666666666666"
+  billing_account    = "0123AB-4567CD-89EF01"
+  directorio_equipos = "tests/equipos/completo"
+
+  roles_por_perfil = {
+    cientifico_datos = ["roles/aiplatform.user", "roles/notebooks.admin"]
+    ingeniero_ml     = ["roles/aiplatform.user", "roles/container.developer"]
+    lider_equipo     = ["roles/browser", "roles/aiplatform.viewer"]
+    revisor          = ["roles/browser"]
+  }
+
+  llaves_cmek = {
+    us-central1 = {
+      storage          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
+      bigquery         = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+      compute          = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
+      aiplatform       = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/aiplatform"
+      artifactregistry = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/artifactregistry"
+      run              = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/run"
+    }
+  }
+
+  perimetro_vpc_sc = "accessPolicies/123456789/servicePerimeters/redesaura_aisbx"
+  proyecto_host    = "redesaura-net-hub"
+
+  red_spoke = {
+    nombre    = "redesaura-vpc-spoke"
+    id        = "projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+    self_link = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+  }
+
+  bloque_sandboxes     = { us-central1 = "10.10.128.0/17", us-east4 = "10.20.128.0/17" }
+  proyecto_ai_platform = "redesaura-ai-platform"
+
+  lago_datos = {
+    proyecto = "redesaura-ai-data"
+    buckets  = { raw = "redesaura-ai-data-raw", curated = "redesaura-ai-data-curated" }
+    datasets = { curated = "curated" }
+  }
+
+  repositorios = {
+    docker = "projects/redesaura-ai-platform/locations/us-central1/repositories/redesaura-mlops-docker"
+  }
+
+  vertex = {
+    dataset_registro = "registro_peticiones"
+    tabla_registro   = "bq://redesaura-ai-platform.registro_peticiones.peticiones"
+  }
+
+  cost_guard = {
+    topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard"
+  }
+}
+
+run "proyecto_por_equipo" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.proyecto)) == toset(["alfa", "beta"])
+    error_message = "Debe haber un proyecto por archivo de equipo."
+  }
+
+  # costo_vs_presupuesto.py suma el costo por ["<equipo>"] en la dirección de cada recurso
+  assert {
+    condition = alltrue([for llaves in [
+      keys(google_compute_subnetwork.equipo),
+      keys(google_compute_firewall.intra_equipo),
+      keys(google_monitoring_monitored_project.sandbox),
+      keys(module.presupuesto),
+      keys(terraform_data.archivo_equipo),
+    ] : toset(llaves) == toset(["alfa", "beta"])])
+    error_message = "Dos equipos crean dos de cada recurso, con el nombre del equipo como llave."
+  }
+
+  assert {
+    condition     = module.proyecto["alfa"].project_id == "redesaura-aisbx-alfa" && module.proyecto["beta"].project_id == "redesaura-aisbx-beta"
+    error_message = "El ID de proyecto debe ser <prefijo>-aisbx-<equipo>."
+  }
+
+  assert {
+    condition = local.sandboxes["alfa"].etiquetas == {
+      team        = "alfa"
+      owner       = "gcp-ai-alfa"
+      cost_center = "ti-ia"
+      expires     = "2027-06-30"
+      managed_by  = "terraform"
+    }
+    error_message = "Las etiquetas deben salir del archivo, con expires como AAAA-MM-DD."
+  }
+
+  assert {
+    condition     = output.sandboxes["beta"].expira == "2027-01-15" && output.sandboxes["alfa"].proyecto == "redesaura-aisbx-alfa"
+    error_message = "La salida sandboxes debe traer proyecto y fecha de expiración."
+  }
+}
+
+run "apis_y_cuotas_segun_servicios" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for a in ["notebooks.googleapis.com", "run.googleapis.com", "tpu.googleapis.com", "aiplatform.googleapis.com", "cloudquotas.googleapis.com"] : contains(local.sandboxes["alfa"].apis, a)])
+    error_message = "alfa debe activar notebooks, run y tpu además de las APIs base."
+  }
+
+  assert {
+    condition     = !anytrue([for a in ["notebooks.googleapis.com", "run.googleapis.com", "tpu.googleapis.com", "container.googleapis.com"] : contains(local.sandboxes["beta"].apis, a)])
+    error_message = "beta no pide servicios y no debe activar sus APIs."
+  }
+
+  assert {
+    condition     = toset(keys(module.proyecto["alfa"].cuotas_gpu)) == toset(["nvidia-l4/demanda", "nvidia-l4/spot"])
+    error_message = "Las cuotas de GPU salen de gpu_quota sin la llave tpu."
+  }
+}
+
+run "subred_y_firewall" {
+  command = plan
+
+  assert {
+    condition     = google_compute_subnetwork.equipo["alfa"].ip_cidr_range == "10.10.140.0/22" && google_compute_subnetwork.equipo["beta"].ip_cidr_range == "10.10.252.0/22"
+    error_message = "La subred debe ser el /22 número subnet_index del bloque."
+  }
+
+  assert {
+    condition     = google_compute_subnetwork.equipo["alfa"].private_ip_google_access && google_compute_subnetwork.equipo["alfa"].log_config[0].metadata == "INCLUDE_ALL_METADATA"
+    error_message = "La subred debe tener Private Google Access y flow logs."
+  }
+
+  assert {
+    condition     = google_compute_subnetwork.equipo["alfa"].project == "redesaura-net-hub" && google_compute_subnetwork.equipo["alfa"].network == "projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+    error_message = "La subred debe vivir en la spoke del proyecto host."
+  }
+
+  assert {
+    condition     = alltrue([for n, f in google_compute_firewall.intra_equipo : f.priority < 900 && f.source_ranges == toset([google_compute_subnetwork.equipo[n].ip_cidr_range]) && f.destination_ranges == toset([google_compute_subnetwork.equipo[n].ip_cidr_range])])
+    error_message = "Cada equipo debe tener un allow de su /22 a su /22 con prioridad menor a 900."
+  }
+}
+
+run "llaves_solo_de_servicios_activos" {
+  command = plan
+
+  assert {
+    condition = toset(keys(google_kms_crypto_key_iam_member.cmek)) == toset([
+      "alfa/storage/storage", "alfa/bigquery/bigquery", "alfa/compute/compute", "alfa/compute/notebooks", "alfa/aiplatform/aiplatform", "alfa/run/run",
+      "beta/storage/storage", "beta/bigquery/bigquery", "beta/compute/compute", "beta/aiplatform/aiplatform",
+    ])
+    error_message = "Solo los agentes de las APIs activas de cada sandbox reciben permiso sobre las llaves."
+  }
+
+  assert {
+    condition     = google_kms_crypto_key_iam_member.cmek["alfa/run/run"].crypto_key_id == "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/run"
+    error_message = "El agente de Cloud Run debe recibir la llave run."
+  }
+
+  assert {
+    condition     = alltrue([for p in google_kms_crypto_key_iam_member.cmek : p.role == "roles/cloudkms.cryptoKeyEncrypterDecrypter"])
+    error_message = "El único rol sobre las llaves es cryptoKeyEncrypterDecrypter."
+  }
+}
+
+run "presupuesto_y_perimetro" {
+  command = plan
+
+  assert {
+    condition     = local.presupuestos["alfa"].monto_usd == 5000 && local.presupuestos["beta"].monto_usd == 2000
+    error_message = "El presupuesto sale de monthly_budget_usd, con default_sandbox_budget_usd si falta."
+  }
+
+  assert {
+    condition     = alltrue([for p in values(local.presupuestos) : p.topico == "projects/redesaura-ai-platform/topics/redesaura-cost-guard"]) && toset(keys(module.presupuesto)) == toset(["alfa", "beta"])
+    error_message = "Cada sandbox tiene un presupuesto que publica en el tópico de cost-guard."
+  }
+
+  assert {
+    condition     = module.presupuesto["alfa"].nombre_visible == "presupuesto redesaura-aisbx-alfa"
+    error_message = "El nombre del presupuesto debe terminar con el ID del proyecto."
+  }
+
+  assert {
+    condition     = toset(keys(google_access_context_manager_service_perimeter_resource.sandbox)) == toset(["alfa", "beta"]) && length(google_access_context_manager_service_perimeter_dry_run_resource.sandbox) == 0
+    error_message = "Cada sandbox entra al perímetro aplicado."
+  }
+
+  assert {
+    condition     = alltrue([for r in google_access_context_manager_service_perimeter_resource.sandbox : r.perimeter_name == "accessPolicies/123456789/servicePerimeters/redesaura_aisbx"])
+    error_message = "Los proyectos se agregan al perímetro de 2-security."
+  }
+
+  assert {
+    condition     = google_monitoring_monitored_project.sandbox["alfa"].metrics_scope == "locations/global/metricsScopes/redesaura-ai-platform"
+    error_message = "El sandbox debe estar en el alcance de métricas de ai-platform."
+  }
+}
+
+run "perimetro_en_modo_prueba" {
+  command = plan
+
+  variables {
+    vpc_sc_modo_prueba = true
+  }
+
+  assert {
+    condition     = length(google_access_context_manager_service_perimeter_resource.sandbox) == 0 && toset(keys(google_access_context_manager_service_perimeter_dry_run_resource.sandbox)) == toset(["alfa", "beta"])
+    error_message = "En modo prueba los proyectos van a la configuración dry-run."
+  }
+}
+
+run "acceso_a_datos_solo_curated" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for k, b in google_storage_bucket_iam_member.curated : b.bucket == "redesaura-ai-data-curated" && b.role == "roles/storage.objectViewer"])
+    error_message = "data_access solo da lectura sobre el bucket curated."
+  }
+
+  assert {
+    condition     = strcontains(google_storage_bucket_iam_member.curated["alfa/curated/ventas/gcp-ai-alfa-ds@empresa.com"].condition[0].expression, "projects/_/buckets/redesaura-ai-data-curated/objects/ventas/")
+    error_message = "La lectura debe estar condicionada al prefijo de la ruta."
+  }
+
+  assert {
+    condition = toset([for k, b in google_storage_bucket_iam_member.curated : k if startswith(k, "alfa/curated/ventas/")]) == toset([
+      "alfa/curated/ventas/gcp-ai-alfa@empresa.com",
+      "alfa/curated/ventas/gcp-ai-alfa-ds@empresa.com",
+      "alfa/curated/ventas/gcp-ai-alfa-ml@empresa.com",
+      "alfa/curated/ventas/sa-workbench",
+      "alfa/curated/ventas/sa-entrenamiento",
+    ])
+    error_message = "Leen curated el líder, científicos de datos, ingenieros ML y las cuentas de Workbench y entrenamiento; el revisor no."
+  }
+
+  assert {
+    condition     = length([for k in keys(google_storage_bucket_iam_member.curated) : k if startswith(k, "beta/")]) == 0 && length([for k in keys(google_bigquery_dataset_iam_member.curated) : k if startswith(k, "beta/")]) == 0
+    error_message = "Un equipo sin data_access no recibe acceso a curated."
+  }
+
+  assert {
+    condition     = alltrue([for d in google_bigquery_dataset_iam_member.curated : d.dataset_id == "curated" && d.project == "redesaura-ai-data" && d.role == "roles/bigquery.dataViewer"])
+    error_message = "El dataset curated se comparte en lectura."
+  }
+}
+
+run "iam_por_perfil" {
+  command = plan
+
+  assert {
+    condition     = google_project_iam_member.perfil["alfa/lider_equipo/gcp-ai-alfa@empresa.com/roles/browser"].member == "group:gcp-ai-alfa@empresa.com"
+    error_message = "owner_group recibe los roles de lider_equipo."
+  }
+
+  assert {
+    condition     = contains(keys(google_project_iam_member.perfil), "alfa/ingeniero_ml/gcp-ai-alfa-ml@empresa.com/roles/container.developer") && contains(keys(google_project_iam_member.perfil), "alfa/revisor/gcp-ai-alfa-rev@empresa.com/roles/browser")
+    error_message = "Cada grupo recibe los roles de su perfil."
+  }
+
+  assert {
+    condition     = keys(google_project_iam_member.gke_compartido) == ["alfa/gcp-ai-alfa-ml@empresa.com"] && google_project_iam_member.gke_compartido["alfa/gcp-ai-alfa-ml@empresa.com"].project == "redesaura-ai-platform"
+    error_message = "Con gke-gpu los ingenieros ML usan el clúster compartido de ai-platform."
+  }
+
+  assert {
+    condition     = toset(keys(google_artifact_registry_repository_iam_member.lector)) == toset(["alfa/vertex", "alfa/run", "beta/vertex"]) && google_artifact_registry_repository_iam_member.lector["alfa/run"].repository == "redesaura-mlops-docker"
+    error_message = "Los agentes de Vertex AI y Cloud Run leen el repositorio docker compartido."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset_iam_member.registro_peticiones["alfa"].dataset_id == "registro_peticiones" && google_bigquery_dataset_iam_member.registro_peticiones["alfa"].role == "roles/bigquery.dataEditor"
+    error_message = "El agente de Vertex AI escribe en el dataset de registro."
+  }
+}
+
+run "servicios_solo_si_se_piden" {
+  command = plan
+
+  assert {
+    condition     = keys(module.workbench) == ["alfa"] && keys(module.vertex_training) == ["alfa"] && keys(module.vertex_endpoints) == ["alfa"] && keys(module.vector_search) == ["alfa"] && keys(module.agents) == ["alfa"]
+    error_message = "Cada servicio se crea solo para los equipos que lo piden."
+  }
+
+  assert {
+    condition     = keys(module.tpu) == ["alfa"]
+    error_message = "La TPU se crea solo con cuota y aprobación."
+  }
+
+  assert {
+    condition     = module.vertex_endpoints["alfa"].ip_psc == null
+    error_message = "El lado consumidor de PSC del endpoint queda apagado al crear el sandbox."
+  }
+}
+
+run "tpu_sin_aprobacion_no_se_crea" {
+  command = plan
+
+  variables {
+    directorio_equipos = "tests/equipos/tpu_sin_aprobacion"
+  }
+
+  assert {
+    condition     = length(module.tpu) == 0 && !contains(local.sandboxes["gamma"].apis, "tpu.googleapis.com")
+    error_message = "Sin accelerator_approval no se crea TPU ni se activa su API."
+  }
+
+  assert {
+    condition     = keys(module.workbench) == ["gamma"]
+    error_message = "Workbench se crea cuando está en allowed_services."
+  }
+}
+
+run "equipos_reales" {
+  command = plan
+
+  variables {
+    directorio_equipos = "teams"
+  }
+
+  assert {
+    condition     = toset(keys(module.proyecto)) == toset(["analitica", "riesgos"]) && google_compute_subnetwork.equipo["analitica"].ip_cidr_range == "10.10.128.0/22" && google_compute_subnetwork.equipo["riesgos"].ip_cidr_range == "10.10.132.0/22"
+    error_message = "Los archivos de teams/ deben dar un proyecto y un /22 por equipo."
+  }
+}
+
+run "subnet_index_repetido_falla" {
+  command = plan
+
+  variables {
+    directorio_equipos = "tests/equipos/indice_repetido"
+  }
+
+  expect_failures = [terraform_data.archivo_equipo]
+}
+
+run "subnet_index_fuera_de_rango_falla" {
+  command = plan
+
+  variables {
+    directorio_equipos = "tests/equipos/indice_fuera"
+  }
+
+  expect_failures = [terraform_data.archivo_equipo]
+}
+
+run "team_distinto_al_archivo_falla" {
+  command = plan
+
+  variables {
+    directorio_equipos = "tests/equipos/nombre_distinto"
+  }
+
+  expect_failures = [terraform_data.archivo_equipo]
+}
+
+run "campos_faltantes_y_raw_fallan" {
+  command = plan
+
+  variables {
+    directorio_equipos = "tests/equipos/sin_campos"
+  }
+
+  expect_failures = [terraform_data.archivo_equipo]
+}

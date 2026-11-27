@@ -134,13 +134,17 @@ resource "google_monitoring_monitored_project" "sandbox" {
   name          = module.proyecto[each.key].project_id
 }
 
+locals {
+  presupuestos = { for n, e in local.equipos : n => { monto_usd = e.monthly_budget_usd, topico = var.cost_guard.topico } }
+}
+
 module "presupuesto" {
   source   = "../../modules/cost-guard/presupuesto"
-  for_each = local.equipos
+  for_each = local.presupuestos
 
   billing_account = var.billing_account
   proyecto        = module.proyecto[each.key].project_id
   numero_proyecto = module.proyecto[each.key].numero
-  monto_usd       = each.value.monthly_budget_usd
-  topico          = var.cost_guard.topico
+  monto_usd       = each.value.monto_usd
+  topico          = each.value.topico
 }

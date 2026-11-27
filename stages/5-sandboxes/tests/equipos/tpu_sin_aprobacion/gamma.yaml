@@ -1,0 +1,8 @@
+team: gamma
+owner_group: gcp-ai-gamma@empresa.com
+expires: 2027-01-15
+monthly_budget_usd: 1000
+subnet_index: 2
+gpu_quota:
+  tpu: 4
+allowed_services: [workbench]

@@ -1,0 +1,5 @@
+team: epsilon
+owner_group: gcp-ai-epsilon@empresa.com
+expires: 2027-01-15
+monthly_budget_usd: 1000
+subnet_index: 4

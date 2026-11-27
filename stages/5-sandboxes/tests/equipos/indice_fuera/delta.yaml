@@ -1,0 +1,5 @@
+team: delta
+owner_group: gcp-ai-delta@empresa.com
+expires: 2027-01-15
+monthly_budget_usd: 1000
+subnet_index: 32
