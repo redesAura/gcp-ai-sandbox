@@ -24,7 +24,7 @@ variable "zona" {
 }
 
 variable "tipo_maquina" {
-  description = "Tipo de máquina; con GPU debe ser compatible (g2-* para NVIDIA_L4, a2-* para A100)"
+  description = "Tipo de máquina; con GPU debe ser de la familia del acelerador (n1-* para T4, g2-* para L4, a2-* para A100, a3-* para H100)"
   type        = string
   default     = "e2-standard-4"
 }
@@ -45,6 +45,17 @@ variable "acelerador" {
   validation {
     condition     = var.acelerador == null || try(var.acelerador.cantidad >= 1, false)
     error_message = "acelerador.cantidad debe ser al menos 1."
+  }
+
+  validation {
+    condition = var.acelerador == null || startswith(var.tipo_maquina, lookup({
+      NVIDIA_TESLA_T4   = "n1-"
+      NVIDIA_L4         = "g2-"
+      NVIDIA_TESLA_A100 = "a2-"
+      NVIDIA_A100_80GB  = "a2-"
+      NVIDIA_H100_80GB  = "a3-"
+    }, try(var.acelerador.tipo, ""), "-"))
+    error_message = "tipo_maquina no corresponde al acelerador: NVIDIA_TESLA_T4 usa n1-*, NVIDIA_L4 g2-*, NVIDIA_TESLA_A100 y NVIDIA_A100_80GB a2-*, NVIDIA_H100_80GB a3-*."
   }
 }
 

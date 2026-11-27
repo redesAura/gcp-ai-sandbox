@@ -125,6 +125,42 @@ run "acelerador_desconocido_falla" {
   expect_failures = [var.acelerador]
 }
 
+run "acelerador_con_maquina_de_otra_familia_falla" {
+  command = plan
+
+  variables {
+    tipo_maquina = "e2-standard-4"
+    acelerador   = { tipo = "NVIDIA_L4" }
+  }
+
+  expect_failures = [var.acelerador]
+}
+
+run "t4_en_maquina_g2_falla" {
+  command = plan
+
+  variables {
+    tipo_maquina = "g2-standard-8"
+    acelerador   = { tipo = "NVIDIA_TESLA_T4" }
+  }
+
+  expect_failures = [var.acelerador]
+}
+
+run "a100_en_maquina_a2" {
+  command = plan
+
+  variables {
+    tipo_maquina = "a2-highgpu-1g"
+    acelerador   = { tipo = "NVIDIA_TESLA_A100" }
+  }
+
+  assert {
+    condition     = google_workbench_instance.instancia.gce_setup[0].accelerator_configs[0].type == "NVIDIA_TESLA_A100"
+    error_message = "Un A100 en una máquina a2 debe aceptarse."
+  }
+}
+
 run "mas_de_un_dueno_falla" {
   command = plan
 

@@ -20,7 +20,7 @@ Una instancia de Vertex AI Workbench. La fábrica de sandboxes (`5-sandboxes`) c
 | `proyecto` | Proyecto del sandbox |
 | `nombre` | Nombre de la instancia |
 | `zona` | Zona, por ejemplo `us-central1-a` |
-| `tipo_maquina` | `e2-standard-4` por defecto |
+| `tipo_maquina` | `e2-standard-4` por defecto. Con `acelerador` debe ser de su familia: `n1-*` para `NVIDIA_TESLA_T4`, `g2-*` para `NVIDIA_L4`, `a2-*` para `NVIDIA_TESLA_A100` y `NVIDIA_A100_80GB`, `a3-*` para `NVIDIA_H100_80GB` |
 | `acelerador` | `{ tipo, cantidad }` opcional, por ejemplo `{ tipo = "NVIDIA_L4", cantidad = 1 }` |
 | `red`, `subred` | VPC y subred compartidas |
 | `llave_compute` | ID de la llave CMEK de compute |
