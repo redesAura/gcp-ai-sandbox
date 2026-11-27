@@ -49,6 +49,10 @@ Los valores vienen de etapas anteriores; ver [`terraform.tfvars.example`](terraf
 | `cuentas_pipeline` | Salida `cuentas_por_etapa` de 0-bootstrap |
 | `cuentas_plan` | Salida `cuentas_plan_por_etapa` de 0-bootstrap. Entran al perímetro con todos los servicios restringidos porque el módulo `vpc-sc` no filtra por método; lo que las limita es su IAM de solo lectura. Vacío no crea la regla |
 | `access_policy_id` | Access policy de la organización; si se deja en `null` se crea una (solo puede haber una por organización) |
+| `rangos_ip_corporativos` | IPs públicas de la empresa (CIDR) que reciben un access level y pueden llamar a las APIs del perímetro desde fuera, por ejemplo `kubectl` contra el endpoint DNS de GKE; vacío por defecto, sin access level |
+| `vpc_sc_modo_prueba` | `true` deja el perímetro en dry-run; `false` por defecto |
+| `rangos_produccion` | Rangos de producción que el firewall bloquea en ambos sentidos; vacío por defecto |
+| Resto | `region`, `ubicaciones_kms`, `rotacion_llaves`, `secretos`, `encriptadores_adicionales`, `servicios_restringidos`, `servicios_accesibles_vpc`, `rangos_internos`, `dominios_permitidos`, `owner` y `cost_center` tienen valores por defecto; ver [`variables.tf`](variables.tf) |
 
 ## Salidas para otras etapas
 
@@ -63,7 +67,7 @@ Los valores vienen de etapas anteriores; ver [`terraform.tfvars.example`](terraf
 cd stages/2-security
 terraform init -backend=false
 terraform validate
-terraform test          # 27 passed, 0 failed
+terraform test          # 30 passed, 0 failed
 ```
 
 Y los módulos:
@@ -89,4 +93,3 @@ El documento del reto no es consistente en algunos puntos; esto es lo que se asu
 - **Segunda región de KMS.** Una llave CMEK debe estar en la misma región que el recurso, y `us-east4` es la región alterna para GPU, por eso hay key ring en ambas.
 - **Enforced por defecto.** El criterio de aceptación pide que copiar datos fuera del perímetro falle. Para un primer despliegue real conviene `vpc_sc_modo_prueba = true`, revisar las violaciones en los logs y después pasarlo a `false`.
 - **Costo de NGFW.** Las reglas con FQDN y Threat Intelligence requieren Cloud NGFW Standard, que se cobra por GB inspeccionado. No aplica mientras no se despliegue.
-- **Sandboxes por equipo.** Sus agentes de servicio todavía no reciben permisos sobre las llaves; eso se resuelve con la fábrica de sandboxes en el sprint 5.

@@ -58,5 +58,8 @@ secretos = {
   }
 }
 
+# IPs públicas de la empresa que pueden llamar a las APIs del perímetro desde fuera (kubectl, consola)
+rangos_ip_corporativos = [] # por ejemplo ["203.0.113.0/24"]
+
 vpc_sc_modo_prueba = false
 rangos_produccion  = []
