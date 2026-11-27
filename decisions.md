@@ -1,0 +1,38 @@
+Decisions
+
+The challenge PDF contradicts itself in a few places and leaves other things open. This file says what we picked and why, so nobody has to guess later.
+
+
+Stages pass values to each other through variables
+
+Every stage gets what it needs from earlier stages as input variables, and each one has a terraform.tfvars.example that says which output each value comes from. Google's template reads other stages' state directly with terraform_remote_state, but that's a pain to test with mock providers and it ties every stage to the exact output names of the others. 1-org and 2-security already worked this way, so networks and everything after follows the same rule. The full list of inputs and outputs is in docs/contratos-entre-etapas.md.
+
+
+Both VPCs live in the net-hub project
+
+The PDF wants a hub-and-spoke Shared VPC but only lists three projects in the common folder: net-hub, logging and security. The ai-platform project could host the spoke, but it's created in stage 4, after networks. So net-hub hosts both the hub VPC (on-prem connectivity, DNS, NAT, the Private Service Connect endpoint) and the spoke VPC where AI workloads run. They're still two separate networks joined through Network Connectivity Center, and every project in ai-sandbox attaches to net-hub as a Shared VPC service project.
+
+
+Networks got rewritten
+
+stages/3-networks was still Google's template with some changes on top. It couldn't even run terraform init, it read values that 1-org never produces (interconnect projects, a network folder, dev/nonprod/prod Shared VPC projects), and this project doesn't have environments at all. Fixing that meant rewriting it. The IP plan in docs/plan-ip.md and the VPN settings (two tunnels in us-central1, ASNs, BGP ranges) were kept as they were.
+
+
+Internet egress is filtered by the firewall, not by Cloud NAT
+
+The PDF says internet egress goes through Cloud NAT with a list of allowed domains. Cloud NAT can't filter by domain. The hierarchical firewall policy on the ai-sandbox folder (in 2-security) already has an FQDN rule that only allows HTTPS to package and model repositories, and Cloud NAT just provides the exit.
+
+
+Sandbox subnets are created by 5-sandboxes
+
+Each team gets a /22 carved out of a reserved block in the spoke VPC. The team file says which slot with subnet_index. If the slot came from sorting team names instead, adding a new team would shift every other team's subnet and Terraform would destroy them. Doing it in 5-sandboxes means a new sandbox only needs one YAML file, like the PDF asks.
+
+
+The team file format
+
+It's the example from the PDF plus a few fields we needed: subnet_index for the network slot, accelerator_approval for H100 and TPU requests (the PDF says those need a request), and groups for the data scientist, ML engineer and reviewer groups. The format is in docs/contratos-entre-etapas.md.
+
+
+The budget is required in the team file
+
+The PDF says the pipeline rejects sandboxes without a budget, but it also lists a default_sandbox_budget_usd variable of 2000. The policy check wins, so monthly_budget_usd has to be in the file. The Terraform variable stays only as a fallback so a plan never breaks if someone skips the check.
