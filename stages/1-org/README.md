@@ -69,9 +69,9 @@ Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben a
 | `sa-4-ai-platform` | `net-hub` | Dar solo `container.hostServiceAgentUser` (agente de GKE de `ai-platform`) |
 | `sa-4-ai-platform` | tag `sensibilidad` | Usar la tag en buckets y datasets |
 | `sa-5-sandboxes` | `ai-sandbox` | Crear y borrar proyectos (los sandboxes vencidos se borran) |
-| `sa-5-sandboxes` | `net-hub` | `compute.networkAdmin` y `compute.securityAdmin` (subred y regla de firewall de cada equipo), y dar solo `compute.networkUser` y `container.hostServiceAgentUser` a los agentes de cada sandbox |
+| `sa-5-sandboxes` | `net-hub` | `compute.networkAdmin` y `compute.securityAdmin` (subred y regla de firewall de cada equipo). No administra IAM de `net-hub`: da `compute.networkUser` solo en la subred de cada equipo, con `compute.xpnAdmin` de 0-bootstrap |
 
-En `net-hub`, la administración de IAM va con una condición (`modifiedGrantsByRole`) que solo deja dar esos roles, así que ninguna etapa puede darse más permisos sobre el host de la Shared VPC.
+En `net-hub`, la administración de IAM de `sa-4-ai-platform` va con una condición (`modifiedGrantsByRole`) que solo deja dar ese rol, así que no puede darse más permisos sobre el host de la Shared VPC.
 
 La cuenta de la función de `cost-guard` (`cuenta_cost_guard`, salida `cost_guard.cuenta_funcion` de `4-ai-platform`) recibe en `ai-sandbox` `compute.instanceAdmin.v1`, `notebooks.admin`, `container.clusterAdmin` y `aiplatform.user`, para apagar GPU, Workbench, node pools y endpoints de cualquier sandbox que pase su presupuesto.
 

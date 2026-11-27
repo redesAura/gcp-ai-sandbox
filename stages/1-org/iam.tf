@@ -70,7 +70,6 @@ locals {
   # Roles que cada etapa puede dar en net-hub a los agentes de sus proyectos (Shared VPC)
   roles_delegables_net_hub = {
     "4-ai-platform" = ["roles/container.hostServiceAgentUser"]
-    "5-sandboxes"   = ["roles/compute.networkUser", "roles/container.hostServiceAgentUser"]
   }
 
   # La función de cost-guard (4-ai-platform) apaga GPU, Workbench, node pools y endpoints en cualquier sandbox

@@ -382,13 +382,13 @@ run "roles_de_5_sandboxes_fuera_de_la_organizacion" {
   }
 
   assert {
-    condition     = google_project_iam_member.pipeline_iam_net_hub["5-sandboxes"].condition[0].expression == "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/compute.networkUser', 'roles/container.hostServiceAgentUser'])"
-    error_message = "En net-hub, sa-5-sandboxes solo puede dar networkUser y hostServiceAgentUser."
+    condition     = length(google_project_iam_member.pipeline_iam_net_hub) == 0
+    error_message = "sa-5-sandboxes no administra IAM de net-hub: da networkUser en la subred de cada equipo, no en todo el proyecto."
   }
 
   assert {
-    condition     = length(google_project_iam_member.pipeline_iam_net_hub) == 1 && length(google_tags_tag_key_iam_member.pipeline_sensibilidad) == 0
-    error_message = "sa-5-sandboxes no necesita la tag sensibilidad ni permisos de otras etapas en net-hub."
+    condition     = length(google_tags_tag_key_iam_member.pipeline_sensibilidad) == 0
+    error_message = "sa-5-sandboxes no necesita la tag sensibilidad."
   }
 }
 
