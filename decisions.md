@@ -236,3 +236,8 @@ Each sandbox keeps its prompt and response logs for 90 days in its own dataset. 
 GCP credentials only go to jobs in protected GitHub environments
 
 A pull request can edit the workflow files, so tying accounts to branches or to a specific workflow isn't enough. Workload Identity Federation only hands an account to a job running in a GitHub environment: each stage's apply account to the environment named after that stage (main branch only, with approvers), the read-only plan accounts to the plan environment (a maintainer approves before a pull request's code gets credentials) and to the drift environment (main branch only). GitHub enforces environment rules even if a pull request edits the workflows. Once approved, a plan can still read the Terraform state of every stage, including the VPN key when the VPN is on, so approvers should look at what a pull request runs before approving the plan.
+
+
+Prompt log retention depends on how Vertex AI creates its table
+
+Vertex AI insists on creating the request and response log table itself, so we can't create it with a 90-day setting. The log datasets delete each day's data after 90 days, which works if Vertex creates the table split by day on logging_time. We couldn't confirm that without an account. Expiring the whole table after 90 days instead would delete recent logs too and likely break logging. So the first real deployment has to check the created table: if it isn't split by day, add a scheduled query that deletes rows older than 90 days.
