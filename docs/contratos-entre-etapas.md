@@ -28,10 +28,10 @@ Todo recurso dentro de `ai-sandbox` que guarde datos se cifra con una llave del 
 
 Las llaves CMEK de 2-security solo pueden dar permisos a agentes de servicio que ya existen, y `ai-sandbox` exige CMEK desde 1-org. Por eso 2-security y 4-ai-platform se aplican dos veces, y 1-org también vuelve a correr para dar a la función de cost-guard sus permisos en la carpeta `equipos`:
 
-1. `0-bootstrap`, `1-org`, `2-security` (con `proyectos_ia` vacío), `3-networks`.
+1. `0-bootstrap`, `1-org`, `2-security` (con `proyectos_ia` vacío, `cuentas_plan` = `cuentas_plan_por_etapa` de 0-bootstrap y `logging` en `proyectos_perimetro_extra`), `3-networks`.
 2. `4-ai-platform` solo con los proyectos: `terraform apply -target=module.proyecto`. Crea los proyectos y sus agentes de servicio.
 3. `2-security` otra vez, con `numero` y `servicios_cmek` del output `proyectos` de 4-ai-platform en `proyectos_ia` (`{ numero, servicios }`). Da permisos sobre las llaves y mete los proyectos al perímetro.
-4. `4-ai-platform` completo.
+4. `4-ai-platform` completo. La vista de costos se crea después, con `crear_vista_costos = true`, cuando la exportación de facturación ya escribió su primera tabla.
 5. `1-org` otra vez, con `cuenta_cost_guard` = output `cost_guard.cuenta_funcion` de 4-ai-platform.
 6. `5-sandboxes`, pasando su cuenta (`cuentas_por_etapa["5-sandboxes"]`) a 4-ai-platform en `cuenta_sandboxes` antes del paso 4 para que reciba sus permisos sobre los recursos compartidos.
 
@@ -93,22 +93,23 @@ Subredes que crea: `snet-hub-usc1`, `snet-hub-use4`, `snet-ai-platform-usc1` (co
 
 ### 5-sandboxes
 
-Lee `teams/*.yaml` y crea un proyecto por archivo dentro de `carpetas.equipos`. Recibe además `proyecto_cuota` (proyecto que paga las llamadas a Budgets y Cloud Quotas, por ejemplo el semilla). Outputs: `sandboxes` (equipo => `{ proyecto, numero, subred, expira }`).
+Lee `teams/*.yaml` y crea un proyecto por archivo dentro de `carpetas.equipos`. Recibe además `proyecto_cuota` (proyecto que paga las llamadas a Budgets, normalmente el semilla), `contacto_cuotas` (correo de contacto para las solicitudes de cuota de GPU), `urls_repositorios` (de 4-ai-platform) y, cuando un equipo ya desplegó, `adjuntos_psc_endpoints` y `adjuntos_psc_vector_search` (equipo => service attachment) para crear el lado consumidor de PSC. Outputs: `sandboxes` (equipo => `{ proyecto, numero, subred, expira, ip_psc_endpoint, ip_psc_vector_search }`).
 
 ## Archivo de equipo
 
 ```yaml
-team: analitica                       # obligatorio, 2 a 13 caracteres [a-z0-9-]
+team: analitica                       # obligatorio, 2 a 13 caracteres [a-z0-9-], sin guion al final; igual al nombre del archivo .yaml
 owner_group: gcp-ai-analitica@empresa.com
 expires: 2027-03-31                   # obligatorio, fecha futura
-monthly_budget_usd: 3000              # obligatorio, mayor que 0
+monthly_budget_usd: 3000              # obligatorio, entero mayor que 0, en la moneda de la cuenta de facturación
 subnet_index: 0                       # obligatorio, único entre equipos, 0 a 31
 gpu_quota:                            # opcional; sin aprobación: nvidia-l4 <= 4, nvidia-a100 <= 1
   nvidia-l4: 4
   nvidia-a100: 1
 accelerator_approval: ""              # obligatorio si pide nvidia-h100 o tpu
 allowed_services: [workbench, vertex-training, vertex-endpoints, vector-search]
-data_access: [curated/ventas, curated/clientes_anon]   # solo rutas curated/
+data_access: [curated/ventas, curated/clientes_anon]   # solo rutas curated/<carpeta>
+data_approval: ""                     # obligatorio si data_access toca un prefijo de sensitive_prefixes (policies/data.yaml)
 groups:                               # opcional; perfil => grupos
   cientifico_datos: [gcp-ai-analitica-ds@empresa.com]
   ingeniero_ml: [gcp-ai-analitica-ml@empresa.com]
