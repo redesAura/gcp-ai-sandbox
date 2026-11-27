@@ -73,6 +73,9 @@ locals {
     "compute.subnetworks.update",
     "compute.subnetworks.use",
     "compute.subnetworks.setPrivateIpGoogleAccess",
+    # networkUser de cada equipo en su propia subred
+    "compute.subnetworks.getIamPolicy",
+    "compute.subnetworks.setIamPolicy",
     "compute.firewalls.create",
     "compute.firewalls.delete",
     "compute.firewalls.get",

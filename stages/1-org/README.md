@@ -70,7 +70,7 @@ Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben a
 | `sa-4-ai-platform` | `net-hub` | Dar solo `container.hostServiceAgentUser` (agente de GKE de `ai-platform`) |
 | `sa-4-ai-platform` | tag `sensibilidad` | Usar la tag en buckets y datasets |
 | `sa-5-sandboxes` | `ai-sandbox/equipos` | Crear y borrar proyectos (los sandboxes vencidos se borran) |
-| `sa-5-sandboxes` | `net-hub` | Rol personalizado `redSandboxes`: crear, cambiar y borrar subredes y reglas de firewall, nada más (no rutas, no la VPC, no IAM). No administra IAM de `net-hub`: da `compute.networkUser` solo en la subred de cada equipo, con `compute.xpnAdmin` de 0-bootstrap |
+| `sa-5-sandboxes` | `net-hub` | Rol personalizado `redSandboxes`: crear, cambiar y borrar subredes y reglas de firewall, y cambiar el IAM de las subredes, nada más (no rutas, no la VPC, no el IAM del proyecto). No administra IAM de `net-hub`: da `compute.networkUser` solo en la subred de cada equipo |
 
 El rol `redSandboxes` vale para todas las subredes y reglas de `net-hub`, no solo las de los equipos: las condiciones de IAM por nombre de recurso no son confiables en Compute Engine porque no todas sus llamadas traen el nombre. En `net-hub`, la administración de IAM de `sa-4-ai-platform` va con una condición (`modifiedGrantsByRole`) que solo deja dar ese rol, así que no puede darse más permisos sobre el host de la Shared VPC.
 
