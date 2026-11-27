@@ -108,3 +108,46 @@ variable "politica_borrado" {
     error_message = "politica_borrado debe ser PREVENT, DELETE o ABANDON."
   }
 }
+
+variable "region" {
+  description = "Región de las cuotas de GPU"
+  type        = string
+  default     = "us-central1"
+
+  validation {
+    condition     = contains(["us-central1", "us-east4"], var.region)
+    error_message = "La región debe ser us-central1 o us-east4."
+  }
+}
+
+variable "cuotas_gpu" {
+  description = "Máximo de GPU por familia en la región, como { nvidia-l4 = 4, nvidia-a100 = 1 }; aplica por separado a GPU bajo demanda y Spot"
+  type        = map(number)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for f in keys(var.cuotas_gpu) : contains(["nvidia-l4", "nvidia-t4", "nvidia-a100", "nvidia-a100-80gb", "nvidia-h100", "nvidia-h100-mega"], f)])
+    error_message = "Las familias válidas en cuotas_gpu son nvidia-l4, nvidia-t4, nvidia-a100, nvidia-a100-80gb, nvidia-h100 y nvidia-h100-mega."
+  }
+
+  validation {
+    condition     = alltrue([for n in values(var.cuotas_gpu) : n >= 0 && n <= 64 && floor(n) == n])
+    error_message = "Cada cuota de GPU debe ser un entero entre 0 y 64."
+  }
+
+  validation {
+    condition     = length(var.cuotas_gpu) == 0 || (contains(var.apis, "compute.googleapis.com") && contains(var.apis, "cloudquotas.googleapis.com"))
+    error_message = "cuotas_gpu requiere compute.googleapis.com y cloudquotas.googleapis.com en apis."
+  }
+}
+
+variable "contacto_cuotas" {
+  description = "Correo de contacto para Google si una cuota pedida supera la actual; null si no se piden aumentos"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.contacto_cuotas == null || can(regex("^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$", var.contacto_cuotas))
+    error_message = "contacto_cuotas debe ser un correo válido."
+  }
+}

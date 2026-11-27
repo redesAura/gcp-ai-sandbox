@@ -300,3 +300,132 @@ run "subredes_sin_host_falla" {
 
   expect_failures = [var.subredes]
 }
+
+run "sin_cuotas_gpu_no_crea_preferencias" {
+  command = plan
+
+  assert {
+    condition     = length(google_cloud_quotas_quota_preference.gpu) == 0
+    error_message = "Sin cuotas_gpu no se crean preferencias de cuota."
+  }
+}
+
+run "cuotas_gpu_por_familia_y_tipo" {
+  command = plan
+
+  variables {
+    apis        = ["compute.googleapis.com", "cloudquotas.googleapis.com"]
+    identidades = []
+    cuotas_gpu  = { nvidia-l4 = 4, nvidia-a100 = 1 }
+  }
+
+  assert {
+    condition     = toset(keys(google_cloud_quotas_quota_preference.gpu)) == toset(["nvidia-l4/demanda", "nvidia-l4/spot", "nvidia-a100/demanda", "nvidia-a100/spot"])
+    error_message = "Cada familia debe limitar la cuota bajo demanda y la de Spot."
+  }
+
+  assert {
+    condition = alltrue([for c in google_cloud_quotas_quota_preference.gpu :
+      c.service == "compute.googleapis.com" && c.parent == "projects/redesaura-ai-platform" && c.dimensions["region"] == "us-central1"
+    ])
+    error_message = "Las cuotas son de Compute Engine, en el proyecto y la región."
+  }
+
+  assert {
+    condition = (
+      google_cloud_quotas_quota_preference.gpu["nvidia-l4/demanda"].quota_id == "GPUS-PER-GPU-FAMILY-per-project-region" &&
+      google_cloud_quotas_quota_preference.gpu["nvidia-l4/spot"].quota_id == "PREEMPTIBLE-GPUS-PER-GPU-FAMILY-per-project-region"
+    )
+    error_message = "La cuota bajo demanda y la de Spot usan quota_id distintos."
+  }
+
+  assert {
+    condition = (
+      google_cloud_quotas_quota_preference.gpu["nvidia-l4/demanda"].dimensions["gpu_family"] == "NVIDIA_L4" &&
+      google_cloud_quotas_quota_preference.gpu["nvidia-a100/spot"].dimensions["gpu_family"] == "NVIDIA_A100"
+    )
+    error_message = "La dimensión gpu_family debe traducir la familia al nombre de Compute Engine."
+  }
+
+  assert {
+    condition = (
+      google_cloud_quotas_quota_preference.gpu["nvidia-l4/demanda"].quota_config[0].preferred_value == "4" &&
+      google_cloud_quotas_quota_preference.gpu["nvidia-a100/demanda"].quota_config[0].preferred_value == "1"
+    )
+    error_message = "El valor preferido debe ser la cantidad pedida por familia."
+  }
+}
+
+run "cuotas_gpu_en_region_alterna" {
+  command = plan
+
+  variables {
+    apis        = ["compute.googleapis.com", "cloudquotas.googleapis.com"]
+    identidades = []
+    region      = "us-east4"
+    cuotas_gpu  = { nvidia-h100 = 8 }
+  }
+
+  assert {
+    condition     = google_cloud_quotas_quota_preference.gpu["nvidia-h100/demanda"].dimensions["region"] == "us-east4"
+    error_message = "La cuota debe aplicarse en la región indicada."
+  }
+}
+
+run "familia_gpu_desconocida_falla" {
+  command = plan
+
+  variables {
+    apis        = ["compute.googleapis.com", "cloudquotas.googleapis.com"]
+    identidades = []
+    cuotas_gpu  = { nvidia-b200 = 1 }
+  }
+
+  expect_failures = [var.cuotas_gpu]
+}
+
+run "tpu_no_es_familia_gpu" {
+  command = plan
+
+  variables {
+    apis        = ["compute.googleapis.com", "cloudquotas.googleapis.com"]
+    identidades = []
+    cuotas_gpu  = { tpu = 8 }
+  }
+
+  expect_failures = [var.cuotas_gpu]
+}
+
+run "cuota_gpu_no_entera_falla" {
+  command = plan
+
+  variables {
+    apis        = ["compute.googleapis.com", "cloudquotas.googleapis.com"]
+    identidades = []
+    cuotas_gpu  = { nvidia-l4 = 1.5 }
+  }
+
+  expect_failures = [var.cuotas_gpu]
+}
+
+run "cuotas_gpu_sin_api_cloudquotas_falla" {
+  command = plan
+
+  variables {
+    apis        = ["compute.googleapis.com"]
+    identidades = []
+    cuotas_gpu  = { nvidia-l4 = 4 }
+  }
+
+  expect_failures = [var.cuotas_gpu]
+}
+
+run "region_invalida_falla" {
+  command = plan
+
+  variables {
+    region = "europe-west4"
+  }
+
+  expect_failures = [var.region]
+}

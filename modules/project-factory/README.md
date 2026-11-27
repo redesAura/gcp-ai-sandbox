@@ -15,6 +15,12 @@ Si se define `proyecto_host`, el proyecto se conecta como proyecto de servicio (
 - la cuenta de APIs de Google, `<número>@cloudservices.gserviceaccount.com`;
 - si `container.googleapis.com` está en `apis`, también el agente de GKE, `service-<número>@container-engine-robot.iam.gserviceaccount.com`, que además recibe `roles/container.hostServiceAgentUser` en el proyecto host.
 
+## Cuotas de GPU
+
+`cuotas_gpu` fija el máximo de GPU por familia en `region` con `google_cloud_quotas_quota_preference` (servicio `compute.googleapis.com`, dimensiones `region` y `gpu_family`). Cada familia crea dos preferencias: `GPUS-PER-GPU-FAMILY-per-project-region` para GPU bajo demanda y `PREEMPTIBLE-GPUS-PER-GPU-FAMILY-per-project-region` para Spot, porque las VM Spot consumen esa cuota aparte. Requiere `compute.googleapis.com` y `cloudquotas.googleapis.com` en `apis`.
+
+Familias válidas: `nvidia-l4`, `nvidia-t4`, `nvidia-a100`, `nvidia-a100-80gb`, `nvidia-h100`, `nvidia-h100-mega`. Los topes sin aprobación (4 L4, 1 A100; H100 y TPU solo con solicitud) los revisa la política de conftest sobre el archivo del equipo, no este módulo. Las cuotas de TPU y las de GPU de Vertex AI son de otros servicios y no se manejan aquí.
+
 ## Entradas
 
 | Variable | Descripción |
@@ -29,6 +35,9 @@ Si se define `proyecto_host`, el proyecto se conecta como proyecto de servicio (
 | `proyecto_host` | Host de Shared VPC, o `null` (por defecto) |
 | `subredes` | Nombre => id o self_link de la subred; requiere `proyecto_host` |
 | `politica_borrado` | `PREVENT` (por defecto), `DELETE` o `ABANDON` |
+| `region` | Región de las cuotas de GPU: `us-central1` (por defecto) o `us-east4` |
+| `cuotas_gpu` | Familia => máximo de GPU, como `{ nvidia-l4 = 4, nvidia-a100 = 1 }` |
+| `contacto_cuotas` | Correo para Google si una cuota supera la actual; por defecto `null` |
 
 ## Salidas
 
@@ -37,6 +46,7 @@ Si se define `proyecto_host`, el proyecto se conecta como proyecto de servicio (
 | `project_id` | ID del proyecto |
 | `numero` | Número del proyecto |
 | `agentes` | Servicio => correo de su agente |
+| `cuotas_gpu` | `<familia>/<demanda\|spot>` => nombre de la preferencia de cuota |
 
 ## Ejemplo
 

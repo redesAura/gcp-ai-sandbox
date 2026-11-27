@@ -16,3 +16,8 @@ output "agentes" {
     local.con_bigquery ? { "bigquery.googleapis.com" = data.google_bigquery_default_service_account.agente[0].email } : {},
   )
 }
+
+output "cuotas_gpu" {
+  description = "Familia/tipo (demanda o spot) => nombre de la preferencia de cuota de GPU"
+  value       = { for k, c in google_cloud_quotas_quota_preference.gpu : k => c.name }
+}
