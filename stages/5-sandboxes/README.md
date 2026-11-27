@@ -21,7 +21,7 @@ Todo con `for_each` por nombre de equipo, así que cada dirección lleva `["<equ
 | Firewall | Allow de su `/22` a su `/22` con prioridad 800, antes del deny entre sandboxes (900) de la spoke |
 | CMEK | `cryptoKeyEncrypterDecrypter` en las llaves de 2-security para los agentes de las APIs que el sandbox activa: storage, bigquery, compute (y notebooks con Workbench), aiplatform y run (con agents) |
 | VPC-SC | El proyecto entra al perímetro de 2-security (al dry-run si `vpc_sc_modo_prueba`) |
-| Presupuesto | `monthly_budget_usd` (o `default_sandbox_budget_usd`) con avisos al 50, 80 y 100 % en el tópico de `cost-guard`; al 100 % la función apaga GPU, Workbench y endpoints |
+| Presupuesto | `monthly_budget_usd` (o `default_sandbox_budget_usd`) con avisos al 50, 80 y 100 % en el tópico de `cost-guard`, por correo a los administradores de facturación y a `owner_group` (un canal de correo de Cloud Monitoring en el proyecto del sandbox); al 100 % la función apaga GPU, Workbench y endpoints |
 | Monitoreo | El proyecto entra al alcance de métricas de `ai-platform`, donde están el tablero de GPU y tokens y la alerta de GPU ociosa |
 
 Servicios, solo si están en `allowed_services`:

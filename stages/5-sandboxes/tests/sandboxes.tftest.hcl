@@ -11,6 +11,12 @@ mock_provider "google" {
     }
   }
 
+  mock_resource "google_monitoring_notification_channel" {
+    defaults = {
+      id = "projects/redesaura-aisbx-prueba/notificationChannels/1234567890"
+    }
+  }
+
   mock_resource "google_service_account" {
     defaults = {
       email  = "sa-prueba@redesaura-aisbx-prueba.iam.gserviceaccount.com"
@@ -207,6 +213,15 @@ run "presupuesto_y_perimetro" {
   assert {
     condition     = module.presupuesto["alfa"].nombre_visible == "presupuesto redesaura-aisbx-alfa"
     error_message = "El nombre del presupuesto debe terminar con el ID del proyecto."
+  }
+
+  assert {
+    condition = alltrue([for n in ["alfa", "beta"] :
+      google_monitoring_notification_channel.presupuesto[n].project == "redesaura-aisbx-${n}" &&
+      google_monitoring_notification_channel.presupuesto[n].type == "email" &&
+      google_monitoring_notification_channel.presupuesto[n].labels["email_address"] == "gcp-ai-${n}@empresa.com"
+    ])
+    error_message = "Cada sandbox tiene un canal de correo a su owner_group en su propio proyecto para los avisos del presupuesto."
   }
 
   assert {

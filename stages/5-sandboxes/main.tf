@@ -139,6 +139,19 @@ locals {
   presupuestos = { for n, e in local.equipos : n => { monto_usd = e.monthly_budget_usd, topico = var.cost_guard.topico } }
 }
 
+# Los avisos de umbral también llegan al líder del equipo, no solo a los administradores de facturación
+resource "google_monitoring_notification_channel" "presupuesto" {
+  for_each = local.equipos
+
+  project      = module.proyecto[each.key].project_id
+  display_name = "Presupuesto ${local.sandboxes[each.key].nombre}"
+  type         = "email"
+  labels       = { email_address = each.value.owner_group }
+  user_labels  = local.sandboxes[each.key].etiquetas
+
+  depends_on = [module.proyecto]
+}
+
 module "presupuesto" {
   source   = "../../modules/cost-guard/presupuesto"
   for_each = local.presupuestos
@@ -153,4 +166,6 @@ module "presupuesto" {
   numero_proyecto = module.proyecto[each.key].numero
   monto_usd       = each.value.monto_usd
   topico          = each.value.topico
+
+  canales_notificacion = [google_monitoring_notification_channel.presupuesto[each.key].id]
 }
