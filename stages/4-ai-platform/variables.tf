@@ -138,6 +138,11 @@ variable "gpu_node_pools" {
       spot             = true
     }
   }
+
+  validation {
+    condition     = alltrue([for p in values(var.gpu_node_pools) : p.min >= 0 && p.max >= p.min && p.max > 0])
+    error_message = "En cada node pool min debe ser >= 0 y max >= min (y mayor que 0)."
+  }
 }
 
 variable "lectores_curated" {
