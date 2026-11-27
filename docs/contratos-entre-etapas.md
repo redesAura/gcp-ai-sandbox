@@ -22,7 +22,7 @@ Qué recibe y qué entrega cada etapa. Si una etapa cambia un output de esta lis
 
 ## CMEK
 
-Todo recurso dentro de `ai-sandbox` que guarde datos se cifra con una llave del output `llaves_cmek` de 2-security, con la forma `llaves_cmek[<región>][<servicio>]`. Servicios con llave: `storage`, `bigquery`, `compute`, `aiplatform`, `artifactregistry`, `pubsub`, `dataflow`, `secretmanager`, `logging`.
+Todo recurso dentro de `ai-sandbox` que guarde datos se cifra con una llave del output `llaves_cmek` de 2-security, con la forma `llaves_cmek[<región>][<servicio>]`. Servicios con llave: `storage`, `bigquery`, `compute`, `aiplatform`, `artifactregistry`, `pubsub`, `dataflow`, `run`, `secretmanager`, `logging`. 2-security solo da permiso sobre una llave a los agentes de los servicios que cada proyecto declara en `proyectos_ia`, porque los agentes de servicios no activados no existen.
 
 ## Orden de aplicación
 
@@ -30,7 +30,7 @@ Las llaves CMEK de 2-security solo pueden dar permisos a agentes de servicio que
 
 1. `0-bootstrap`, `1-org`, `2-security` (con `proyectos_ia` vacío), `3-networks`.
 2. `4-ai-platform` solo con los proyectos: `terraform apply -target=module.proyecto`. Crea los proyectos y sus agentes de servicio.
-3. `2-security` otra vez, con los números del output `proyectos` de 4-ai-platform en `proyectos_ia`. Da permisos sobre las llaves y mete los proyectos al perímetro.
+3. `2-security` otra vez, con `numero` y `servicios_cmek` del output `proyectos` de 4-ai-platform en `proyectos_ia` (`{ numero, servicios }`). Da permisos sobre las llaves y mete los proyectos al perímetro.
 4. `4-ai-platform` completo.
 5. `5-sandboxes`.
 
@@ -49,6 +49,7 @@ Las llaves CMEK de 2-security solo pueden dar permisos a agentes de servicio que
 | `numeros_de_proyecto` | mismas llaves => número de proyecto |
 | `valores_tags` | `"<llave>/<valor>"` => `tagValues/<id>` |
 | `roles_por_perfil` | perfil => lista de roles para los sandboxes |
+| `modelos_permitidos` | valores efectivos de la política `vertexai.allowedModels` en `ai-sandbox` |
 | `topico_scc`, `bucket_logs_auditoria`, `dataset_facturacion` | IDs |
 
 ### 2-security
@@ -80,11 +81,11 @@ Subredes que crea: `snet-hub-usc1`, `snet-hub-use4`, `snet-ai-platform-usc1` (co
 
 | Output | Forma |
 |---|---|
-| `proyectos` | `{ ai-platform, ai-data }` => `{ id, numero }`. Los números van a `proyectos_ia` de 2-security |
-| `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { raw, curated } }` |
+| `proyectos` | `{ ai-platform, ai-data }` => `{ id, numero, servicios_cmek }`. `numero` y `servicios_cmek` van a `proyectos_ia` de 2-security |
+| `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { curated } }`. La zona raw es solo el bucket |
 | `gke` | `{ nombre, region, id }` del clúster con GPU |
-| `repositorios` | formato => ID de repositorio de Artifact Registry |
-| `vertex` | IDs compartidos: tensorboard, metadata store, index endpoint, plantilla de Model Armor, dataset de registro de peticiones |
+| `repositorios` | `{ docker, kfp }` => ID de repositorio de Artifact Registry |
+| `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, tabla_registro }`. TensorBoard e índices de Vector Search son por equipo y los crea 5-sandboxes |
 | `cost_guard` | `{ topico, funcion }` al que se conectan los presupuestos de los sandboxes |
 
 ### 5-sandboxes
