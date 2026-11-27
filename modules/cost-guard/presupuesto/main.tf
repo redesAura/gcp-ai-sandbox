@@ -8,9 +8,10 @@ resource "google_billing_budget" "sandbox" {
     credit_types_treatment = "INCLUDE_ALL_CREDITS"
   }
 
+  # null usa la moneda de la cuenta de facturación; otra distinta la rechaza la API
   amount {
     specified_amount {
-      currency_code = "USD"
+      currency_code = var.moneda
       units         = tostring(var.monto_usd)
     }
   }

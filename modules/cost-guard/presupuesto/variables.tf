@@ -29,7 +29,7 @@ variable "numero_proyecto" {
 }
 
 variable "monto_usd" {
-  description = "Presupuesto mensual en dólares"
+  description = "Presupuesto mensual en la moneda de la cuenta de facturación (el nombre se mantiene por compatibilidad con monthly_budget_usd de 5-sandboxes)"
   type        = number
 
   validation {
@@ -38,8 +38,19 @@ variable "monto_usd" {
   }
 }
 
+variable "moneda" {
+  description = "Código ISO 4217 de la moneda del monto; null usa la de la cuenta de facturación, la única que acepta la API"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.moneda == null || can(regex("^[A-Z]{3}$", var.moneda))
+    error_message = "moneda debe ser un código ISO 4217 de tres letras en mayúsculas, por ejemplo USD o MXN."
+  }
+}
+
 variable "umbrales" {
-  description = "Fracciones del presupuesto que generan aviso; al 1.0 la función apaga GPU, Workbench y endpoints"
+  description = "Fracciones del presupuesto que generan aviso; al 1.0 la función apaga el sandbox"
   type        = list(number)
   default     = [0.5, 0.8, 1.0]
 

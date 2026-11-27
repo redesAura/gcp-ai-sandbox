@@ -33,7 +33,7 @@ run "umbrales_por_defecto_y_aviso_al_topico" {
   }
 }
 
-run "filtra_el_proyecto_y_el_mes_en_dolares" {
+run "filtra_el_proyecto_y_el_mes_en_la_moneda_de_la_cuenta" {
   command = plan
 
   assert {
@@ -42,9 +42,37 @@ run "filtra_el_proyecto_y_el_mes_en_dolares" {
   }
 
   assert {
-    condition     = google_billing_budget.sandbox.amount[0].specified_amount[0].units == "3000" && google_billing_budget.sandbox.amount[0].specified_amount[0].currency_code == "USD"
-    error_message = "El monto debe ir en dólares."
+    condition     = google_billing_budget.sandbox.amount[0].specified_amount[0].units == "3000"
+    error_message = "El monto debe ser monto_usd."
   }
+
+  assert {
+    condition     = var.moneda == null
+    error_message = "Por defecto no se fija moneda: se usa la de la cuenta de facturación."
+  }
+}
+
+run "moneda_explicita" {
+  command = plan
+
+  variables {
+    moneda = "MXN"
+  }
+
+  assert {
+    condition     = google_billing_budget.sandbox.amount[0].specified_amount[0].currency_code == "MXN"
+    error_message = "Si se da moneda, el monto debe ir en esa moneda."
+  }
+}
+
+run "moneda_invalida_falla" {
+  command = plan
+
+  variables {
+    moneda = "pesos"
+  }
+
+  expect_failures = [var.moneda]
 }
 
 run "nombre_visible_termina_con_el_proyecto" {
