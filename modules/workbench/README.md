@@ -9,6 +9,7 @@ Una instancia de Vertex AI Workbench. La fábrica de sandboxes (`5-sandboxes`) c
 - Discos de arranque (150 GB) y de datos (100 GB) cifrados con la llave CMEK de compute.
 - VM blindada: arranque seguro, vTPM y monitoreo de integridad.
 - Apagado automático después de `minutos_inactividad` sin uso (60 por defecto), con el metadato `idle-timeout-seconds`.
+- Terraform ignora `desired_state`: una instancia que detuvo `cost-guard` o el apagado por inactividad sigue detenida después del siguiente apply. La vuelve a encender el equipo desde la consola o con `gcloud workbench instances start`.
 - GPU opcional. Si se pide, se instalan los drivers de NVIDIA con el metadato `install-nvidia-driver`. El tipo de máquina debe ser compatible con la GPU: `g2-*` para `NVIDIA_L4`, `a2-highgpu-*` para `NVIDIA_TESLA_A100`, `n1-*` para `NVIDIA_TESLA_T4`.
 
 `google_workbench_instance` no tiene opción de Spot en el proveedor 6.x, así que las instancias son estándar. El costo se controla con el apagado por inactividad.

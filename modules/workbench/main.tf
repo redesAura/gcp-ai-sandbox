@@ -61,4 +61,9 @@ resource "google_workbench_instance" "instancia" {
       idle-timeout-seconds = tostring(var.minutos_inactividad * 60)
     })
   }
+
+  # cost-guard y el apagado por inactividad detienen la instancia; el siguiente apply no la enciende
+  lifecycle {
+    ignore_changes = [desired_state]
+  }
 }
