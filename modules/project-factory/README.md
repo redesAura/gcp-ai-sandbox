@@ -13,7 +13,11 @@ Para dar permisos sobre una llave CMEK, el agente de servicio del proyecto tiene
 Si se define `proyecto_host`, el proyecto se conecta como proyecto de servicio (requiere `compute.googleapis.com` en `apis`) y en cada subred de `subredes` recibe `roles/compute.networkUser`:
 
 - la cuenta de APIs de Google, `<número>@cloudservices.gserviceaccount.com`;
-- si `container.googleapis.com` está en `apis`, también el agente de GKE, `service-<número>@container-engine-robot.iam.gserviceaccount.com`, que además recibe `roles/container.hostServiceAgentUser` en el proyecto host.
+- si `container.googleapis.com` está en `apis`, también el agente de GKE, `service-<número>@container-engine-robot.iam.gserviceaccount.com`, que además recibe `roles/container.hostServiceAgentUser` en el proyecto host;
+- si `notebooks.googleapis.com` está en `apis`, el agente de Workbench, `service-<número>@gcp-sa-notebooks.iam.gserviceaccount.com`;
+- si `tpu.googleapis.com` está en `apis`, el agente de TPU, `service-<número>@cloud-tpu.iam.gserviceaccount.com`.
+
+Para que esos agentes existan antes del permiso, conviene incluir sus servicios en `identidades`.
 
 ## Cuotas de GPU
 

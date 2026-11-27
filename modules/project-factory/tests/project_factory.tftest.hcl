@@ -429,3 +429,42 @@ run "region_invalida_falla" {
 
   expect_failures = [var.region]
 }
+
+run "con_host_workbench_y_tpu" {
+  command = apply # con mock es simulado, no crea nada
+
+  variables {
+    apis          = ["compute.googleapis.com", "notebooks.googleapis.com", "tpu.googleapis.com"]
+    identidades   = ["notebooks.googleapis.com", "tpu.googleapis.com"]
+    proyecto_host = "redesaura-net-hub"
+    subredes = {
+      snet-aisbx-analitica-usc1 = "projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-aisbx-analitica-usc1"
+    }
+  }
+
+  assert {
+    condition     = length(google_compute_subnetwork_iam_member.usuario_red) == 3
+    error_message = "La cuenta de APIs, el agente de Workbench y el de TPU reciben networkUser."
+  }
+
+  assert {
+    condition = (
+      google_compute_subnetwork_iam_member.usuario_red["snet-aisbx-analitica-usc1/notebooks"].member == "serviceAccount:service-123456789012@gcp-sa-notebooks.iam.gserviceaccount.com" &&
+      google_compute_subnetwork_iam_member.usuario_red["snet-aisbx-analitica-usc1/notebooks"].role == "roles/compute.networkUser"
+    )
+    error_message = "El agente de Workbench debe recibir networkUser en cada subred."
+  }
+
+  assert {
+    condition = (
+      google_compute_subnetwork_iam_member.usuario_red["snet-aisbx-analitica-usc1/tpu"].member == "serviceAccount:service-123456789012@cloud-tpu.iam.gserviceaccount.com" &&
+      google_compute_subnetwork_iam_member.usuario_red["snet-aisbx-analitica-usc1/tpu"].role == "roles/compute.networkUser"
+    )
+    error_message = "El agente de TPU debe recibir networkUser en cada subred."
+  }
+
+  assert {
+    condition     = length(google_project_iam_member.gke_host) == 0
+    error_message = "Sin la API de GKE no se otorga hostServiceAgentUser."
+  }
+}

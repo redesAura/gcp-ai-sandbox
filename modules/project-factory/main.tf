@@ -2,19 +2,25 @@ locals {
   # Storage y BigQuery no usan google_project_service_identity; sus agentes salen de data sources
   identidades_beta = toset([for s in var.identidades : s if !contains(["storage.googleapis.com", "bigquery.googleapis.com"], s)])
 
-  con_storage  = contains(var.apis, "storage.googleapis.com")
-  con_bigquery = contains(var.apis, "bigquery.googleapis.com")
-  con_gke      = contains(var.apis, "container.googleapis.com")
-  con_host     = var.proyecto_host != null
+  con_storage   = contains(var.apis, "storage.googleapis.com")
+  con_bigquery  = contains(var.apis, "bigquery.googleapis.com")
+  con_gke       = contains(var.apis, "container.googleapis.com")
+  con_notebooks = contains(var.apis, "notebooks.googleapis.com")
+  con_tpu       = contains(var.apis, "tpu.googleapis.com")
+  con_host      = var.proyecto_host != null
 
   cuenta_apis_google = "serviceAccount:${google_project.proyecto.number}@cloudservices.gserviceaccount.com"
   agente_gke         = "serviceAccount:service-${google_project.proyecto.number}@container-engine-robot.iam.gserviceaccount.com"
+  agente_notebooks   = "serviceAccount:service-${google_project.proyecto.number}@gcp-sa-notebooks.iam.gserviceaccount.com"
+  agente_tpu         = "serviceAccount:service-${google_project.proyecto.number}@cloud-tpu.iam.gserviceaccount.com"
 
   subredes = { for nombre, s in var.subredes : nombre => regex("projects/[^/]+/regions/[^/]+/subnetworks/[^/]+$", s) }
 
   usuarios_red = merge(
     { for nombre, s in local.subredes : "${nombre}/apis" => { subred = s, miembro = local.cuenta_apis_google } },
     local.con_gke ? { for nombre, s in local.subredes : "${nombre}/gke" => { subred = s, miembro = local.agente_gke } } : {},
+    local.con_notebooks ? { for nombre, s in local.subredes : "${nombre}/notebooks" => { subred = s, miembro = local.agente_notebooks } } : {},
+    local.con_tpu ? { for nombre, s in local.subredes : "${nombre}/tpu" => { subred = s, miembro = local.agente_tpu } } : {},
   )
 }
 
