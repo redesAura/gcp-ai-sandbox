@@ -82,3 +82,40 @@ jobs:
           directory: .
           framework: terraform
           quiet: true
+
+  policies:
+    runs-on: ubuntu-latest
+    env:
+      CONFTEST_VERSION: 0.56.0
+      CONFTEST_SHA256: 620f41640d63bbde1646a108ce2816ba54c980466ceebb7e754dda2d508e8cd5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: open-policy-agent/setup-opa@v2
+        with:
+          version: 0.70.0
+
+      - name: instalar conftest
+        run: |
+          base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
+          archivo="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          curl -fsSLO "$base/$archivo"
+          echo "$CONFTEST_SHA256  $archivo" | sha256sum --check
+          tar -xzf "$archivo" conftest
+          sudo mv conftest /usr/local/bin/conftest
+
+      - name: opa check
+        run: opa check --strict policies/
+
+      - name: opa test
+        run: opa test policies/ -v
+
+      - name: conftest
+        run: |
+          shopt -s nullglob
+          archivos=(stages/5-sandboxes/teams/*.yaml stages/5-sandboxes/teams/*.yml)
+          if [ ${#archivos[@]} -eq 0 ]; then
+            echo "No hay archivos de equipo"
+            exit 0
+          fi
+          conftest test --combine --policy policies --data policies/data.yaml "${archivos[@]}"
