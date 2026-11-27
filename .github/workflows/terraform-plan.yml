@@ -1,0 +1,49 @@
+# Plan y estimación de costo en cada PR que toca etapas o módulos.
+# Los jobs que necesitan GCP solo corren con la variable GCP_HABILITADO=true.
+name: terraform-plan
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "stages/**"
+      - "modules/**"
+
+permissions:
+  contents: read
+
+jobs:
+  etapas:
+    runs-on: ubuntu-latest
+    outputs:
+      etapas: ${{ steps.cambios.outputs.etapas }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: cambios
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          etapas=$(bash .github/scripts/etapas_cambiadas.sh "$BASE" "$HEAD")
+          echo "Etapas afectadas: $etapas"
+          echo "etapas=$etapas" >> "$GITHUB_OUTPUT"
+
+  plan:
+    needs: etapas
+    if: vars.GCP_HABILITADO == 'true' && needs.etapas.outputs.etapas != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        etapa: ${{ fromJSON(needs.etapas.outputs.etapas) }}
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: ./.github/workflows/terraform-etapa.yml
+    with:
+      etapa: ${{ matrix.etapa }}
+      accion: plan
+    secrets: inherit
