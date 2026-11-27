@@ -101,18 +101,6 @@ resource "google_bigquery_dataset_iam_member" "curated" {
   member     = each.value
 }
 
-# Los endpoints del sandbox escriben el registro de peticiones en el dataset compartido de ai-platform
-resource "google_bigquery_dataset_iam_member" "registro_peticiones" {
-  for_each = local.equipos
-
-  project    = var.proyecto_ai_platform
-  dataset_id = var.vertex.dataset_registro
-  role       = "roles/bigquery.dataEditor"
-  member     = local.agente_vertex[each.key]
-
-  depends_on = [module.proyecto]
-}
-
 resource "google_project_iam_member" "model_armor" {
   for_each = local.equipos
 

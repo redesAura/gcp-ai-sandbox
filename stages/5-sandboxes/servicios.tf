@@ -57,6 +57,42 @@ module "vertex_training" {
   depends_on = [module.proyecto, google_kms_crypto_key_iam_member.cmek, google_access_context_manager_service_perimeter_resource.sandbox, google_access_context_manager_service_perimeter_dry_run_resource.sandbox]
 }
 
+# Registro de peticiones y respuestas de los endpoints, en el propio sandbox para que ningún equipo
+# vea los prompts de otro. Vertex AI crea la tabla y exige que no exista
+resource "google_bigquery_dataset" "registro" {
+  for_each = local.con_servicio["vertex-endpoints"]
+
+  project                         = module.proyecto[each.key].project_id
+  dataset_id                      = "${replace(local.sandboxes[each.key].nombre, "-", "_")}_registro"
+  location                        = var.region
+  description                     = "Registro de peticiones y respuestas de los endpoints del sandbox ${each.key}"
+  default_partition_expiration_ms = var.prompt_log_retention_days * 24 * 60 * 60 * 1000
+  delete_contents_on_destroy      = true
+  labels                          = local.sandboxes[each.key].etiquetas
+
+  default_encryption_configuration {
+    kms_key_name = local.llaves["bigquery"]
+  }
+
+  depends_on = [google_kms_crypto_key_iam_member.cmek, google_access_context_manager_service_perimeter_resource.sandbox, google_access_context_manager_service_perimeter_dry_run_resource.sandbox]
+}
+
+resource "google_bigquery_dataset_iam_member" "registro" {
+  for_each = merge([
+    for n, e in local.con_servicio["vertex-endpoints"] : merge(
+      { "${n}/vertex" = { equipo = n, rol = "roles/bigquery.dataEditor", miembro = local.agente_vertex[n] } },
+      { for m in var.lectores_registro : "${n}/${m}" => { equipo = n, rol = "roles/bigquery.dataViewer", miembro = m } },
+    )
+  ]...)
+
+  project    = module.proyecto[each.value.equipo].project_id
+  dataset_id = google_bigquery_dataset.registro[each.value.equipo].dataset_id
+  role       = each.value.rol
+  member     = each.value.miembro
+
+  depends_on = [module.proyecto]
+}
+
 # El lado consumidor de PSC se agrega con adjunto_servicio después del primer despliegue de un modelo
 module "vertex_endpoints" {
   source   = "../../modules/vertex-endpoints"
@@ -66,12 +102,12 @@ module "vertex_endpoints" {
   region           = var.region
   nombre           = "${local.sandboxes[each.key].nombre}-endpoint"
   llave_aiplatform = local.llaves["aiplatform"]
-  tabla_registro   = var.vertex.tabla_registro
+  tabla_registro   = "bq://${module.proyecto[each.key].project_id}.${google_bigquery_dataset.registro[each.key].dataset_id}.${replace(local.sandboxes[each.key].nombre, "-", "_")}_endpoint"
   red              = var.red_spoke.id
   subred           = google_compute_subnetwork.equipo[each.key].id
   etiquetas        = local.sandboxes[each.key].etiquetas
 
-  depends_on = [module.proyecto, google_kms_crypto_key_iam_member.cmek, google_access_context_manager_service_perimeter_resource.sandbox, google_access_context_manager_service_perimeter_dry_run_resource.sandbox, google_bigquery_dataset_iam_member.registro_peticiones]
+  depends_on = [module.proyecto, google_kms_crypto_key_iam_member.cmek, google_access_context_manager_service_perimeter_resource.sandbox, google_access_context_manager_service_perimeter_dry_run_resource.sandbox, google_bigquery_dataset_iam_member.registro]
 }
 
 module "vector_search" {

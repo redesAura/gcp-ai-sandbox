@@ -67,11 +67,6 @@ variables {
     docker = "projects/redesaura-ai-platform/locations/us-central1/repositories/redesaura-mlops-docker"
   }
 
-  vertex = {
-    dataset_registro = "registro_peticiones"
-    tabla_registro   = "bq://redesaura-ai-platform.registro_peticiones.peticiones"
-  }
-
   cost_guard = {
     topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard"
   }
@@ -289,9 +284,43 @@ run "iam_por_perfil" {
     error_message = "Los agentes de Vertex AI y Cloud Run leen el repositorio docker compartido."
   }
 
+}
+
+run "registro_de_peticiones_por_sandbox" {
+  command = plan
+
+  variables {
+    lectores_registro = ["group:revisores-ia@empresa.com"]
+  }
+
   assert {
-    condition     = google_bigquery_dataset_iam_member.registro_peticiones["alfa"].dataset_id == "registro_peticiones" && google_bigquery_dataset_iam_member.registro_peticiones["alfa"].role == "roles/bigquery.dataEditor"
-    error_message = "El agente de Vertex AI escribe en el dataset de registro."
+    condition     = keys(google_bigquery_dataset.registro) == ["alfa"]
+    error_message = "Solo los equipos con vertex-endpoints tienen dataset de registro."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.registro["alfa"].project == "redesaura-aisbx-alfa" && google_bigquery_dataset.registro["alfa"].dataset_id == "redesaura_aisbx_alfa_registro"
+    error_message = "El registro vive en el proyecto del sandbox, no en el dataset compartido."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.registro["alfa"].default_encryption_configuration[0].kms_key_name == "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery" && google_bigquery_dataset.registro["alfa"].default_partition_expiration_ms == 7776000000
+    error_message = "El dataset de registro usa la llave bigquery y borra cada partición a los 90 días."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.registro["alfa"].labels["team"] == "alfa" && google_bigquery_dataset.registro["alfa"].labels["expires"] == "2027-06-30"
+    error_message = "El dataset de registro lleva las etiquetas del equipo."
+  }
+
+  assert {
+    condition     = toset(keys(google_bigquery_dataset_iam_member.registro)) == toset(["alfa/vertex", "alfa/group:revisores-ia@empresa.com"]) && google_bigquery_dataset_iam_member.registro["alfa/group:revisores-ia@empresa.com"].role == "roles/bigquery.dataViewer"
+    error_message = "Solo el agente de Vertex AI del sandbox escribe el registro; plataforma lo lee si se pide."
+  }
+
+  assert {
+    condition     = alltrue([for d in google_bigquery_dataset_iam_member.registro : d.project == "redesaura-aisbx-alfa"])
+    error_message = "Ningún sandbox recibe permisos sobre datasets de registro de ai-platform."
   }
 }
 

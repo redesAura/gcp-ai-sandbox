@@ -197,16 +197,25 @@ variable "repositorios" {
   }
 }
 
-variable "vertex" {
-  description = "Recursos compartidos de Vertex AI (salida vertex de 4-ai-platform); se usan dataset_registro y tabla_registro"
-  type = object({
-    dataset_registro = string
-    tabla_registro   = string
-  })
+variable "prompt_log_retention_days" {
+  description = "Días que se guarda el registro de peticiones y respuestas de los endpoints de cada sandbox"
+  type        = number
+  default     = 90
 
   validation {
-    condition     = can(regex("^bq://[^.]+\\.[A-Za-z0-9_]+\\.[A-Za-z0-9_-]+$", var.vertex.tabla_registro))
-    error_message = "vertex.tabla_registro debe tener la forma bq://proyecto.dataset.tabla."
+    condition     = var.prompt_log_retention_days >= 1 && var.prompt_log_retention_days <= 3650 && floor(var.prompt_log_retention_days) == var.prompt_log_retention_days
+    error_message = "prompt_log_retention_days debe ser un entero entre 1 y 3650."
+  }
+}
+
+variable "lectores_registro" {
+  description = "Miembros IAM de plataforma que leen el registro de peticiones de todos los sandboxes, como group:revisores-ia@empresa.com"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for m in var.lectores_registro : can(regex("^(user|group|serviceAccount):", m))])
+    error_message = "Cada miembro de lectores_registro debe empezar con user:, group: o serviceAccount:."
   }
 }
 

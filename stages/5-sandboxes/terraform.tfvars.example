@@ -61,12 +61,6 @@ repositorios = {
   kfp    = "projects/redesaura-ai-platform/locations/us-central1/repositories/redesaura-mlops-kfp"
 }
 
-# Salida vertex de 4-ai-platform; se usan dataset_registro y tabla_registro (el resto se ignora)
-vertex = {
-  dataset_registro = "registro_peticiones"
-  tabla_registro   = "bq://redesaura-ai-platform.registro_peticiones.peticiones"
-}
-
 # Salida cost_guard de 4-ai-platform; se usa topico
 cost_guard = {
   topico = "projects/redesaura-ai-platform/topics/redesaura-cost-guard"
@@ -74,6 +68,10 @@ cost_guard = {
 
 default_sandbox_budget_usd = 2000
 workbench_idle_minutes     = 60
+prompt_log_retention_days  = 90
+
+# Quién de plataforma lee el registro de peticiones de los sandboxes (auditoría y evaluación)
+lectores_registro = [] # por ejemplo ["group:revisores-ia@redesaura.com"]
 
 # Equipo => imagen del agente y APIs internas aprobadas como herramientas (las decide plataforma)
 imagenes_agentes            = {} # por ejemplo { riesgos = "us-central1-docker.pkg.dev/redesaura-ai-platform/redesaura-mlops-docker/agente:1.0" }
