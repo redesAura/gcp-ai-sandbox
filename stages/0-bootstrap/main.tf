@@ -34,6 +34,13 @@ resource "google_project_service" "apis" {
     "cloudkms.googleapis.com",
     "cloudbilling.googleapis.com",
     "serviceusage.googleapis.com",
+    # Las llamadas a nivel organización o carpeta de las etapas se cobran a este proyecto
+    "orgpolicy.googleapis.com",
+    "accesscontextmanager.googleapis.com",
+    "essentialcontacts.googleapis.com",
+    "securitycenter.googleapis.com",
+    "logging.googleapis.com",
+    "compute.googleapis.com",
   ])
 
   project            = google_project.seed.project_id
