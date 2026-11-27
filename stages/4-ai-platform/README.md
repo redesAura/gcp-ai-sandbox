@@ -38,16 +38,15 @@ Los agentes de servicio que cifran con CMEK se crean junto con el proyecto para 
 
 **Observabilidad** en `ai-platform` ([`modules/observability`](../../modules/observability)): tablero de uso de GPU, Vertex AI y tokens, alerta de GPU ociosa que llama a `cost-guard`, SLO de la API de Vertex AI y la vista `costo_por_equipo` sobre la exportación de facturación de `1-org`. La vista va en `region_facturacion` (la del dataset de facturación) con la llave `bigquery` de esa región, porque BigQuery no permite vistas entre regiones.
 
-**Permisos para 5-sandboxes.** Si se da `cuenta_sandboxes`, `sa-5-sandboxes` recibe permisos solo sobre recursos puntuales, nunca de administrador del proyecto:
+**Permisos para 5-sandboxes.** Si se da `cuenta_sandboxes`, `sa-5-sandboxes` recibe permisos solo sobre recursos puntuales, nunca de administrador. Donde cambia IAM, usa un rol personalizado con solo `get`, `getIamPolicy` y `setIamPolicy` del recurso, y una condición (`modifiedGrantsByRole`) que solo le deja dar un rol:
 
-| Recurso | Rol | Para |
-|---|---|---|
-| Tópico de `cost-guard` | `roles/pubsub.admin` | Conectar el presupuesto de cada sandbox |
-| Proyecto `ai-platform` | `roles/monitoring.metricsScopesAdmin` | Agregar cada sandbox al alcance de métricas |
-| Bucket curated | `roles/storage.admin` | Dar a cada equipo lectura de sus rutas |
-| Dataset curated | `roles/bigquery.dataOwner` | Dar a cada equipo lectura de sus tablas |
-| Dataset de registro de peticiones | `roles/bigquery.dataOwner` | Dar escritura al agente de Vertex AI de cada sandbox |
-| Repositorios `docker` y `kfp` | `roles/artifactregistry.admin` | Dar lectura a cada sandbox |
+| Recurso | Rol | Solo puede dar | Para |
+|---|---|---|---|
+| Tópico de `cost-guard` | `concesorTopicoCostGuard` (ai-platform) | `roles/pubsub.publisher` | Conectar el presupuesto de cada sandbox |
+| Bucket curated | `concesorCurated` (ai-data) | `roles/storage.objectViewer` | Dar a cada equipo lectura de sus rutas |
+| Repositorios `docker` y `kfp` | `concesorRepositorios` (ai-platform) | `roles/artifactregistry.reader` | Dar lectura a cada sandbox |
+| Proyecto `ai-platform` | `roles/resourcemanager.projectIamAdmin` | `roles/container.clusterViewer` | Que los ingenieros de ML vean el clúster compartido |
+| Proyecto `ai-platform` | `roles/monitoring.metricsScopesAdmin` | - | Agregar cada sandbox al alcance de métricas |
 
 Con `region = "us-east4"` el clúster, el lago, MLOps y los guardrails se van a esa región, con `snet-ai-platform-use4` y sus rangos y las llaves de us-east4. El piso de Model Armor es de la carpeta y no depende de la región. La lista de modelos permitidos la pone `1-org`, que es la etapa de políticas de organización.
 
