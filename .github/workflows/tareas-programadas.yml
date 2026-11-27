@@ -115,8 +115,22 @@ jobs:
             git rm -q "$archivo"
             git commit -q -m "chore(5-sandboxes): remove expired sandbox $equipo"
             git push -q -f origin "$rama"
+            printf '%s\n' \
+              "El sandbox \`$equipo\` venció hace más de 7 días y ya recibió los avisos. Al hacer merge, el apply de 5-sandboxes destruye su proyecto. Para conservarlo, cierra este PR y extiende \`expires\` en \`$archivo\`." \
+              "" \
+              "### Antes del merge" \
+              "" \
+              "El apply falla si quedan recursos creados a mano que usan el endpoint o la subred del equipo. En el proyecto \`<prefijo>-aisbx-$equipo\`:" \
+              "" \
+              "- [ ] Retirar los modelos desplegados en los endpoints de Vertex AI (\`gcloud ai endpoints undeploy-model\`), o correr antes el apagado de cost-guard (un aviso de presupuesto al 100 % en su tópico), que los retira." \
+              "- [ ] Borrar las VM, instancias de Workbench y TPU creadas a mano en la subred del equipo (detenidas también cuentan)." \
+              "- [ ] Borrar las reglas de reenvío y direcciones de PSC creadas a mano en la subred del equipo." \
+              "- [ ] Quitar al equipo de \`adjuntos_psc_endpoints\`, \`adjuntos_psc_vector_search\`, \`imagenes_agentes\` y \`servicios_aprobados_agentes\` en \`TFVARS_5_SANDBOXES\`." \
+              "" \
+              "La lista completa está en el README de 5-sandboxes, sección Vencimiento y borrado." \
+              > "$RUNNER_TEMP/cuerpo.md"
             gh pr create --base main --head "$rama" \
               --title "Borrar sandbox vencido $equipo" \
-              --body "El sandbox \`$equipo\` venció hace más de 7 días y ya recibió los avisos. Al hacer merge, el apply de 5-sandboxes destruye su proyecto. Para conservarlo, cierra este PR y extiende \`expires\` en \`$archivo\`."
+              --body-file "$RUNNER_TEMP/cuerpo.md"
             git switch -q --detach "$GITHUB_SHA"
           done

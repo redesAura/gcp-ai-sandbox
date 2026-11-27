@@ -1,6 +1,7 @@
 # Apply automático después del merge, en orden y solo en las etapas afectadas.
 # 0-bootstrap se aplica a mano (crea las cuentas y el proveedor WIF que usa este flujo).
 # Cada etapa usa el environment del mismo nombre (1-org, 2-security...) para sus aprobadores.
+# A mano (workflow_dispatch desde main) aplica solo la etapa elegida, también con su environment.
 name: terraform-apply
 
 on:
@@ -9,6 +10,13 @@ on:
     paths:
       - "stages/**"
       - "modules/**"
+  workflow_dispatch:
+    inputs:
+      etapa:
+        description: Etapa a aplicar
+        type: choice
+        required: true
+        options: [1-org, 2-security, 3-networks, 4-ai-platform, 5-sandboxes]
 
 permissions:
   contents: read
@@ -31,8 +39,19 @@ jobs:
         env:
           BASE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
+          EVENTO: ${{ github.event_name }}
+          ETAPA: ${{ inputs.etapa }}
+          RAMA: ${{ github.ref }}
         run: |
-          etapas=$(bash .github/scripts/etapas_cambiadas.sh "$BASE" "$HEAD")
+          if [ "$EVENTO" = "workflow_dispatch" ]; then
+            if [ "$RAMA" != "refs/heads/main" ]; then
+              echo "::error::El apply a mano solo corre desde main"
+              exit 1
+            fi
+            etapas=$(jq -cn --arg e "$ETAPA" '[$e]')
+          else
+            etapas=$(bash .github/scripts/etapas_cambiadas.sh "$BASE" "$HEAD")
+          fi
           echo "Etapas afectadas: $etapas"
           echo "etapas=$etapas" >> "$GITHUB_OUTPUT"
 

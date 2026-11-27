@@ -25,7 +25,7 @@ Todos los días un flujo programado revisa `expires`:
 
 - 14 días y 3 días antes, abre (o actualiza) un issue con la etiqueta `vencimiento` que menciona a los dueños del archivo en CODEOWNERS.
 - El día que vence, avisa que el sandbox se borrará 7 días después.
-- A los 7 días de vencido, abre un PR que borra el archivo. Al hacer merge, el apply destruye el proyecto.
+- A los 7 días de vencido, abre un PR que borra el archivo, con la lista de lo que hay que limpiar a mano antes del merge (modelos desplegados, VM y reglas de PSC creadas a mano; ver [Vencimiento y borrado](../README.md#vencimiento-y-borrado)). Al hacer merge, el apply destruye el proyecto.
 
 Para extender un sandbox basta un PR que cambie `expires`, aprobado por el líder. Para conservarlo después de que llegó el PR de borrado, se cierra ese PR y se extiende la fecha.
 

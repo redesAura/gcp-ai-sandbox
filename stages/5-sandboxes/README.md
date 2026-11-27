@@ -88,6 +88,15 @@ El agente de Vertex AI del sandbox recibe `roles/modelarmor.user` en su proyecto
 
 `expires` queda como etiqueta del proyecto y en la salida `sandboxes`. El flujo programado avisa a los 14 y 3 días y, 7 días después de vencido, abre un PR que borra el archivo ([`teams/README.md`](teams/README.md)). Al hacer merge, el apply destruye todo lo del equipo: servicios, permisos, presupuesto, subred, firewall, la entrada del perímetro y el proyecto (`DELETE`, que lo deja 30 días en papelera antes de borrarlo del todo).
 
+Terraform destruye la subred (que vive en el proyecto host) y el endpoint antes que el proyecto, y Google rechaza borrar un endpoint con modelos desplegados o una subred que todavía usa alguna VM o regla de reenvío. Antes de hacer merge del PR de borrado (el PR trae esta lista), en el proyecto del sandbox:
+
+1. Retirar los modelos desplegados en los endpoints de Vertex AI (`gcloud ai endpoints undeploy-model`), o correr antes el apagado de `cost-guard` (un aviso de presupuesto al 100 % en su tópico), que los retira.
+2. Borrar las VM, instancias de Workbench y TPU que el equipo creó a mano en su subred; una VM detenida también la ocupa. Las que creó Terraform se destruyen solas.
+3. Borrar las reglas de reenvío y direcciones de PSC creadas a mano en la subred.
+4. Quitar al equipo de `adjuntos_psc_endpoints` y `adjuntos_psc_vector_search` (si queda, el plan falla) y de `imagenes_agentes` y `servicios_aprobados_agentes` en `TFVARS_5_SANDBOXES`.
+
+Si el apply falla a medias, se completa la lista y se vuelve a aplicar la etapa con `workflow_dispatch` de `terraform-apply`.
+
 ## Entradas
 
 Todas salen de otras etapas por variables; [`terraform.tfvars.example`](terraform.tfvars.example) dice de qué output sale cada una.
