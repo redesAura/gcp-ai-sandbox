@@ -48,6 +48,12 @@ Los endpoints no escalan a cero con la configuración GA: un modelo desplegado m
 - Desplegar con escalado a cero (vista previa, API `v1beta1`): `minReplicaCount: 0` y `scaleToZeroSpec` en el `deployModel`. La réplica se apaga tras el tiempo sin tráfico y vuelve con la primera petición.
 - Quitar el modelo al final del día (`gcloud ai endpoints undeploy-model`) y volver a desplegarlo en la mañana. El presupuesto del sandbox hace lo mismo al llegar al 100 %.
 
+### Riesgos conocidos
+
+- **PSC tras quitar el modelo.** Si el endpoint pasa más de unos 10 minutos sin modelo desplegado, Google puede borrar el service attachment y la regla de reenvío del lado consumidor queda en `CLOSED`. Después de un undeploy nocturno o de un apagado por presupuesto, al volver a desplegar hay que leer el service attachment nuevo y volver a pasarlo en `adjunto_servicio` (el apply recrea la regla de PSC).
+- **`proyectos_permitidos` recrea el endpoint.** Cambiar la lista de proyectos de PSC destruye el endpoint y lo crea de nuevo, con los modelos desplegados y el attachment incluidos.
+- **Modelos de Model Garden dentro del perímetro.** Desplegar un modelo abierto de Model Garden puede necesitar leer los buckets de artefactos de modelos de Google, que están fuera del perímetro de VPC-SC, y entonces haría falta una regla de egreso. Hay que comprobarlo con el modelo de la demo antes de la demo.
+
 ## Entradas
 
 | Variable | Descripción |
