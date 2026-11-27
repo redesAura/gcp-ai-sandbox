@@ -45,7 +45,7 @@ The plan was one endpoint in the hub, shared with the spoke through Network Conn
 
 Sandboxes can't reach each other or the data subnet
 
-The spoke firewall blocks traffic from the sandbox block to other sandboxes and to the data subnet. Sandboxes still reach the platform subnet, because that's where the shared GPU cluster and the model endpoints live, and they still reach Private Service Access for Vector Search. Data only gets to sandboxes through Google APIs, never over the network. 5-sandboxes adds one allow rule per team so machines inside the same sandbox can talk to each other.
+The spoke firewall blocks traffic from the sandbox block to other sandboxes and to the data subnet. Sandboxes still reach the platform subnet, because that's where the shared GPU cluster and the model endpoints live, and they still reach the Private Service Connect endpoints they use for Vector Search and model serving. Data only gets to sandboxes through Google APIs, never over the network. 5-sandboxes adds one allow rule per team so machines inside the same sandbox can talk to each other.
 
 
 On-prem doesn't get routes to the sandboxes
@@ -111,3 +111,33 @@ The TPU VM resource has no setting for our own key on its boot disk. Training da
 GKE uses the compute key for disks and secrets
 
 2-security doesn't create a separate key for GKE. The cluster uses the compute key both for node disks and for encrypting Kubernetes secrets. Adding a key just for GKE means changing 2-security, and nothing in the PDF asks for it.
+
+
+Allowed models are listed one by one
+
+The org policy that limits which Model Garden models can be used doesn't accept wildcards, so "gemini" can't just mean every Gemini model. Each family in allowed_models maps to a list of exact model IDs, and a new model version has to be added to that list by hand. That's actually in line with the PDF, which says adding a model needs a license and security review. The Vertex embedding models are allowed by default, otherwise the policy would also block the embeddings Vector Search needs.
+
+
+Vector Search and the Feature Store can't use our own keys yet
+
+This one is a real gap. The PDF wants our own keys on 100% of Vertex AI resources and also pins the Google provider to 6.x. In provider 6.50 (the last 6.x we use), Vector Search indexes, their endpoints and the Feature Store online store have no setting for a customer key, in either the regular or the beta provider. 1-org requires keys for Vertex AI in the ai-sandbox folder, so on a real deployment Google would most likely refuse to create them. The code is written and tested, but making it deployable needs one of two things: a newer provider that exposes the key setting, or an exception to the key policy for those resources. We can't confirm which without a real account.
+
+
+Things Terraform can't create are documented, not faked
+
+Training jobs, model deployments, Model Registry entries, pipeline runs and per-request safety settings are all runtime operations in Vertex AI, not Terraform resources. Vertex AI Agent Builder has no Terraform resource either. The modules build everything those need (buckets, keys, accounts, private endpoints, logging) and each module's README explains how a team does the runtime part. Agents run on a private Cloud Run service that can only call the internal services listed as approved.
+
+
+Endpoints don't scale to zero from Terraform
+
+The PDF wants endpoints to scale to zero outside working hours. That's set when a model is deployed, not when the endpoint is created, so it lives in the endpoints module README as a deployment step. The budget shutdown in sprint 5 also undeploys models when a sandbox runs out of money.
+
+
+Prompt logs expire by partition
+
+The prompt and response log table is split by day and each day is deleted after 90 days. Expiring the whole table instead would delete every log at once when the table turns 90 days old.
+
+
+The Feature Store is reachable only through Private Service Connect
+
+It's the same rule as everything else in the sandbox: no public endpoints. It also can't use our own key, see the Vector Search entry above.
