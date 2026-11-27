@@ -1,80 +1,122 @@
 # gcp-ai-sandbox
 
-Sandbox de IA sobre Google Cloud definido con Terraform: una *landing zone* (organización, seguridad, redes) más una plataforma de Vertex AI y sandboxes por equipo, entregada en 5 sprints.
+Sandbox de IA sobre Google Cloud definido con Terraform: una *landing zone* (organización, seguridad, redes) más una plataforma de Vertex AI y GKE con GPU compartida, y un sandbox por equipo que se pide con un archivo YAML. Se entregó en 5 sprints.
 
-> **Importante:** el proyecto no tiene cuenta ni presupuesto de Google Cloud. **Nada se despliega.** Nunca ejecutes `terraform apply` ni `terraform plan` contra un proyecto real. Todo se valida con `terraform fmt`, `terraform validate` y `terraform test` usando `mock_provider`.
+## Estado
+
+Las seis etapas (`0-bootstrap` a `5-sandboxes`) y todos los módulos están implementados y probados con proveedores simulados. **Nada se ha desplegado:** el proyecto no tiene cuenta ni presupuesto de Google Cloud. No ejecutes `terraform apply` ni `terraform plan` contra una organización real si no vas a desplegar de verdad; la guía para eso está en [`docs/despliegue.md`](docs/despliegue.md).
+
+Lo que sí se valida en cada pull request: `terraform fmt`, `validate` y `test` con `mock_provider`, tflint, checkov, las políticas de los archivos de equipo con OPA y Conftest, y la función de apagado por costo con pytest. Los proveedores simulados no revisan valores (roles, APIs, tipos de máquina), así que el primer despliegue real puede encontrar errores que las pruebas no ven. Los huecos conocidos están en [`decisions.md`](decisions.md).
 
 ## Estructura
 
 ```
 gcp-ai-sandbox/
 ├── .github/
-│   ├── CODEOWNERS                # equipo @redesAura/plataforma es dueño de modules/, stages/ y .github/
+│   ├── CODEOWNERS                # plataforma es dueña de todo; cada líder, de su archivo de equipo
+│   ├── dependabot.yml            # actualizaciones de las GitHub Actions fijadas por commit
+│   ├── scripts/                  # etapas afectadas, costo contra presupuesto, vencimientos
 │   └── workflows/
-│       └── terraform-ci.yml      # pipeline de CI que corre en cada pull request a main
+│       ├── terraform-ci.yml      # checks estáticos, políticas y pytest en cada PR
+│       ├── terraform-plan.yml    # plan con estimación de costo en cada PR (con GCP_HABILITADO)
+│       ├── terraform-apply.yml   # apply en orden después del merge (con GCP_HABILITADO)
+│       ├── terraform-etapa.yml   # flujo reutilizable de plan, apply y drift de una etapa
+│       └── tareas-programadas.yml # drift diario, avisos de vencimiento y borrado de sandboxes
 ├── .tflint.hcl                   # configuración de tflint (plugin de reglas de Google 0.39.0)
+├── decisions.md                  # lo que decidimos donde el reto era ambiguo
 ├── docs/
-│   └── adr/                      # registros de decisiones de arquitectura (ADRs)
-├── modules/                      # módulos reutilizables de Terraform
+│   ├── adr/                      # registros de decisiones de arquitectura
+│   ├── contratos-entre-etapas.md # entradas, salidas y orden de aplicación de cada etapa
+│   ├── despliegue.md             # de una organización vacía al primer sandbox
+│   ├── guia-equipos.md           # cómo pedir un sandbox y usar GPU sin gastar de más
+│   ├── plan-ip.md                # rangos de red
+│   └── runbooks.md               # procedimientos de operación
+├── modules/
 │   ├── agents/                   # agente en Cloud Run interno con herramientas aprobadas
 │   ├── ai-guardrails/            # Model Armor y registro de peticiones en BigQuery
+│   ├── cost-guard/               # tópico y función que apagan un sandbox al 100 % del presupuesto
+│   │   └── presupuesto/          # presupuesto mensual por sandbox con avisos al 50, 80 y 100 %
 │   ├── data-lake/                # zonas raw y curated con CMEK
 │   ├── dlp-pipeline/             # anonimización de raw a curated con Sensitive Data Protection
 │   ├── firewall/                 # política de firewall jerárquica
 │   ├── gke-gpu/                  # clúster privado con node pools de GPU que escalan a cero
 │   ├── hybrid-connectivity/      # HA VPN hacia on-premises
 │   ├── kms/                      # key rings y llaves CMEK por región
-│   ├── mlops/                    # Artifact Registry, Pipelines, metadata y Feature Store
+│   ├── mlops/                    # Artifact Registry, metadata de Vertex AI y Feature Store
 │   ├── network-hub/              # VPC hub, NCC, DNS privado
 │   ├── network-spoke/            # VPC spoke, PSA, PSC, Cloud NAT
-│   ├── project-factory/          # proyecto con APIs, agentes de servicio y Shared VPC
+│   ├── observability/            # tablero de GPU, alerta de GPU ociosa, SLO y vista de costos
+│   ├── project-factory/          # proyecto con APIs, agentes de servicio, Shared VPC y cuotas de GPU
 │   ├── tpu/                      # TPU VM sin IP pública
-│   ├── vector-search/            # índice y endpoint privado de Vector Search por equipo
+│   ├── vector-search/            # índice y endpoint privado de Vector Search (hoy se crea por API)
 │   ├── vertex-endpoints/         # endpoint privado por PSC con registro de peticiones
 │   ├── vertex-models/            # política de modelos permitidos de Model Garden
 │   ├── vertex-training/          # bucket, TensorBoard y metadata para entrenamiento
 │   ├── vpc-sc/                   # access policy, access level y perímetro de VPC-SC
 │   └── workbench/                # instancia de Workbench con apagado por inactividad
-├── policies/                     # políticas como código (sprints posteriores)
-├── tests/                        # pruebas compartidas (sprints posteriores)
+├── policies/                     # reglas de Rego para los archivos de equipo
 └── stages/                       # cada etapa es una configuración de Terraform independiente
     ├── 0-bootstrap/              # proyecto semilla, bucket de estado, KMS, cuentas de servicio, WIF
     ├── 1-org/                    # carpetas, proyectos de common, políticas de organización, logging, SCC
     ├── 2-security/               # CMEK, Secret Manager, VPC-SC, firewall jerárquico
-    ├── 3-networks/               # Shared VPC hub-and-spoke
-    ├── 4-ai-platform/            # Vertex AI y clúster GKE con GPU compartido
-    └── 5-sandboxes/              # un sandbox por equipo (teams/)
+    ├── 3-networks/               # Shared VPC hub-and-spoke y HA VPN
+    ├── 4-ai-platform/            # Vertex AI, lago de datos, GKE con GPU, cost-guard, observabilidad
+    └── 5-sandboxes/              # un sandbox por archivo de teams/
 ```
 
-Cada etapa tiene su propio `versions.tf` (Terraform `>= 1.9.0, < 2.0.0`, proveedores `google` y `google-beta` `~> 6.0`) y su `.terraform.lock.hcl` versionado. Por ahora las etapas `0-bootstrap` a `3-networks` tienen recursos y pruebas; las demás se implementan en los siguientes sprints. Cada módulo de `modules/` tiene sus pruebas en su propia carpeta `tests/`. Los valores que una etapa toma de otra están en [`docs/contratos-entre-etapas.md`](docs/contratos-entre-etapas.md).
+Cada etapa y cada módulo tiene su `versions.tf` (Terraform `>= 1.9.0, < 2.0.0`, proveedores `google` y `google-beta` `~> 6.0`), su `.terraform.lock.hcl` versionado (6.50.0) y sus pruebas en `tests/`. Las etapas se pasan valores por variables, nunca leyendo el estado de otra; qué recibe y qué entrega cada una está en [`docs/contratos-entre-etapas.md`](docs/contratos-entre-etapas.md).
 
 Los recursos usan el prefijo `redesaura` (por ejemplo `redesaura-seed` y `redesaura-tfstate`). Va en minúsculas porque Google Cloud no acepta mayúsculas en IDs de proyecto ni nombres de bucket.
 
 ## Requisitos
 
-- Terraform 1.9 o superior:
+- Terraform 1.9 (el CI usa 1.9.8):
   ```bash
   brew tap hashicorp/tap
   brew install hashicorp/tap/terraform
   ```
-- No hace falta instalar tflint ni checkov: solo corren en GitHub Actions.
+- Opcionales, para correr en local lo mismo que el CI: tflint, checkov, OPA 0.70, Conftest 0.56 y Python 3.12.
 
 ## Comandos
 
-Desde la raíz del repo, revisar el formato de todo el proyecto:
+Formato de todo el repo, desde la raíz:
 
 ```bash
 terraform fmt -check -recursive   # solo revisa
 terraform fmt -recursive          # corrige el formato
 ```
 
-Validar y probar una etapa (ejemplo con bootstrap):
+Validar y probar una etapa o un módulo (cualquier directorio de la matriz del CI):
 
 ```bash
-cd stages/0-bootstrap
+cd stages/4-ai-platform           # o modules/gke-gpu, modules/cost-guard/presupuesto...
 terraform init -backend=false     # descarga los proveedores, sin estado remoto
-terraform validate                # debe decir: The configuration is valid
-terraform test                    # debe decir: 6 passed, 0 failed
+terraform validate
+terraform test
+tflint --init --config "$(git rev-parse --show-toplevel)/.tflint.hcl"
+tflint --config "$(git rev-parse --show-toplevel)/.tflint.hcl"
+```
+
+Checkov sobre todo el repo:
+
+```bash
+checkov -d . --framework terraform --quiet --compact
+```
+
+Políticas de los archivos de equipo:
+
+```bash
+opa check --strict policies/
+opa test policies/ -v
+conftest test --combine --policy policies --data policies/data.yaml stages/5-sandboxes/teams/*.yaml
+```
+
+Pruebas de la función de `cost-guard`:
+
+```bash
+cd modules/cost-guard/funcion
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest==8.3.4
+.venv/bin/python -m pytest -q
 ```
 
 Si cambias la versión de un proveedor, regenera el lock file para Mac y Linux (el CI corre en Linux):
@@ -85,38 +127,42 @@ terraform providers lock -platform=darwin_arm64 -platform=darwin_amd64 -platform
 
 ## Integración continua
 
-El workflow `.github/workflows/terraform-ci.yml` corre en cada pull request a `main`, sin secretos de Google:
+`terraform-ci.yml` corre en cada pull request a `main`, sin credenciales de Google:
 
-1. `terraform fmt -check -recursive` en cada directorio de la matriz
-2. `terraform init -backend=false`, `validate` y `test` en cada directorio de la matriz (cada etapa con recursos y cada módulo)
-3. `tflint` en cada directorio de la matriz
-4. `checkov` sobre todo el repositorio, una sola vez en su propio job; los hallazgos que no aplican se justifican en el recurso con `#checkov:skip=<ID>:<razón>`
+1. `checks (<directorio>)`, uno por cada etapa y módulo: `fmt -check`, `init -backend=false`, `validate`, `test` y tflint.
+2. `funcion-cost-guard`: pytest de la función de apagado.
+3. `checkov`: todo el repositorio, una vez; los hallazgos que no aplican se justifican en el recurso con `#checkov:skip=<ID>:<razón>`.
+4. `policies`: `opa check`, `opa test` y Conftest sobre los archivos de `stages/5-sandboxes/teams/`. La fecha futura solo se exige a los archivos que cambian en el PR.
+
+Plan con Infracost, apply después del merge, drift diario y borrado de sandboxes vencidos ya están escritos, pero solo corren con la variable del repositorio `GCP_HABILITADO = true`. Los avisos de vencimiento corren siempre. Cómo conectar el pipeline a GCP está en [`docs/despliegue.md`](docs/despliegue.md#github).
 
 ## Cómo contribuir
 
-`main` está protegida: no se puede hacer push directo y el check `checks (stages/0-bootstrap)` debe pasar antes de integrar. No se requieren aprobaciones.
+`main` tiene un ruleset que exige pull request, no deja hacer force push ni borrar la rama, y pide que pase el check `checks (stages/0-bootstrap)`. Hoy no exige aprobaciones ni la revisión de los code owners. Antes de encender el pipeline hay que ampliarlo (code owners, dos aprobaciones de plataforma para la base, todos los checks de `terraform-ci`) y crear los environments; la lista está en [`docs/despliegue.md`](docs/despliegue.md#protección-de-main).
 
 ```bash
 git switch main && git pull
 git switch -c mi-rama
 # ...cambios...
 terraform fmt -recursive
-git add <archivos> && git commit -m "descripción"
+git add <archivos> && git commit -m "feat(modulo): descripción"
 git push -u origin mi-rama
 ```
 
-Después abre el pull request en GitHub, espera a que el pipeline esté en verde e intégralo.
+Después abre el pull request en GitHub y espera a que los checks estén en verde. Los mensajes de commit siguen Conventional Commits en inglés; el código, las variables y la documentación van en español.
 
 ## Documentación
 
-- Decisiones de arquitectura: [`docs/adr/`](docs/adr/)
-- Etapa de bootstrap: [`stages/0-bootstrap/`](stages/0-bootstrap/)
-- Etapa de organización: [`stages/1-org/`](stages/1-org/)
-- Etapa de seguridad: [`stages/2-security/`](stages/2-security/)
-- Etapa de redes: [`stages/3-networks/`](stages/3-networks/)
+- [Despliegue](docs/despliegue.md): de una organización vacía al primer sandbox.
+- [Guía para equipos](docs/guia-equipos.md): cómo pedir un sandbox y usar GPU sin gastar de más.
+- [Runbooks](docs/runbooks.md): presupuesto al 100 %, drift, vencimientos, modelos, VPN, VPC-SC, DLP, cuotas y alta de equipos.
+- [Contratos entre etapas](docs/contratos-entre-etapas.md) y [plan de IP](docs/plan-ip.md).
+- [Decisiones](decisions.md) y [ADRs](docs/adr/).
+- Etapas: [1-org](stages/1-org/README.md), [2-security](stages/2-security/README.md), [3-networks](stages/3-networks/README.md), [4-ai-platform](stages/4-ai-platform/README.md), [5-sandboxes](stages/5-sandboxes/README.md) y [archivos de equipo](stages/5-sandboxes/teams/README.md). `0-bootstrap` todavía no tiene README; lo que crea está en [el despliegue](docs/despliegue.md#0-bootstrap).
+- [Políticas](policies/README.md) de los archivos de equipo.
 
 ## Código de terceros
 
 `1-org` adapta partes de [terraform-example-foundation](https://github.com/terraform-google-modules/terraform-example-foundation) (Google LLC, licencia Apache-2.0), versión `v7.0.0`. Los archivos adaptados conservan el encabezado de licencia original y la nota "Modificado por redesAura"; el texto completo de la licencia está en [`stages/1-org/LICENSE-terraform-example-foundation.txt`](stages/1-org/LICENSE-terraform-example-foundation.txt).
 
-Las demás etapas y módulos son código propio. Las decisiones que tomamos donde el reto era ambiguo están en [`decisions.md`](decisions.md).
+Las demás etapas y módulos son código propio.
