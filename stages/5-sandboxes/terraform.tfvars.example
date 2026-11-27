@@ -79,3 +79,7 @@ lectores_registro = [] # por ejemplo ["group:revisores-ia@redesaura.com"]
 # Equipo => imagen del agente y APIs internas aprobadas como herramientas (las decide plataforma)
 imagenes_agentes            = {} # por ejemplo { riesgos = "us-central1-docker.pkg.dev/redesaura-ai-platform/redesaura-mlops-docker/agente:1.0" }
 servicios_aprobados_agentes = {} # por ejemplo { riesgos = ["projects/redesaura-ai-platform/locations/us-central1/services/api-cartera"] }
+
+# Equipo => service attachment, después de que el equipo despliega su modelo o su índice (ver README)
+adjuntos_psc_endpoints     = {} # por ejemplo { analitica = "projects/<proyecto de Google>/regions/us-central1/serviceAttachments/<nombre>" }
+adjuntos_psc_vector_search = {}

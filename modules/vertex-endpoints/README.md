@@ -32,7 +32,7 @@ endpoint.deploy(model=modelo, machine_type="g2-standard-12",
                 min_replica_count=1, max_replica_count=1)
 ```
 
-Con el modelo desplegado, el service attachment aparece en `gcloud ai endpoints describe <id> --region=us-central1` (`deployedModels[].privateEndpoints.serviceAttachment`). Ese valor va en `adjunto_servicio` y el siguiente apply crea la IP de PSC (`ip_psc`). Desde la subred del equipo:
+Con el modelo desplegado, el service attachment aparece en `gcloud ai endpoints describe <id> --region=us-central1` (`deployedModels[].privateEndpoints.serviceAttachment`). Ese valor va en `adjunto_servicio` (en `5-sandboxes`, plataforma lo pone en `adjuntos_psc_endpoints` de su tfvars) y el siguiente apply crea la IP de PSC (`ip_psc`). Desde la subred del equipo:
 
 ```bash
 curl -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" \
@@ -50,7 +50,7 @@ Los endpoints no escalan a cero con la configuración GA: un modelo desplegado m
 
 ### Riesgos conocidos
 
-- **PSC tras quitar el modelo.** Si el endpoint pasa más de unos 10 minutos sin modelo desplegado, Google puede borrar el service attachment y la regla de reenvío del lado consumidor queda en `CLOSED`. Después de un undeploy nocturno o de un apagado por presupuesto, al volver a desplegar hay que leer el service attachment nuevo y volver a pasarlo en `adjunto_servicio` (el apply recrea la regla de PSC).
+- **PSC tras quitar el modelo.** Si el endpoint pasa más de unos 10 minutos sin modelo desplegado, Google puede borrar el service attachment y la regla de reenvío del lado consumidor queda en `CLOSED`. Después de un undeploy nocturno o de un apagado por presupuesto, al volver a desplegar hay que leer el service attachment nuevo y volver a pasarlo en `adjunto_servicio` (`adjuntos_psc_endpoints` en `5-sandboxes`; el apply recrea la regla de PSC).
 - **`proyectos_permitidos` recrea el endpoint.** Cambiar la lista de proyectos de PSC destruye el endpoint y lo crea de nuevo, con los modelos desplegados y el attachment incluidos.
 - **Modelos de Model Garden dentro del perímetro.** Desplegar un modelo abierto de Model Garden puede necesitar leer los buckets de artefactos de modelos de Google, que están fuera del perímetro de VPC-SC, y entonces haría falta una regla de egreso. Hay que comprobarlo con el modelo de la demo antes de la demo.
 

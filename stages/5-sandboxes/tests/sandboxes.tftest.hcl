@@ -13,7 +13,9 @@ mock_provider "google" {
 
   mock_resource "google_service_account" {
     defaults = {
-      email = "sa-prueba@redesaura-aisbx-prueba.iam.gserviceaccount.com"
+      email  = "sa-prueba@redesaura-aisbx-prueba.iam.gserviceaccount.com"
+      member = "serviceAccount:sa-prueba@redesaura-aisbx-prueba.iam.gserviceaccount.com"
+      name   = "projects/redesaura-aisbx-prueba/serviceAccounts/sa-prueba@redesaura-aisbx-prueba.iam.gserviceaccount.com"
     }
   }
 }
@@ -382,6 +384,60 @@ run "servicios_solo_si_se_piden" {
     condition     = module.vertex_endpoints["alfa"].ip_psc == null
     error_message = "El lado consumidor de PSC del endpoint queda apagado al crear el sandbox."
   }
+}
+
+run "psc_desde_tfvars" {
+  command = apply # con mock es simulado, no crea nada
+
+  variables {
+    adjuntos_psc_endpoints     = { alfa = "projects/tenant-vertex/regions/us-central1/serviceAttachments/endpoint-alfa" }
+    adjuntos_psc_vector_search = { alfa = "projects/tenant-vs/regions/us-central1/serviceAttachments/indice-alfa" }
+  }
+
+  assert {
+    condition     = output.sandboxes["alfa"].ip_psc_endpoint != null && output.sandboxes["beta"].ip_psc_endpoint == null
+    error_message = "El adjunto del endpoint crea la IP de PSC solo del equipo indicado."
+  }
+
+  assert {
+    condition     = keys(google_compute_forwarding_rule.psc_vector_search) == ["alfa"] && google_compute_forwarding_rule.psc_vector_search["alfa"].target == "projects/tenant-vs/regions/us-central1/serviceAttachments/indice-alfa"
+    error_message = "La regla de PSC de Vector Search apunta al service attachment del equipo."
+  }
+
+  assert {
+    condition = (
+      google_compute_address.psc_vector_search["alfa"].project == "redesaura-aisbx-alfa" &&
+      google_compute_address.psc_vector_search["alfa"].subnetwork == google_compute_subnetwork.equipo["alfa"].id &&
+      google_compute_address.psc_vector_search["alfa"].address_type == "INTERNAL" &&
+      google_compute_forwarding_rule.psc_vector_search["alfa"].network == "projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+    )
+    error_message = "La IP de PSC de Vector Search es interna, en la subred del equipo y desde su proyecto."
+  }
+
+  assert {
+    condition     = output.sandboxes["alfa"].ip_psc_vector_search != null && output.sandboxes["beta"].ip_psc_vector_search == null
+    error_message = "La salida sandboxes trae la IP de PSC de Vector Search."
+  }
+}
+
+run "psc_para_equipo_sin_servicio_falla" {
+  command = plan
+
+  variables {
+    adjuntos_psc_vector_search = { beta = "projects/tenant-vs/regions/us-central1/serviceAttachments/indice-beta" }
+  }
+
+  expect_failures = [terraform_data.adjuntos_psc]
+}
+
+run "psc_adjunto_mal_formado_falla" {
+  command = plan
+
+  variables {
+    adjuntos_psc_endpoints = { alfa = "endpoint-alfa" }
+  }
+
+  expect_failures = [var.adjuntos_psc_endpoints]
 }
 
 run "tpu_sin_aprobacion_no_se_crea" {

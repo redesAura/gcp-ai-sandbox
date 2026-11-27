@@ -93,7 +93,7 @@ resource "google_bigquery_dataset_iam_member" "registro" {
   depends_on = [module.proyecto]
 }
 
-# El lado consumidor de PSC se agrega con adjunto_servicio después del primer despliegue de un modelo
+# El lado consumidor de PSC se crea cuando plataforma pone el service attachment en adjuntos_psc_endpoints
 module "vertex_endpoints" {
   source   = "../../modules/vertex-endpoints"
   for_each = local.con_servicio["vertex-endpoints"]
@@ -103,11 +103,63 @@ module "vertex_endpoints" {
   nombre           = "${local.sandboxes[each.key].nombre}-endpoint"
   llave_aiplatform = local.llaves["aiplatform"]
   tabla_registro   = "bq://${module.proyecto[each.key].project_id}.${google_bigquery_dataset.registro[each.key].dataset_id}.${replace(local.sandboxes[each.key].nombre, "-", "_")}_endpoint"
+  adjunto_servicio = lookup(var.adjuntos_psc_endpoints, each.key, null)
   red              = var.red_spoke.id
   subred           = google_compute_subnetwork.equipo[each.key].id
   etiquetas        = local.sandboxes[each.key].etiquetas
 
   depends_on = [module.proyecto, google_kms_crypto_key_iam_member.cmek, google_access_context_manager_service_perimeter_resource.sandbox, google_access_context_manager_service_perimeter_dry_run_resource.sandbox, google_bigquery_dataset_iam_member.registro]
+}
+
+# Un adjunto para un equipo sin el servicio se quedaría sin usar o rompería el plan con un índice inválido
+resource "terraform_data" "adjuntos_psc" {
+  count = length(var.adjuntos_psc_endpoints) + length(var.adjuntos_psc_vector_search) > 0 ? 1 : 0
+
+  input = merge(var.adjuntos_psc_endpoints, var.adjuntos_psc_vector_search)
+
+  lifecycle {
+    precondition {
+      condition     = alltrue([for n in keys(var.adjuntos_psc_endpoints) : contains(keys(local.con_servicio["vertex-endpoints"]), n)])
+      error_message = "adjuntos_psc_endpoints solo admite equipos con vertex-endpoints en allowed_services."
+    }
+
+    precondition {
+      condition     = alltrue([for n in keys(var.adjuntos_psc_vector_search) : contains(keys(local.con_servicio["vector-search"]), n)])
+      error_message = "adjuntos_psc_vector_search solo admite equipos con vector-search en allowed_services."
+    }
+  }
+}
+
+# Vector Search no se crea con Terraform (ver README); aquí solo va el lado consumidor de PSC hacia
+# el index endpoint del equipo, porque ningún perfil crea recursos de red
+locals {
+  psc_vector_search = { for n, a in var.adjuntos_psc_vector_search : n => a if contains(keys(local.con_servicio["vector-search"]), n) }
+}
+
+resource "google_compute_address" "psc_vector_search" {
+  for_each = local.psc_vector_search
+
+  project      = module.proyecto[each.key].project_id
+  name         = "${local.sandboxes[each.key].nombre}-vs-psc"
+  region       = var.region
+  address_type = "INTERNAL"
+  subnetwork   = google_compute_subnetwork.equipo[each.key].id
+  labels       = local.sandboxes[each.key].etiquetas
+
+  depends_on = [terraform_data.adjuntos_psc]
+}
+
+resource "google_compute_forwarding_rule" "psc_vector_search" {
+  for_each = local.psc_vector_search
+
+  project               = module.proyecto[each.key].project_id
+  name                  = "${local.sandboxes[each.key].nombre}-vs-psc"
+  region                = var.region
+  network               = var.red_spoke.id
+  ip_address            = google_compute_address.psc_vector_search[each.key].id
+  target                = each.value
+  load_balancing_scheme = ""
+  labels                = local.sandboxes[each.key].etiquetas
 }
 
 module "agents" {

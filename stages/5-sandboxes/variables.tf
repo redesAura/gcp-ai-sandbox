@@ -258,6 +258,28 @@ variable "servicios_aprobados_agentes" {
   default     = {}
 }
 
+variable "adjuntos_psc_endpoints" {
+  description = "Equipo => service attachment de su endpoint de Vertex AI (aparece al desplegar el primer modelo); crea la IP y la regla de PSC en la subred del equipo"
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for a in values(var.adjuntos_psc_endpoints) : can(regex("^projects/[^/]+/regions/[^/]+/serviceAttachments/[^/]+$", a))])
+    error_message = "Cada valor de adjuntos_psc_endpoints debe tener la forma projects/<p>/regions/<r>/serviceAttachments/<nombre>."
+  }
+}
+
+variable "adjuntos_psc_vector_search" {
+  description = "Equipo => service attachment del index endpoint de Vector Search que creó el equipo; crea la IP y la regla de PSC en la subred del equipo"
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for a in values(var.adjuntos_psc_vector_search) : can(regex("^projects/[^/]+/regions/[^/]+/serviceAttachments/[^/]+$", a))])
+    error_message = "Cada valor de adjuntos_psc_vector_search debe tener la forma projects/<p>/regions/<r>/serviceAttachments/<nombre>."
+  }
+}
+
 variable "version_runtime_tpu" {
   description = "Versión de software de las TPU v5e de los sandboxes"
   type        = string

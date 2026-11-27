@@ -28,7 +28,7 @@ Servicios, solo si están en `allowed_services`:
 
 - `workbench`: una instancia `<prefijo>-aisbx-<equipo>-workbench` sin IP pública en la subred del equipo, discos con la llave de compute, apagado tras `workbench_idle_minutes` (60) y su propia cuenta `sa-workbench`.
 - `vertex-training`: bucket de staging, TensorBoard, metadata store y la cuenta de entrenamiento, con imágenes del repositorio docker compartido.
-- `vertex-endpoints`: un endpoint privado por PSC al que solo llega el propio proyecto, más un dataset `<prefijo>_aisbx_<equipo>_registro` en el sandbox con la llave de bigquery y `prompt_log_retention_days` (90) días por partición, donde Vertex AI guarda las peticiones y respuestas. El registro queda en cada sandbox para que ningún equipo vea los prompts de otro; `lectores_registro` da lectura a plataforma. El lado consumidor de PSC se agrega después de desplegar un modelo (ver el README de `vertex-endpoints`).
+- `vertex-endpoints`: un endpoint privado por PSC al que solo llega el propio proyecto, más un dataset `<prefijo>_aisbx_<equipo>_registro` en el sandbox con la llave de bigquery y `prompt_log_retention_days` (90) días por partición, donde Vertex AI guarda las peticiones y respuestas. El registro queda en cada sandbox para que ningún equipo vea los prompts de otro; `lectores_registro` da lectura a plataforma. El lado consumidor de PSC se agrega después de desplegar un modelo, con `adjuntos_psc_endpoints` (ver [Conectar PSC](#conectar-psc)).
 - `vector-search`: no crea recursos con Terraform. El índice y el index endpoint no aceptan CMEK en el proveedor 6.50 y la política de CMEK de `ai-sandbox` los rechazaría, así que el equipo los crea con la API REST de Vertex AI (`aiplatform` siempre está activa y sus científicos de datos e ingenieros ML tienen `roles/aiplatform.user`). Ver abajo.
 - `agents`: servicio de Cloud Run con salida a la subred del equipo, la llave run e invocable solo por los grupos del equipo. La imagen sale de `imagenes_agentes` (si no hay, una imagen de prueba) y las APIs internas que puede llamar, de `servicios_aprobados_agentes`; las dos las decide plataforma.
 - `gke-gpu`: no hay clúster por equipo. Los ingenieros ML reciben `roles/container.clusterViewer` en `ai-platform`, suficiente para sacar credenciales del clúster compartido por su endpoint DNS. El acceso a un namespace del equipo se da con RBAC de Kubernetes (un `RoleBinding` al grupo de Google del equipo, con Google Groups for RBAC), fuera de Terraform.
@@ -53,7 +53,17 @@ curl -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Co
 }'
 ```
 
-El ejemplo completo (índice, endpoint y `deployIndex`) está en el README de [`vector-search`](../../modules/vector-search/README.md#cmek). El lado consumidor de PSC hacia el índice desplegado lo crea plataforma, porque ningún perfil crea recursos de red.
+El ejemplo completo (índice, endpoint y `deployIndex`) está en el README de [`vector-search`](../../modules/vector-search/README.md#cmek). El lado consumidor de PSC hacia el índice desplegado lo crea plataforma con `adjuntos_psc_vector_search`, porque ningún perfil crea recursos de red (ver [Conectar PSC](#conectar-psc)).
+
+## Conectar PSC
+
+El service attachment de un endpoint de Vertex AI o de un index endpoint de Vector Search solo existe después de que el equipo despliega algo, así que el lado consumidor se conecta en un segundo apply sin tocar código:
+
+1. El equipo despliega su modelo en el endpoint (`deployedModels[].privateEndpoints.serviceAttachment` de `gcloud ai endpoints describe`) o su índice en el index endpoint (`deployedIndexes[].privateEndpoints.serviceAttachment` de `gcloud ai index-endpoints describe`) y le pasa el valor a plataforma.
+2. Plataforma lo copia en `terraform.tfvars` (la variable `TFVARS_5_SANDBOXES` del pipeline): `adjuntos_psc_endpoints = { <equipo> = "projects/.../serviceAttachments/..." }` o `adjuntos_psc_vector_search = { <equipo> = "..." }`.
+3. Se aplica `5-sandboxes` (con `workflow_dispatch` de `terraform-apply` o con el siguiente merge). Se crean una IP interna y una regla de reenvío en la subred del equipo, dentro de su proyecto, y la IP sale en `sandboxes["<equipo>"].ip_psc_endpoint` o `ip_psc_vector_search`.
+
+Si el endpoint se queda sin modelo y Google borra el attachment, al volver a desplegar se repiten los pasos con el valor nuevo. Un equipo que no tiene el servicio en `allowed_services` hace fallar el plan.
 
 ## Roles por perfil
 
@@ -91,16 +101,17 @@ Todas salen de otras etapas por variables; [`terraform.tfvars.example`](terrafor
 | `proyecto_cuota` | `proyecto_semilla` de 0-bootstrap. Solo los presupuestos usan un proveedor con `user_project_override` que cobra las llamadas a Billing Budgets a este proyecto; el resto de las llamadas, incluidas las preferencias de Cloud Quotas, van con el proveedor por defecto y se cobran al proyecto de la cuenta de la etapa (el semilla, donde 0-bootstrap activa `billingbudgets` y `cloudquotas` y le da `serviceusage.serviceUsageConsumer`) |
 | `contacto_cuotas` | Correo de plataforma para las solicitudes de cuota de GPU |
 | `default_sandbox_budget_usd`, `workbench_idle_minutes`, `prompt_log_retention_days` | Variables del reto (2000, 60, 90) |
+| `adjuntos_psc_endpoints`, `adjuntos_psc_vector_search` | Equipo => service attachment, después de que el equipo despliega (ver [Conectar PSC](#conectar-psc)) |
 | `directorio_equipos` | `teams` por defecto; las pruebas apuntan a `tests/equipos/` |
 
 ## Salidas
 
-`sandboxes`: equipo => `{ proyecto, numero, subred, expira }`.
+`sandboxes`: equipo => `{ proyecto, numero, subred, expira, ip_psc_endpoint, ip_psc_vector_search }`; las IP de PSC son `null` hasta que se pasa el service attachment.
 
 ## Límites conocidos
 
 - Todos los sandboxes van en una región (`region`); el archivo de equipo no la elige.
-- Vector Search no acepta CMEK en el proveedor 6.50, así que no se crea con Terraform: el equipo crea el índice y el index endpoint por la API (ver arriba) y plataforma conecta el lado consumidor de PSC.
+- Vector Search no acepta CMEK en el proveedor 6.50, así que no se crea con Terraform: el equipo crea el índice y el index endpoint por la API (ver arriba) y plataforma conecta el lado consumidor de PSC con `adjuntos_psc_vector_search`.
 - La cuota de TPU no se fija aquí: se pide a Google y la VM solo se crea con la aprobación en el archivo. La cuota de GPU de Vertex AI Training tampoco se maneja.
 - Workbench no usa Spot (el proveedor no lo permite); el costo lo controlan el apagado por inactividad y el presupuesto.
 - El servicio de agentes nace con una imagen de prueba hasta que plataforma pone la del equipo en `imagenes_agentes`.
