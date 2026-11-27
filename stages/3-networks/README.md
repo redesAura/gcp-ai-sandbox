@@ -31,7 +31,7 @@ Los CIDR salen de [`docs/plan-ip.md`](../../docs/plan-ip.md) y están en `main.t
 
 ## Por qué el endpoint PSC está en la spoke
 
-El reto pide centralizar en el hub. NCC puede propagar endpoints PSC entre spokes (`export_psc`), pero en el proveedor 6.50 eso solo cubre endpoints de servicios publicados. La propagación de endpoints de APIs globales de Google es otra función, todavía en preview, que este proveedor no expone. Por eso el endpoint (`10.255.255.10`, paquete `vpc-sc`) vive en la spoke, junto a las cargas que lo usan.
+El plan original lo centralizaba en el hub. NCC puede propagar endpoints PSC entre spokes con `export_psc`, pero eso cubre endpoints de servicios publicados y de APIs regionales. La propagación de endpoints de APIs globales de Google es otra opción, todavía en preview, que el proveedor 6.50 no expone. Por eso el endpoint (`10.255.255.10`, paquete `vpc-sc`) vive en la spoke, junto a las cargas que lo usan.
 
 El hub y on-premises no tienen ruta a ese endpoint. Por eso las zonas de `googleapis.com`, `pkg.dev` y `gcr.io` existen dos veces: la que ve la spoke resuelve al endpoint PSC, y la que ve el hub (y on-premises, a través de la política DNS de entrada) resuelve al VIP `restricted.googleapis.com`. El hub tiene una ruta a ese VIP y la VPN lo anuncia.
 
