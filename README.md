@@ -16,16 +16,23 @@ gcp-ai-sandbox/
 ├── docs/
 │   └── adr/                      # registros de decisiones de arquitectura (ADRs)
 ├── modules/                      # módulos reutilizables de Terraform
+│   ├── agents/                   # agente en Cloud Run interno con herramientas aprobadas
+│   ├── ai-guardrails/            # Model Armor y registro de peticiones en BigQuery
 │   ├── data-lake/                # zonas raw y curated con CMEK
 │   ├── dlp-pipeline/             # anonimización de raw a curated con Sensitive Data Protection
 │   ├── firewall/                 # política de firewall jerárquica
 │   ├── gke-gpu/                  # clúster privado con node pools de GPU que escalan a cero
 │   ├── hybrid-connectivity/      # HA VPN hacia on-premises
 │   ├── kms/                      # key rings y llaves CMEK por región
+│   ├── mlops/                    # Artifact Registry, Pipelines, metadata y Feature Store
 │   ├── network-hub/              # VPC hub, NCC, DNS privado
 │   ├── network-spoke/            # VPC spoke, PSA, PSC, Cloud NAT
 │   ├── project-factory/          # proyecto con APIs, agentes de servicio y Shared VPC
 │   ├── tpu/                      # TPU VM sin IP pública
+│   ├── vector-search/            # índice y endpoint privado de Vector Search por equipo
+│   ├── vertex-endpoints/         # endpoint privado por PSC con registro de peticiones
+│   ├── vertex-models/            # política de modelos permitidos de Model Garden
+│   ├── vertex-training/          # bucket, TensorBoard y metadata para entrenamiento
 │   ├── vpc-sc/                   # access policy, access level y perímetro de VPC-SC
 │   └── workbench/                # instancia de Workbench con apagado por inactividad
 ├── policies/                     # políticas como código (sprints posteriores)
