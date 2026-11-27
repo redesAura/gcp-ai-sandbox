@@ -10,6 +10,7 @@ Controles de seguridad de la landing zone: llaves CMEK, Secret Manager, perímet
 |---|---|---|
 | `kms.tf` | Un key ring `<prefijo>-cmek` en `us-central1` y otro en `us-east4`, con una llave por servicio (`storage`, `bigquery`, `compute`, `aiplatform`, `artifactregistry`, `pubsub`, `dataflow`, `secretmanager`, `logging`), rotación cada 90 días | CMEK en todo |
 | `kms.tf` | `cryptoKeyEncrypterDecrypter` para los agentes de servicio de cada proyecto de IA sobre la llave de su servicio | CMEK en todo |
+| `kms.tf` | Agente de servicio de Secret Manager del proyecto `security` (`google_project_service_identity`) | CMEK en todo |
 | `secrets.tf` | Secretos `<prefijo>-vpn-psk` y `<prefijo>-huggingface-token`, replicados solo en la región principal y cifrados con la llave `secretmanager` | Secret Manager, sin secretos en código |
 | `vpc-sc.tf` | Perímetro `<prefijo>_aisbx` con los proyectos security, ai-platform, ai-data y net-hub; restringe Storage, BigQuery, Vertex AI y el resto de `servicios_restringidos`; desde la VPC solo se alcanzan servicios restringidos; solo las cuentas del pipeline entran desde fuera | Perímetro VPC-SC alrededor de IA y datos, 0 copias fuera del perímetro |
 | `firewall.tf` | Política de firewall jerárquica asociada a `ai-sandbox` y a `common` | Firewall jerárquico, salida a Internet solo a dominios permitidos, sin rutas a producción |
@@ -59,7 +60,7 @@ Los valores vienen de etapas anteriores; ver [`terraform.tfvars.example`](terraf
 cd stages/2-security
 terraform init -backend=false
 terraform validate
-terraform test          # 17 passed, 0 failed
+terraform test          # 18 passed, 0 failed
 ```
 
 Y los módulos:
@@ -80,7 +81,7 @@ El documento del reto no es consistente en algunos puntos; esto es lo que se asu
 - **Políticas de CMEK en 1-org.** `gcp.restrictNonCmekServices` y `gcp.restrictCmekCryptoKeyProjects` sobre `ai-sandbox` se definen en 1-org, que ya conoce el proyecto `security` porque lo crea (ver ADR 0002). Esta etapa no las repite: dos estados administrando la misma política chocarían al aplicar. Por eso `sa-2-security` no necesita `roles/orgpolicy.policyAdmin`.
 - **Proyectos de otras etapas.** `security` y `net-hub` los crea 1-org; `ai-platform` y `ai-data`, 4-ai-platform. Esta etapa solo recibe sus IDs y números. Como corre antes que 4-ai-platform, primero se aplica con `proyectos_ia = {}` (llaves, secretos, perímetro con `security` y `net-hub`, firewall) y se vuelve a aplicar con los números de `ai-platform` y `ai-data` cuando existen.
 - **Valores de los secretos fuera de Terraform.** Se crean los secretos vacíos y el valor se agrega con `gcloud secrets versions add`, para que no quede ni en el código ni en el estado.
-- **Agentes de servicio.** Los correos de los agentes se arman con el número de proyecto. Existen cuando la API correspondiente se habilita en el proyecto (4-ai-platform), así que esa etapa debe correr la primera vez antes de que los permisos de KMS se puedan aplicar en un despliegue real.
+- **Agentes de servicio.** Los correos de los agentes se arman con el número de proyecto. Muchos agentes no existen al habilitar la API sino hasta el primer uso, y IAM rechaza un miembro inexistente. Para el agente de Secret Manager del proyecto `security` esta etapa lo crea con `google_project_service_identity` (google-beta) antes de los permisos de KMS y los secretos. Los agentes de los proyectos de IA los debe crear 4-ai-platform de la misma forma antes de que se llene `proyectos_ia`.
 - **Segunda región de KMS.** Una llave CMEK debe estar en la misma región que el recurso, y `us-east4` es la región alterna para GPU, por eso hay key ring en ambas.
 - **Enforced por defecto.** El criterio de aceptación pide que copiar datos fuera del perímetro falle. Para un primer despliegue real conviene `vpc_sc_modo_prueba = true`, revisar las violaciones en los logs y después pasarlo a `false`.
 - **Costo de NGFW.** Las reglas con FQDN y Threat Intelligence requieren Cloud NGFW Standard, que se cobra por GB inspeccionado. No aplica mientras no se despliegue.

@@ -66,6 +66,15 @@ run "agentes_de_ia_pueden_cifrar" {
   }
 }
 
+run "agente_de_secret_manager_se_crea" {
+  command = plan
+
+  assert {
+    condition     = google_project_service_identity.secretmanager.project == "redesaura-security" && google_project_service_identity.secretmanager.service == "secretmanager.googleapis.com"
+    error_message = "El agente de Secret Manager del proyecto security debe crearse antes de darle permisos sobre la llave."
+  }
+}
+
 run "secretos_cifrados_con_cmek" {
   command = apply # con mock es simulado, no crea nada
 
