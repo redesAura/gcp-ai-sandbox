@@ -142,6 +142,11 @@ module "presupuesto" {
   source   = "../../modules/cost-guard/presupuesto"
   for_each = local.presupuestos
 
+  providers = {
+    google      = google.cuota
+    google-beta = google-beta
+  }
+
   billing_account = var.billing_account
   proyecto        = module.proyecto[each.key].project_id
   numero_proyecto = module.proyecto[each.key].numero

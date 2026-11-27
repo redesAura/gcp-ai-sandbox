@@ -88,7 +88,7 @@ Todas salen de otras etapas por variables; [`terraform.tfvars.example`](terrafor
 | `llaves_cmek`, `perimetro_vpc_sc`, `vpc_sc_modo_prueba` | 2-security |
 | `proyecto_host`, `red_spoke`, `bloque_sandboxes` | 3-networks |
 | `proyecto_ai_platform`, `lago_datos`, `repositorios`, `cost_guard` | 4-ai-platform |
-| `proyecto_cuota` | `proyecto_semilla` de 0-bootstrap; ahí se cobran Billing Budgets y las llamadas sin proyecto (los proveedores usan `user_project_override`) |
+| `proyecto_cuota` | `proyecto_semilla` de 0-bootstrap. Solo los presupuestos usan un proveedor con `user_project_override` que cobra las llamadas a Billing Budgets a este proyecto; el resto de las llamadas, incluidas las preferencias de Cloud Quotas, van con el proveedor por defecto y se cobran al proyecto de la cuenta de la etapa (el semilla, donde 0-bootstrap activa `billingbudgets` y `cloudquotas` y le da `serviceusage.serviceUsageConsumer`) |
 | `default_sandbox_budget_usd`, `workbench_idle_minutes`, `prompt_log_retention_days` | Variables del reto (2000, 60, 90) |
 | `directorio_equipos` | `teams` por defecto; las pruebas apuntan a `tests/equipos/` |
 

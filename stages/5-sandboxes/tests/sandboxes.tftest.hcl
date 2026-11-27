@@ -20,6 +20,10 @@ mock_provider "google" {
 
 mock_provider "google-beta" {}
 
+mock_provider "google" {
+  alias = "cuota"
+}
+
 variables {
   prefijo_empresa    = "redesaura"
   proyecto_cuota     = "redesaura-seed"

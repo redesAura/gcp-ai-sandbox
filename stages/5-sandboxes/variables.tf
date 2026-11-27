@@ -37,7 +37,7 @@ variable "directorio_equipos" {
 }
 
 variable "proyecto_cuota" {
-  description = "Proyecto al que se cobran las llamadas sin proyecto propio, como Billing Budgets (por ejemplo proyecto_semilla de 0-bootstrap)"
+  description = "Proyecto al que se cobran las llamadas a Billing Budgets de los presupuestos (proyecto_semilla de 0-bootstrap)"
   type        = string
 
   validation {
