@@ -12,7 +12,7 @@ Decisión:
 - Los valores de los secretos se cargan fuera de Terraform para que no queden en el código ni en el estado.
 
 Consecuencias:
-- sa-2-security tiene cloudkms.admin, accesscontextmanager.policyAdmin, secretmanager.admin, compute.orgFirewallPolicyAdmin y compute.orgSecurityResourceAdmin (para asociar la política a la carpeta); no necesita orgpolicy.policyAdmin.
+- sa-2-security tiene a nivel organización accesscontextmanager.policyAdmin, compute.orgFirewallPolicyAdmin y compute.orgSecurityResourceAdmin (para asociar la política a la carpeta); cloudkms.admin, secretmanager.admin y serviceusage.serviceUsageAdmin los recibe solo en el proyecto security, de 1-org. No necesita orgpolicy.policyAdmin.
 - Cambiar la lista de servicios con CMEK obligatorio es un cambio en 1-org, y agregar una llave nueva en 2-security implica revisarla.
 - Los agentes de servicio de cada sandbox todavía no reciben permisos sobre las llaves; lo resuelve la fábrica de sandboxes (5-sandboxes), que también agrega cada proyecto al perímetro.
 - 3-networks, al adaptarse, no debe conservar el firewall jerárquico que trae el template.

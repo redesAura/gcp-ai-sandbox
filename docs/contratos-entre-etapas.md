@@ -24,6 +24,16 @@ Qué recibe y qué entrega cada etapa. Si una etapa cambia un output de esta lis
 
 Todo recurso dentro de `ai-sandbox` que guarde datos se cifra con una llave del output `llaves_cmek` de 2-security, con la forma `llaves_cmek[<región>][<servicio>]`. Servicios con llave: `storage`, `bigquery`, `compute`, `aiplatform`, `artifactregistry`, `pubsub`, `dataflow`, `secretmanager`, `logging`.
 
+## Orden de aplicación
+
+Las llaves CMEK de 2-security solo pueden dar permisos a agentes de servicio que ya existen, y `ai-sandbox` exige CMEK desde 1-org. Por eso 2-security y 4-ai-platform se aplican dos veces:
+
+1. `0-bootstrap`, `1-org`, `2-security` (con `proyectos_ia` vacío), `3-networks`.
+2. `4-ai-platform` solo con los proyectos: `terraform apply -target=module.proyecto`. Crea los proyectos y sus agentes de servicio.
+3. `2-security` otra vez, con los números del output `proyectos` de 4-ai-platform en `proyectos_ia`. Da permisos sobre las llaves y mete los proyectos al perímetro.
+4. `4-ai-platform` completo.
+5. `5-sandboxes`.
+
 ## Outputs por etapa
 
 ### 0-bootstrap
