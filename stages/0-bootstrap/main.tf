@@ -41,6 +41,7 @@ resource "google_project_service" "apis" {
     "securitycenter.googleapis.com",
     "logging.googleapis.com",
     "compute.googleapis.com",
+    "modelarmor.googleapis.com",
   ])
 
   project            = google_project.seed.project_id
