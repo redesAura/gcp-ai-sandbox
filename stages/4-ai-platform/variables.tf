@@ -1,0 +1,165 @@
+variable "prefijo_empresa" {
+  description = "Prefijo corto para nombrar recursos"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9]{2,9}$", var.prefijo_empresa))
+    error_message = "Usa de 3 a 10 caracteres en minúsculas, empezando con letra."
+  }
+}
+
+variable "region" {
+  description = "Región principal: clúster de GKE y lago de datos"
+  type        = string
+  default     = "us-central1"
+
+  validation {
+    condition     = contains(["us-central1", "us-east4"], var.region)
+    error_message = "Solo se permiten us-central1 y us-east4."
+  }
+}
+
+variable "carpeta_ai_sandbox" {
+  description = "Carpeta ai-sandbox (salida carpetas[\"ai_sandbox\"] de 1-org), formato folders/<id>"
+  type        = string
+
+  validation {
+    condition     = can(regex("^folders/[0-9]+$", var.carpeta_ai_sandbox))
+    error_message = "carpeta_ai_sandbox debe tener el formato folders/<id>."
+  }
+}
+
+variable "billing_account" {
+  description = "Cuenta de facturación de los proyectos, formato XXXXXX-XXXXXX-XXXXXX"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-F0-9]{6}-[A-F0-9]{6}-[A-F0-9]{6}$", var.billing_account))
+    error_message = "billing_account debe tener el formato XXXXXX-XXXXXX-XXXXXX (hexadecimal en mayúsculas)."
+  }
+}
+
+variable "valores_tags" {
+  description = "Valores de tags de la organización (salida valores_tags de 1-org): \"<llave>/<valor>\" => tagValues/<id>"
+  type        = map(string)
+
+  validation {
+    condition     = alltrue([for t in ["sensibilidad/alta", "sensibilidad/baja"] : can(regex("^tagValues/[0-9]+$", lookup(var.valores_tags, t, "")))])
+    error_message = "valores_tags debe incluir sensibilidad/alta y sensibilidad/baja con formato tagValues/<id>."
+  }
+}
+
+variable "llaves_cmek" {
+  description = "Llaves CMEK (salida llaves_cmek de 2-security): región => servicio => ID de llave"
+  type        = map(map(string))
+
+  validation {
+    condition     = alltrue([for s in ["storage", "bigquery", "compute"] : can(regex("^projects/[^/]+/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+$", lookup(lookup(var.llaves_cmek, var.region, {}), s, "")))])
+    error_message = "llaves_cmek debe tener las llaves storage, bigquery y compute de la región principal."
+  }
+}
+
+variable "proyecto_host" {
+  description = "Proyecto host de la Shared VPC (salida proyecto_host de 3-networks)"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.proyecto_host))
+    error_message = "proyecto_host debe ser un ID de proyecto válido."
+  }
+}
+
+variable "red_spoke" {
+  description = "VPC spoke (salida red_spoke de 3-networks): { nombre, id, self_link }"
+  type = object({
+    nombre    = string
+    id        = string
+    self_link = string
+  })
+
+  validation {
+    condition     = can(regex("projects/[^/]+/global/networks/[^/]+$", var.red_spoke.self_link))
+    error_message = "red_spoke.self_link debe terminar en projects/<p>/global/networks/<red>."
+  }
+}
+
+variable "subredes" {
+  description = "Subredes de la Shared VPC (salida subredes de 3-networks): nombre => { id, self_link, region, cidr, rangos_secundarios }"
+  type = map(object({
+    id                 = string
+    self_link          = string
+    region             = string
+    cidr               = string
+    rangos_secundarios = map(string)
+  }))
+
+  validation {
+    condition     = alltrue([for s in ["snet-ai-platform-usc1", "snet-ai-platform-use4", "snet-ai-data-usc1"] : contains(keys(var.subredes), s)])
+    error_message = "subredes debe incluir snet-ai-platform-usc1, snet-ai-platform-use4 y snet-ai-data-usc1."
+  }
+}
+
+variable "rangos_control_plane_gke" {
+  description = "CIDR /28 por región para el control plane de GKE (salida rangos_control_plane_gke de 3-networks)"
+  type        = map(string)
+
+  validation {
+    condition     = can(cidrhost(var.rangos_control_plane_gke[var.region], 0)) && endswith(lookup(var.rangos_control_plane_gke, var.region, ""), "/28")
+    error_message = "rangos_control_plane_gke debe tener un CIDR /28 para la región principal."
+  }
+}
+
+variable "bloque_sandboxes" {
+  description = "Bloque de subredes de los sandboxes por región (salida bloque_sandboxes de 3-networks); llega al control plane de GKE"
+  type        = map(string)
+
+  validation {
+    condition     = can(cidrhost(var.bloque_sandboxes[var.region], 0))
+    error_message = "bloque_sandboxes debe tener un CIDR para la región principal."
+  }
+}
+
+variable "gpu_node_pools" {
+  description = "Node pools de GPU del clúster compartido; escalan desde min (0 por defecto) hasta max nodos"
+  type = map(object({
+    machine_type      = string
+    accelerator_type  = optional(string)
+    accelerator_count = optional(number, 1)
+    min               = optional(number, 0)
+    max               = number
+    spot              = optional(bool, true)
+    zonas             = optional(list(string))
+  }))
+  default = {
+    l4 = {
+      machine_type     = "g2-standard-8"
+      accelerator_type = "nvidia-l4"
+      max              = 8
+      spot             = true
+    }
+  }
+}
+
+variable "lectores_curated" {
+  description = "Miembros IAM que leen la zona curated; el acceso de los sandboxes lo agrega 5-sandboxes"
+  type        = list(string)
+  default     = []
+}
+
+variable "escritores_raw" {
+  description = "Miembros IAM que cargan datos a la zona raw, sin poder leerla"
+  type        = list(string)
+  default     = []
+}
+
+variable "owner" {
+  description = "Dueño de los recursos (etiqueta)"
+  type        = string
+  default     = "plataforma"
+}
+
+variable "cost_center" {
+  description = "Centro de costos (etiqueta)"
+  type        = string
+  default     = "ti-ia"
+}
