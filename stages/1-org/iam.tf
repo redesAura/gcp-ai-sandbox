@@ -73,9 +73,6 @@ locals {
     "compute.subnetworks.update",
     "compute.subnetworks.use",
     "compute.subnetworks.setPrivateIpGoogleAccess",
-    # networkUser de cada equipo en su propia subred
-    "compute.subnetworks.getIamPolicy",
-    "compute.subnetworks.setIamPolicy",
     "compute.firewalls.create",
     "compute.firewalls.delete",
     "compute.firewalls.get",
@@ -283,4 +280,26 @@ resource "google_project_iam_member" "pipeline_red_sandboxes" {
   project = google_project.common["net-hub"].project_id
   role    = google_project_iam_custom_role.red_sandboxes.name
   member  = "serviceAccount:${var.cuentas_pipeline["5-sandboxes"]}"
+}
+
+# networkUser de cada equipo en su propia subred, con condición: solo ese rol y solo subredes <prefijo>-aisbx-
+resource "google_project_iam_custom_role" "iam_subredes_sandboxes" {
+  project     = google_project.common["net-hub"].project_id
+  role_id     = "iamSubredesSandboxes"
+  title       = "IAM de las subredes de los sandboxes"
+  description = "Dar networkUser en la subred de cada equipo"
+  permissions = ["compute.subnetworks.getIamPolicy", "compute.subnetworks.setIamPolicy"]
+}
+
+resource "google_project_iam_member" "pipeline_iam_subredes_sandboxes" {
+  count = contains(keys(var.cuentas_pipeline), "5-sandboxes") ? 1 : 0
+
+  project = google_project.common["net-hub"].project_id
+  role    = google_project_iam_custom_role.iam_subredes_sandboxes.name
+  member  = "serviceAccount:${var.cuentas_pipeline["5-sandboxes"]}"
+
+  condition {
+    title      = "solo-network-user-en-subredes-aisbx"
+    expression = "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/compute.networkUser']) && resource.name.extract('subnetworks/{nombre}').startsWith('${var.prefijo_empresa}-aisbx-')"
+  }
 }

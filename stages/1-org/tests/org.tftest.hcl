@@ -411,13 +411,18 @@ run "roles_de_5_sandboxes_fuera_de_la_organizacion" {
   }
 
   assert {
-    condition     = alltrue([for p in google_project_iam_custom_role.red_sandboxes.permissions : !strcontains(p, "routes") && p != "compute.networks.delete" && (!strcontains(p, "IamPolicy") || startswith(p, "compute.subnetworks."))])
-    error_message = "El rol de red de los sandboxes no debe tocar rutas, borrar la VPC ni cambiar IAM fuera de las subredes."
+    condition     = alltrue([for p in google_project_iam_custom_role.red_sandboxes.permissions : !strcontains(p, "routes") && !strcontains(p, "IamPolicy") && p != "compute.networks.delete"])
+    error_message = "El rol de red de los sandboxes no debe tocar rutas, IAM ni borrar la VPC."
   }
 
   assert {
-    condition     = alltrue([for p in ["compute.subnetworks.getIamPolicy", "compute.subnetworks.setIamPolicy", "compute.subnetworks.use"] : contains(google_project_iam_custom_role.red_sandboxes.permissions, p)])
-    error_message = "sa-5-sandboxes debe poder dar networkUser en la subred de cada equipo."
+    condition     = toset(google_project_iam_custom_role.iam_subredes_sandboxes.permissions) == toset(["compute.subnetworks.getIamPolicy", "compute.subnetworks.setIamPolicy"]) && google_project_iam_member.pipeline_iam_subredes_sandboxes[0].role == google_project_iam_custom_role.iam_subredes_sandboxes.name
+    error_message = "El IAM de subredes debe ir en un rol aparte."
+  }
+
+  assert {
+    condition     = google_project_iam_member.pipeline_iam_subredes_sandboxes[0].condition[0].expression == "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/compute.networkUser']) && resource.name.extract('subnetworks/{nombre}').startsWith('redesaura-aisbx-')"
+    error_message = "sa-5-sandboxes solo debe poder dar networkUser y solo en subredes redesaura-aisbx-."
   }
 
   assert {
