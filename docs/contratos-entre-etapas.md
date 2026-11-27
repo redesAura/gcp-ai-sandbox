@@ -81,7 +81,7 @@ Subredes que crea: `snet-hub-usc1`, `snet-hub-use4`, `snet-ai-platform-usc1` (co
 | Output | Forma |
 |---|---|
 | `proyectos` | `{ ai-platform, ai-data }` => `{ id, numero }`. Los números van a `proyectos_ia` de 2-security |
-| `lago_datos` | buckets y datasets de las zonas raw y curated |
+| `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { raw, curated } }` |
 | `gke` | `{ nombre, region, id }` del clúster con GPU |
 | `repositorios` | formato => ID de repositorio de Artifact Registry |
 | `vertex` | IDs compartidos: tensorboard, metadata store, index endpoint, plantilla de Model Armor, dataset de registro de peticiones |
