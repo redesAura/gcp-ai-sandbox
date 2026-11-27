@@ -1,0 +1,326 @@
+mock_provider "google" {
+  mock_data "google_project" {
+    defaults = {
+      number = "333333333333"
+    }
+  }
+}
+
+mock_provider "google-beta" {}
+
+variables {
+  prefijo_empresa    = "redesaura"
+  carpeta_ai_sandbox = "folders/555555555555"
+  billing_account    = "0123AB-4567CD-89EF01"
+  proyecto_host      = "redesaura-net-hub"
+
+  valores_tags = {
+    "sensibilidad/alta" = "tagValues/111"
+    "sensibilidad/baja" = "tagValues/333"
+  }
+
+  llaves_cmek = {
+    us-central1 = {
+      storage  = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/storage"
+      bigquery = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+      compute  = "projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/compute"
+    }
+    us-east4 = {
+      storage  = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/storage"
+      bigquery = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+      compute  = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/compute"
+    }
+  }
+
+  red_spoke = {
+    nombre    = "redesaura-vpc-spoke"
+    id        = "projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+    self_link = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/global/networks/redesaura-vpc-spoke"
+  }
+
+  subredes = {
+    snet-ai-platform-usc1 = {
+      id                 = "projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-ai-platform-usc1"
+      self_link          = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-ai-platform-usc1"
+      region             = "us-central1"
+      cidr               = "10.10.32.0/22"
+      rangos_secundarios = { gke-pods-usc1 = "10.10.64.0/19", gke-services-usc1 = "10.10.36.0/22" }
+    }
+    snet-ai-platform-use4 = {
+      id                 = "projects/redesaura-net-hub/regions/us-east4/subnetworks/snet-ai-platform-use4"
+      self_link          = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/regions/us-east4/subnetworks/snet-ai-platform-use4"
+      region             = "us-east4"
+      cidr               = "10.20.32.0/22"
+      rangos_secundarios = { gke-pods-use4 = "10.20.64.0/20", gke-services-use4 = "10.20.36.0/22" }
+    }
+    snet-ai-data-usc1 = {
+      id                 = "projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-ai-data-usc1"
+      self_link          = "https://www.googleapis.com/compute/v1/projects/redesaura-net-hub/regions/us-central1/subnetworks/snet-ai-data-usc1"
+      region             = "us-central1"
+      cidr               = "10.10.44.0/24"
+      rangos_secundarios = {}
+    }
+  }
+
+  rangos_control_plane_gke = { us-central1 = "10.10.40.0/28", us-east4 = "10.20.40.0/28" }
+  bloque_sandboxes         = { us-central1 = "10.10.128.0/17", us-east4 = "10.20.128.0/17" }
+}
+
+run "proyectos_y_subredes" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.proyecto)) == toset(["ai-platform", "ai-data"])
+    error_message = "La etapa debe crear exactamente ai-platform y ai-data."
+  }
+
+  assert {
+    condition     = local.proyectos["ai-data"].subredes == ["snet-ai-data-usc1"]
+    error_message = "ai-data solo debe usar la subred de datos."
+  }
+
+  assert {
+    condition     = toset(local.proyectos["ai-platform"].subredes) == toset(["snet-ai-platform-usc1", "snet-ai-platform-use4"])
+    error_message = "ai-platform solo debe usar las subredes de plataforma."
+  }
+
+  assert {
+    condition     = alltrue([for api in ["compute.googleapis.com", "container.googleapis.com", "aiplatform.googleapis.com", "artifactregistry.googleapis.com", "notebooks.googleapis.com"] : contains(local.proyectos["ai-platform"].apis, api)])
+    error_message = "ai-platform debe activar las APIs de GKE y Vertex AI."
+  }
+
+  assert {
+    condition     = !contains(local.proyectos["ai-data"].apis, "container.googleapis.com") && alltrue([for api in ["compute.googleapis.com", "storage.googleapis.com", "bigquery.googleapis.com", "dlp.googleapis.com"] : contains(local.proyectos["ai-data"].apis, api)])
+    error_message = "ai-data debe activar storage, bigquery, dlp y compute (para la Shared VPC), y no GKE."
+  }
+
+  assert {
+    condition     = contains(local.proyectos["ai-data"].identidades, "dlp.googleapis.com") && contains(local.proyectos["ai-platform"].identidades, "container.googleapis.com")
+    error_message = "Deben crearse los agentes de DLP y GKE para los permisos CMEK."
+  }
+
+  assert {
+    condition     = alltrue([for k in ["team", "owner", "cost_center", "expires", "managed_by"] : contains(keys(local.etiquetas), k)])
+    error_message = "Faltan etiquetas obligatorias."
+  }
+}
+
+run "lago_con_llaves_de_la_region" {
+  command = plan
+
+  assert {
+    condition     = local.llaves["storage"] == var.llaves_cmek["us-central1"]["storage"] && local.llaves["bigquery"] == var.llaves_cmek["us-central1"]["bigquery"]
+    error_message = "El lago debe usar las llaves storage y bigquery de la región principal."
+  }
+
+  assert {
+    condition     = local.sensibilidad == { raw = "tagValues/111", curated = "tagValues/333" }
+    error_message = "raw debe llevar sensibilidad/alta y curated sensibilidad/baja."
+  }
+
+  assert {
+    condition     = module.lago_datos.buckets["raw"] == "redesaura-ai-data-lago-raw" && module.lago_datos.buckets["curated"] == "redesaura-ai-data-lago-curated"
+    error_message = "Los buckets deben llamarse <prefijo>-ai-data-lago-raw y -curated."
+  }
+}
+
+run "region_alterna" {
+  command = plan
+
+  variables {
+    region = "us-east4"
+  }
+
+  assert {
+    condition     = local.llaves["storage"] == var.llaves_cmek["us-east4"]["storage"] && local.llaves["compute"] == var.llaves_cmek["us-east4"]["compute"]
+    error_message = "Con region = us-east4 deben usarse las llaves de us-east4."
+  }
+
+  assert {
+    condition     = local.gke.subred == var.subredes["snet-ai-platform-use4"].self_link && local.gke.rango_pods == "gke-pods-use4" && local.gke.rango_control_plane == "10.20.40.0/28"
+    error_message = "Con region = us-east4 el clúster debe usar snet-ai-platform-use4 y sus rangos."
+  }
+}
+
+run "dlp_unico_lector_de_raw" {
+  command = plan
+
+  variables {
+    escritores_raw = ["group:cargas@empresa.com"]
+  }
+
+  assert {
+    condition     = local.cuentas_dlp == ["serviceAccount:service-333333333333@dlp-api.iam.gserviceaccount.com"]
+    error_message = "El agente de DLP de ai-data debe ser la única cuenta que lee raw."
+  }
+
+  assert {
+    condition     = length(var.lectores_curated) == 0
+    error_message = "Por defecto nadie más lee curated; el acceso de los sandboxes lo agrega 5-sandboxes."
+  }
+}
+
+run "gke_en_subred_de_plataforma" {
+  command = plan
+
+  assert {
+    condition     = local.gke.subred == var.subredes["snet-ai-platform-usc1"].self_link
+    error_message = "El clúster debe usar snet-ai-platform-usc1."
+  }
+
+  assert {
+    condition     = local.gke.rango_pods == "gke-pods-usc1" && local.gke.rango_services == "gke-services-usc1"
+    error_message = "El clúster debe usar los rangos gke-pods-usc1 y gke-services-usc1."
+  }
+
+  assert {
+    condition     = contains(keys(var.subredes["snet-ai-platform-usc1"].rangos_secundarios), local.gke.rango_pods) && contains(keys(var.subredes["snet-ai-platform-usc1"].rangos_secundarios), local.gke.rango_services)
+    error_message = "Los rangos del clúster deben existir en la subred."
+  }
+
+  assert {
+    condition     = local.gke.rango_control_plane == "10.10.40.0/28"
+    error_message = "El control plane debe usar el /28 de us-central1."
+  }
+
+  assert {
+    condition     = local.llaves["compute"] == var.llaves_cmek["us-central1"]["compute"]
+    error_message = "El clúster debe usar la llave compute de la región principal."
+  }
+
+  assert {
+    condition     = toset(values(local.gke.redes_autorizadas)) == toset(["10.10.32.0/22", "10.10.128.0/17"])
+    error_message = "Solo la subred de plataforma y el bloque de sandboxes deben llegar al control plane."
+  }
+}
+
+run "pools_gpu_por_defecto" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(var.gpu_node_pools)) == toset(["l4"])
+    error_message = "Por defecto solo debe existir el pool l4."
+  }
+
+  assert {
+    condition     = alltrue([for p in values(var.gpu_node_pools) : p.min == 0 && p.spot])
+    error_message = "Los pools de GPU deben escalar desde 0 y ser Spot por defecto."
+  }
+
+  assert {
+    condition     = var.gpu_node_pools["l4"].machine_type == "g2-standard-8" && var.gpu_node_pools["l4"].accelerator_type == "nvidia-l4" && var.gpu_node_pools["l4"].max == 8
+    error_message = "El pool l4 debe ser g2-standard-8 con nvidia-l4 y máximo 8 nodos."
+  }
+}
+
+run "pool_sin_spot_explicito_queda_spot" {
+  command = plan
+
+  variables {
+    gpu_node_pools = { a100 = { machine_type = "a2-highgpu-1g", accelerator_type = "nvidia-tesla-a100", max = 2 } }
+  }
+
+  assert {
+    condition     = var.gpu_node_pools["a100"].spot && var.gpu_node_pools["a100"].min == 0
+    error_message = "Un pool nuevo sin spot ni min debe quedar Spot y escalar desde 0."
+  }
+}
+
+run "contrato_de_salidas" {
+  command = apply # con mock es simulado, no crea nada
+
+  assert {
+    condition     = toset(keys(output.proyectos)) == toset(["ai-platform", "ai-data"]) && alltrue([for p in values(output.proyectos) : toset(keys(p)) == toset(["id", "numero"])])
+    error_message = "proyectos debe tener la forma { ai-platform, ai-data } => { id, numero }."
+  }
+
+  assert {
+    condition     = output.proyectos["ai-data"].id == "redesaura-ai-data"
+    error_message = "proyectos[\"ai-data\"].id debe ser el ID del proyecto."
+  }
+
+  assert {
+    condition     = output.proyectos["ai-platform"].numero != null && output.proyectos["ai-data"].numero != null
+    error_message = "proyectos debe incluir los números para proyectos_ia de 2-security."
+  }
+
+  assert {
+    condition = (
+      output.lago_datos.proyecto == "redesaura-ai-data" &&
+      output.lago_datos.buckets["raw"] == "redesaura-ai-data-lago-raw" && output.lago_datos.buckets["curated"] == "redesaura-ai-data-lago-curated" &&
+      toset(keys(output.lago_datos.datasets)) == toset(["raw", "curated"])
+    )
+    error_message = "lago_datos debe exponer los buckets y datasets de raw y curated."
+  }
+
+  assert {
+    condition     = toset(keys(output.gke)) == toset(["nombre", "region", "id"]) && output.gke.nombre == "redesaura-gke-gpu"
+    error_message = "gke debe tener la forma { nombre, region, id }."
+  }
+}
+
+run "carpeta_invalida_falla" {
+  command = plan
+
+  variables {
+    carpeta_ai_sandbox = "555555555555"
+  }
+
+  expect_failures = [var.carpeta_ai_sandbox]
+}
+
+run "facturacion_invalida_falla" {
+  command = plan
+
+  variables {
+    billing_account = "0123ab-4567cd"
+  }
+
+  expect_failures = [var.billing_account]
+}
+
+run "sin_llave_de_la_region_falla" {
+  command = plan
+
+  variables {
+    llaves_cmek = {
+      us-east4 = {
+        storage  = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/storage"
+        bigquery = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/bigquery"
+        compute  = "projects/redesaura-security/locations/us-east4/keyRings/redesaura-cmek/cryptoKeys/compute"
+      }
+    }
+  }
+
+  expect_failures = [var.llaves_cmek]
+}
+
+run "sin_tag_de_sensibilidad_falla" {
+  command = plan
+
+  variables {
+    valores_tags = { "sensibilidad/alta" = "tagValues/111" }
+  }
+
+  expect_failures = [var.valores_tags]
+}
+
+run "sin_subred_de_datos_falla" {
+  command = plan
+
+  variables {
+    subredes = {}
+  }
+
+  expect_failures = [var.subredes]
+}
+
+run "pool_con_minimo_negativo_falla" {
+  command = plan
+
+  variables {
+    gpu_node_pools = { l4 = { machine_type = "g2-standard-8", accelerator_type = "nvidia-l4", min = -1, max = 2 } }
+  }
+
+  expect_failures = [var.gpu_node_pools]
+}
