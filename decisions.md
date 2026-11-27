@@ -251,3 +251,13 @@ Google retires model versions on fixed dates: every Gemini 2.x version in the fi
 Vector Search indexes are created through the API, not Terraform
 
 Because the Terraform provider can't set our key on Vector Search, 5-sandboxes doesn't create indexes. A team that lists vector-search gets the permissions, and creates its index and private endpoint with our key through the Vertex AI REST API (encryptionSpec), as the 5-sandboxes and vector-search READMEs show. The module stays in the repo for when the provider supports the key. The Feature Store has the same problem, so it's off by default.
+
+
+The very first deployment isn't a single pipeline run
+
+One of the PDF's goals is deploying the whole platform from scratch with one pipeline and no manual steps outside bootstrap. We don't fully meet it. The keys in 2-security can only be granted to service agents that already exist, so the first time around 4-ai-platform has to create its projects first (-target), then 2-security and 1-org run a second time with stage 4's outputs, and the tfvars variables in GitHub have to be updated between those passes. The apply workflow runs each stage once in order, which is enough for every change after the first deployment, but not for the first one. docs/despliegue.md walks through that first deployment by hand.
+
+
+The shared GPU cluster isn't shut down by any team's budget
+
+The budget shutdown acts on team sandboxes. The GKE cluster with GPU pools lives in ai-platform and is shared, so no single team's budget owns it. Its GPU pools scale to zero on their own when no pods ask for GPUs, and its cost shows up in the platform's own spending, not in a team's budget.
