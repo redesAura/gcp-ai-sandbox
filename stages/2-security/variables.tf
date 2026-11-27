@@ -78,7 +78,7 @@ variable "proyectos_ia" {
 }
 
 variable "proyectos_perimetro_extra" {
-  description = "Otros proyectos dentro del perímetro sin llaves propias, por ejemplo net-hub (nombre => número)"
+  description = "Otros proyectos dentro del perímetro sin llaves propias, por ejemplo net-hub y logging (nombre => número)"
   type        = map(string)
   default     = {}
 

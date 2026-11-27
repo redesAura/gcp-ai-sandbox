@@ -133,21 +133,39 @@ run "tablero_con_gpu_vertex_y_tokens" {
   }
 }
 
-run "vista_de_costos_sobre_la_exportacion" {
+run "sin_exportacion_no_hay_vista" {
   command = plan
 
   assert {
-    condition     = strcontains(google_bigquery_table.costos.view[0].query, "`redesaura-logging.facturacion.gcp_billing_export_v1_ABCDEF_012345_6789AB`")
+    condition     = length(google_bigquery_table.costos) == 0 && output.vista_costos == null
+    error_message = "La vista de costos no se debe crear hasta que exista la tabla de la exportación."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset.costos.default_encryption_configuration[0].kms_key_name == var.llave_bigquery
+    error_message = "El dataset de costos se crea desde el principio, con CMEK."
+  }
+}
+
+run "vista_de_costos_sobre_la_exportacion" {
+  command = plan
+
+  variables {
+    crear_vista_costos = true
+  }
+
+  assert {
+    condition     = strcontains(google_bigquery_table.costos[0].view[0].query, "`redesaura-logging.facturacion.gcp_billing_export_v1_ABCDEF_012345_6789AB`")
     error_message = "La vista debe leer la tabla que crea la exportación de facturación."
   }
 
   assert {
-    condition     = google_bigquery_table.costos.view[0].use_legacy_sql == false
+    condition     = google_bigquery_table.costos[0].view[0].use_legacy_sql == false
     error_message = "La vista usa SQL estándar."
   }
 
   assert {
-    condition     = alltrue([for c in ["AS equipo", "AS servicio", "AS acelerador", "AS modelo", "AS costo_neto"] : strcontains(google_bigquery_table.costos.view[0].query, c)])
+    condition     = alltrue([for c in ["AS equipo", "AS servicio", "AS acelerador", "AS modelo", "AS costo_neto"] : strcontains(google_bigquery_table.costos[0].view[0].query, c)])
     error_message = "La vista agrupa por equipo, servicio, acelerador y modelo."
   }
 
@@ -161,11 +179,12 @@ run "tabla_de_facturacion_propia" {
   command = plan
 
   variables {
-    tabla_facturacion = "gcp_billing_export_resource_v1_ABCDEF_012345_6789AB"
+    crear_vista_costos = true
+    tabla_facturacion  = "gcp_billing_export_resource_v1_ABCDEF_012345_6789AB"
   }
 
   assert {
-    condition     = strcontains(google_bigquery_table.costos.view[0].query, "facturacion.gcp_billing_export_resource_v1_ABCDEF_012345_6789AB`")
+    condition     = strcontains(google_bigquery_table.costos[0].view[0].query, "facturacion.gcp_billing_export_resource_v1_ABCDEF_012345_6789AB`")
     error_message = "Se debe poder usar otra tabla de exportación."
   }
 }

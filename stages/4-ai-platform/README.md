@@ -36,7 +36,7 @@ Los agentes de servicio que cifran con CMEK se crean junto con el proyecto para 
 
 **Apagado por costo** en `ai-platform` ([`modules/cost-guard`](../../modules/cost-guard)): el tópico `<prefijo>-cost-guard-avisos` (llave `pubsub`) al que publican los presupuestos de cada sandbox y la alerta de GPU ociosa, y la función `<prefijo>-cost-guard-apagado` (llaves `storage` y `artifactregistry`) que al 100 % del presupuesto detiene VM con GPU y Workbench, escala a cero los node pools con GPU y retira los modelos de los endpoints. Los presupuestos los crea `5-sandboxes`. Para actuar dentro de los sandboxes, la cuenta de la función (`cost_guard.cuenta_funcion`) recibe el rol `apagadoCostGuard` en `ai-sandbox` desde `1-org`, en su segunda pasada.
 
-**Observabilidad** en `ai-platform` ([`modules/observability`](../../modules/observability)): tablero de uso de GPU, Vertex AI y tokens, alerta de GPU ociosa que llama a `cost-guard`, SLO de la API de Vertex AI y la vista `costo_por_equipo` sobre la exportación de facturación de `1-org`. La vista va en `region_facturacion` (la del dataset de facturación) con la llave `bigquery` de esa región, porque BigQuery no permite vistas entre regiones.
+**Observabilidad** en `ai-platform` ([`modules/observability`](../../modules/observability)): tablero de uso de GPU, Vertex AI y tokens, alerta de GPU ociosa que llama a `cost-guard`, SLO de la API de Vertex AI y la vista `costo_por_equipo` sobre la exportación de facturación de `1-org`. La vista va en `region_facturacion` (la del dataset de facturación) con la llave `bigquery` de esa región, porque BigQuery no permite vistas entre regiones. La vista solo se crea con `crear_vista_costos = true`: BigQuery la rechaza si la tabla de la exportación no existe, y esa tabla aparece después de activar la exportación en la consola de Billing y de que Google escriba la primera vez. Para crearla, `sa-4-ai-platform` lee el dataset `facturacion` (`roles/bigquery.dataViewer`, lo da `1-org`) y el proyecto `logging` debe estar en el perímetro (`proyectos_perimetro_extra` de 2-security).
 
 **Permisos para 5-sandboxes.** Si se da `cuenta_sandboxes`, `sa-5-sandboxes` recibe permisos solo sobre recursos puntuales, nunca de administrador. Donde cambia IAM, usa un rol personalizado con solo `get`, `getIamPolicy` y `setIamPolicy` del recurso, y una condición (`modifiedGrantsByRole`) que solo le deja dar un rol:
 
@@ -115,6 +115,7 @@ El piso de Model Armor se aplica sobre la carpeta, así que la cuenta `sa-4-ai-p
 | `prompt_log_retention_days` | Días del registro de peticiones; 90 por defecto, de 1 a 3650 |
 | `dataset_facturacion` | `dataset_facturacion` de 1-org |
 | `region_facturacion` | Región del dataset de facturación (la `region` de 1-org); `us-central1` por defecto |
+| `crear_vista_costos` | `true` cuando la tabla `gcp_billing_export_v1_...` ya existe en `dataset_facturacion`; `false` por defecto |
 | `cuenta_sandboxes` | `cuentas_por_etapa["5-sandboxes"]` de 0-bootstrap; `null` no da permisos |
 | `escritores_raw`, `lectores_curated` | Miembros IAM del lago; vacíos por defecto |
 | `owner`, `cost_center` | Etiquetas |
@@ -130,7 +131,7 @@ El piso de Model Armor se aplica sobre la carpeta, así que la cuenta `sa-4-ai-p
 | `urls_repositorios` | formato => `<región>-<formato>.pkg.dev/<proyecto>/<repo>` |
 | `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, prefijo_tabla_registro }` |
 | `cost_guard` | `{ topico, funcion, cuenta_funcion }`; `topico` va a los presupuestos de 5-sandboxes y `cuenta_funcion` a `cuenta_cost_guard` de 1-org |
-| `observabilidad` | `{ tablero, alerta_gpu_ociosa, slo, vista_costos }` |
+| `observabilidad` | `{ tablero, alerta_gpu_ociosa, slo, vista_costos }`; `vista_costos` es `null` mientras `crear_vista_costos` sea `false` |
 
 `vertex.prefijo_tabla_registro` (`bq://<proyecto>.<dataset>`) es para los endpoints de la plataforma, que le agregan `.<tabla>` con un nombre propio; los endpoints de `5-sandboxes` registran en el dataset de cada sandbox. `5-sandboxes` usa `repositorios["docker"]` para las imágenes (y `urls_repositorios["docker"]` como base de las imágenes de agentes en `imagenes_agentes`) y `vertex.plantilla_model_armor` en sus agentes.
 

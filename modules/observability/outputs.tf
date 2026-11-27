@@ -14,6 +14,6 @@ output "slo" {
 }
 
 output "vista_costos" {
-  description = "ID de la vista de costos por equipo, servicio y acelerador"
-  value       = google_bigquery_table.costos.id
+  description = "ID de la vista de costos por equipo, servicio y acelerador; null si crear_vista_costos es false"
+  value       = one(google_bigquery_table.costos[*].id)
 }

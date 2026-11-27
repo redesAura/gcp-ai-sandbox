@@ -193,6 +193,16 @@ resource "google_bigquery_dataset_iam_member" "grupos" {
   member     = "group:${var.grupos[each.value.grupo]}"
 }
 
+# La vista de costos de 4-ai-platform se crea sobre la exportación de facturación
+resource "google_bigquery_dataset_iam_member" "pipeline_facturacion" {
+  count = contains(keys(var.cuentas_pipeline), "4-ai-platform") ? 1 : 0
+
+  project    = local.proyecto_logging
+  dataset_id = google_bigquery_dataset.facturacion.dataset_id
+  role       = "roles/bigquery.dataViewer"
+  member     = "serviceAccount:${var.cuentas_pipeline["4-ai-platform"]}"
+}
+
 resource "google_project_iam_member" "pipeline" {
   for_each = { for a in local.asignaciones_pipeline : "${a.proyecto}/${a.etapa}/${a.rol}" => a }
 

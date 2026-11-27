@@ -21,8 +21,11 @@ proyectos_ia = {
   }
 }
 
+# Salida numeros_de_proyecto de 1-org. logging tiene el dataset de facturación que lee la vista
+# de costos de ai-platform
 proyectos_perimetro_extra = {
   net-hub = "444444444444"
+  logging = "777777777777"
 }
 
 carpeta_ai_sandbox = "folders/555555555555"

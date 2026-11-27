@@ -35,6 +35,12 @@ Crea el dataset `<nombre>_costos` (CMEK) con la vista `costo_por_equipo` sobre l
 
 La tabla la crea Google al activar la exportación y se llama `gcp_billing_export_v1_<cuenta con guiones bajos>`; `tabla_facturacion` permite usar otra (por ejemplo la detallada, `gcp_billing_export_resource_v1_...`). El dataset de costos debe estar en la misma región que el de facturación, y quien consulte la vista necesita leer el dataset de facturación (`1-org` ya se lo da al grupo de facturación).
 
+BigQuery no deja crear una vista sobre una tabla que no existe, y la tabla de la exportación no existe hasta que alguien activa la exportación en la consola de Billing y Google escribe la primera vez (puede tardar unas horas). Por eso la vista solo se crea con `crear_vista_costos = true` (por defecto `false`); el dataset de costos sí se crea desde el principio. Pasos:
+
+1. Activar la exportación estándar de facturación hacia el dataset `facturacion` de `1-org`.
+2. Esperar a que aparezca la tabla `gcp_billing_export_v1_...` en ese dataset.
+3. Volver a aplicar con `crear_vista_costos = true`. La cuenta que aplica necesita `roles/bigquery.dataViewer` en el dataset de facturación, y el proyecto de logging debe estar dentro del perímetro de VPC-SC (la vista está en `ai-platform`).
+
 ## Entradas
 
 | Variable | Descripción |
@@ -48,11 +54,12 @@ La tabla la crea Google al activar la exportación y se llama `gcp_billing_expor
 | `objetivo_slo` | 0.995 por defecto |
 | `dataset_facturacion` | Salida `dataset_facturacion` de `1-org` |
 | `billing_account`, `tabla_facturacion` | Para el nombre de la tabla exportada |
+| `crear_vista_costos` | `true` cuando ya existe la tabla de la exportación; por defecto `false` |
 | `llave_bigquery` | Llave CMEK del dataset de costos |
 | `etiquetas` | Deben incluir `team`, `owner`, `cost_center`, `expires` y `managed_by` |
 
 ## Salidas
 
-`tablero`, `alerta_gpu_ociosa`, `slo` y `vista_costos` (IDs).
+`tablero`, `alerta_gpu_ociosa`, `slo` y `vista_costos` (IDs; `vista_costos` es `null` mientras `crear_vista_costos` es `false`).
 
 Las pruebas están en `tests/` y corren con `terraform test` usando proveedores simulados.

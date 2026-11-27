@@ -123,9 +123,13 @@ resource "google_bigquery_dataset" "costos" {
   }
 }
 
+# BigQuery rechaza una vista sobre una tabla que no existe, y la exportación de facturación solo
+# existe después de activarla a mano y de que Google escriba la primera vez
 resource "google_bigquery_table" "costos" {
   #checkov:skip=CKV_GCP_80:una vista no guarda datos; la tabla de origen y el dataset usan CMEK
   #checkov:skip=CKV_GCP_121:una vista no guarda datos que proteger contra borrado
+  count = var.crear_vista_costos ? 1 : 0
+
   dataset_id          = google_bigquery_dataset.costos.dataset_id
   project             = var.proyecto
   table_id            = "costo_por_equipo"

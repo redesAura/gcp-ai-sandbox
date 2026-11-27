@@ -61,7 +61,7 @@ output "cost_guard" {
 }
 
 output "observabilidad" {
-  description = "Tablero de GPU, alerta de GPU ociosa, SLO y vista de costos por equipo: { tablero, alerta_gpu_ociosa, slo, vista_costos }"
+  description = "Tablero de GPU, alerta de GPU ociosa, SLO y vista de costos por equipo: { tablero, alerta_gpu_ociosa, slo, vista_costos }; vista_costos es null hasta que crear_vista_costos sea true"
   value = {
     tablero           = module.observabilidad.tablero
     alerta_gpu_ociosa = module.observabilidad.alerta_gpu_ociosa

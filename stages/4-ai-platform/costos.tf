@@ -35,6 +35,7 @@ module "observabilidad" {
   nombre              = "${var.prefijo_empresa}-plataforma"
   topico_cost_guard   = module.cost_guard.topico
   dataset_facturacion = var.dataset_facturacion
+  crear_vista_costos  = var.crear_vista_costos
   billing_account     = var.billing_account
   region              = local.observabilidad.region
   llave_bigquery      = local.observabilidad.llave_bigquery

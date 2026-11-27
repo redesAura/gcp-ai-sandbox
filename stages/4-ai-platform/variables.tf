@@ -217,6 +217,12 @@ variable "region_facturacion" {
   }
 }
 
+variable "crear_vista_costos" {
+  description = "Crea la vista de costos; true solo cuando ya existe la tabla de la exportación de facturación en dataset_facturacion"
+  type        = bool
+  default     = false
+}
+
 variable "cuenta_sandboxes" {
   description = "Correo de sa-5-sandboxes (salida cuentas_por_etapa[\"5-sandboxes\"] de 0-bootstrap). Recibe permisos sobre recursos puntuales de la plataforma para conectar cada sandbox; null no da nada"
   type        = string

@@ -332,7 +332,7 @@ run "sin_cuentas_no_hay_roles_del_pipeline" {
   command = plan
 
   assert {
-    condition     = length(google_project_iam_member.pipeline) == 0 && length(google_project_iam_member.pipeline_red_sandboxes) == 0
+    condition     = length(google_project_iam_member.pipeline) == 0 && length(google_project_iam_member.pipeline_red_sandboxes) == 0 && length(google_bigquery_dataset_iam_member.pipeline_facturacion) == 0
     error_message = "Sin cuentas_pipeline no debe asignarse ningún rol."
   }
 }
@@ -378,6 +378,11 @@ run "roles_de_4_ai_platform_fuera_de_la_organizacion" {
   assert {
     condition     = length(google_tags_tag_key_iam_member.pipeline_sensibilidad) == 1
     error_message = "sa-4-ai-platform debe poder usar la tag sensibilidad."
+  }
+
+  assert {
+    condition     = google_bigquery_dataset_iam_member.pipeline_facturacion[0].dataset_id == "facturacion" && google_bigquery_dataset_iam_member.pipeline_facturacion[0].role == "roles/bigquery.dataViewer" && google_bigquery_dataset_iam_member.pipeline_facturacion[0].member == "serviceAccount:sa-4-ai-platform@redesaura-seed.iam.gserviceaccount.com"
+    error_message = "sa-4-ai-platform debe poder leer el dataset facturacion para crear la vista de costos."
   }
 }
 

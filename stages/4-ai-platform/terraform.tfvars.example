@@ -82,5 +82,8 @@ prompt_log_retention_days = 90
 dataset_facturacion = "projects/redesaura-logging/datasets/facturacion"
 region_facturacion  = "us-central1"
 
+# true solo cuando ya existe la tabla gcp_billing_export_v1_... en dataset_facturacion (ver README)
+crear_vista_costos = false
+
 # Salida cuentas_por_etapa["5-sandboxes"] de 0-bootstrap; null si todavía no hay sandboxes
 cuenta_sandboxes = "sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"

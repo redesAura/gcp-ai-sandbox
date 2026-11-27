@@ -474,7 +474,7 @@ run "contrato_de_salidas" {
   }
 
   assert {
-    condition     = toset(keys(output.observabilidad)) == toset(["tablero", "alerta_gpu_ociosa", "slo", "vista_costos"]) && alltrue([for v in values(output.observabilidad) : v != null])
+    condition     = toset(keys(output.observabilidad)) == toset(["tablero", "alerta_gpu_ociosa", "slo", "vista_costos"]) && alltrue([for k, v in output.observabilidad : v != null if k != "vista_costos"])
     error_message = "observabilidad debe exponer el tablero, la alerta de GPU ociosa, el SLO y la vista de costos."
   }
 }
@@ -517,6 +517,28 @@ run "vista_de_costos_en_la_region_de_facturacion" {
   assert {
     condition     = local.cost_guard.llave_pubsub == var.llaves_cmek["us-east4"]["pubsub"]
     error_message = "cost-guard sigue la región principal."
+  }
+}
+
+run "sin_exportacion_no_hay_vista_de_costos" {
+  command = plan
+
+  assert {
+    condition     = output.observabilidad.vista_costos == null
+    error_message = "Sin la tabla de la exportación de facturación no se debe crear la vista de costos."
+  }
+}
+
+run "vista_de_costos_activada" {
+  command = apply
+
+  variables {
+    crear_vista_costos = true
+  }
+
+  assert {
+    condition     = output.observabilidad.vista_costos != null
+    error_message = "Con crear_vista_costos la etapa debe crear la vista de costos."
   }
 }
 

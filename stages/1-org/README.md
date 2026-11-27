@@ -47,7 +47,7 @@ La lista completa de constraints está en [`org_policies.tf`](org_policies.tf).
 
 Se activan los logs de auditoría Admin Read en todos los servicios, y Data Read y Data Write solo en los que guardan datos sensibles (Vertex AI, BigQuery, Cloud Storage, KMS y Secret Manager; variable `servicios_auditoria_datos`), porque en todos los servicios el volumen de logs dispara el costo. Un sink a nivel organización junta auditoría, VPC Flow Logs, firewall y consultas DNS de todos los proyectos en el bucket `auditoria-org` del proyecto de logging, con Log Analytics y 400 días de retención.
 
-En el mismo proyecto queda el dataset `facturacion`, que es de donde lee el tablero de costos de `cost-guard`.
+En el mismo proyecto queda el dataset `facturacion`, que es de donde lee la vista de costos de `4-ai-platform` (módulo `observability`).
 
 Los hallazgos activos de Security Command Center se publican en el tópico `scc-hallazgos` del proyecto de seguridad.
 
@@ -69,6 +69,7 @@ Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben a
 | `sa-4-ai-platform` | `ai-sandbox` | Crear proyectos y administrar el piso de Model Armor |
 | `sa-4-ai-platform` | `net-hub` | Dar solo `container.hostServiceAgentUser` (agente de GKE de `ai-platform`) |
 | `sa-4-ai-platform` | tag `sensibilidad` | Usar la tag en buckets y datasets |
+| `sa-4-ai-platform` | dataset `facturacion` | Leer la exportación de facturación (`bigquery.dataViewer`) para crear la vista de costos |
 | `sa-5-sandboxes` | `ai-sandbox/equipos` | Crear y borrar proyectos (los sandboxes vencidos se borran) |
 | `sa-5-sandboxes` | `net-hub` | Rol personalizado `redSandboxes`: crear, cambiar y borrar subredes y reglas de firewall, nada más (no rutas, no la VPC, no IAM). Rol personalizado `iamSubredesSandboxes`: cambiar el IAM de las subredes, con una condición que solo deja dar `compute.networkUser` y solo en subredes `<prefijo>-aisbx-*`. No administra IAM de `net-hub`: da `compute.networkUser` solo en la subred de cada equipo |
 
@@ -91,7 +92,7 @@ Antes de correr Terraform hay que:
 
 Luego copia [`terraform.tfvars.example`](terraform.tfvars.example) a `terraform.tfvars` y llena al menos `org_id`, `billing_account`, `prefijo_empresa`, `dominio` y `grupos`. El resto tiene defaults razonables; revisa [`variables.tf`](variables.tf) si necesitas cambiar algo.
 
-Después del primer apply, falta un paso manual: en la consola de Billing, apuntar la exportación de facturación al dataset `facturacion`.
+Después del primer apply, falta un paso manual: en la consola de Billing, apuntar la exportación de facturación al dataset `facturacion`. Cuando Google escribe la primera exportación, `4-ai-platform` se vuelve a aplicar con `crear_vista_costos = true` para crear la vista de costos.
 
 ### Segunda pasada
 

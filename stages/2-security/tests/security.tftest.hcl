@@ -23,6 +23,7 @@ variables {
 
   proyectos_perimetro_extra = {
     net-hub = "444444444444"
+    logging = "777777777777"
   }
 
   carpeta_ai_sandbox = "folders/555555555555"
@@ -253,12 +254,12 @@ run "perimetro_protege_proyectos_de_ia" {
   command = plan
 
   assert {
-    condition     = length(local.proyectos_perimetro) == 4
-    error_message = "El perímetro debe incluir security, ai-platform, ai-data y net-hub."
+    condition     = length(local.proyectos_perimetro) == 5
+    error_message = "El perímetro debe incluir security, ai-platform, ai-data, net-hub y logging."
   }
 
   assert {
-    condition     = alltrue([for n in ["111111111111", "222222222222", "333333333333", "444444444444"] : contains(values(local.proyectos_perimetro), n)])
+    condition     = alltrue([for n in ["111111111111", "222222222222", "333333333333", "444444444444", "777777777777"] : contains(values(local.proyectos_perimetro), n)])
     error_message = "Falta un proyecto dentro del perímetro."
   }
 }

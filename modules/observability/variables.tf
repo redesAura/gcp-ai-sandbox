@@ -103,6 +103,12 @@ variable "billing_account" {
   }
 }
 
+variable "crear_vista_costos" {
+  description = "Crea la vista de costos; se activa cuando ya existe la tabla de la exportación de facturación"
+  type        = bool
+  default     = false
+}
+
 variable "tabla_facturacion" {
   description = "Tabla de la exportación estándar; si es null se usa gcp_billing_export_v1_<cuenta con guiones bajos>, el nombre que crea Google"
   type        = string
