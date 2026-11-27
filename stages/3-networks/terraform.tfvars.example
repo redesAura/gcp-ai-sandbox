@@ -1,0 +1,17 @@
+prefijo_empresa = "redesaura"
+region          = "us-central1"
+
+# Salida proyectos["net-hub"] de 1-org
+proyecto_host = "redesaura-net-hub"
+
+# HA VPN apagada hasta tener las dos IP públicas on-premises y la PSK cargada en Secret Manager.
+# secreto_psk_vpn es la salida secretos["vpn-psk"] de 2-security; sa-3-networks debe estar en sus lectores.
+habilitar_vpn   = false
+ips_peer_vpn    = [] # por ejemplo ["203.0.113.10", "203.0.113.11"]
+secreto_psk_vpn = null # por ejemplo "projects/redesaura-security/secrets/redesaura-vpn-psk"
+
+# Dominio y resolutores on-premises sin confirmar; con dominio_onprem = null no se crea la zona de reenvío
+dominio_onprem     = null # por ejemplo "corp.empresa.com."
+resolutores_onprem = []   # por ejemplo ["172.16.0.53", "172.16.0.54"]
+
+rangos_onprem = ["172.16.0.0/16"]
