@@ -24,9 +24,9 @@ Los agentes de servicio que cifran con CMEK se crean junto con el proyecto para 
 
 **Lago de datos** en `ai-data` ([`modules/data-lake`](../../modules/data-lake) y [`modules/dlp-pipeline`](../../modules/dlp-pipeline)):
 
-- Zonas `raw` (tag `sensibilidad/alta`) y `curated` (tag `sensibilidad/baja`), cada una con bucket y dataset cifrados con las llaves `storage` y `bigquery` de la región principal.
+- Zonas `raw` (tag `sensibilidad/alta`), solo con bucket, y `curated` (tag `sensibilidad/baja`), con bucket y dataset que se carga desde ese bucket, cifrados con las llaves `storage` y `bigquery` de la región principal. Raw no tiene dataset porque la anonimización de Sensitive Data Protection solo cubre archivos de Cloud Storage.
 - El agente de Sensitive Data Protection es la única cuenta que lee raw. Cada 24 h anonimiza lo nuevo de raw hacia curated y luego revisa curated para confirmar que no quedaron datos personales.
-- `escritores_raw` cargan datos a raw sin poder leerlos; `lectores_curated` leen curated. Los dos empiezan vacíos. Los sandboxes reciben lectura de curated desde `5-sandboxes`.
+- `escritores_raw` suben archivos al bucket raw sin poder leerlos; `lectores_curated` leen curated. Los dos empiezan vacíos. Los sandboxes reciben lectura de curated desde `5-sandboxes`.
 
 **Clúster de GKE** en `ai-platform` ([`modules/gke-gpu`](../../modules/gke-gpu)): privado y regional sobre `snet-ai-platform-usc1`, con los rangos `gke-pods-usc1` y `gke-services-usc1`, control plane en el `/28` de `rangos_control_plane_gke` y etcd y discos cifrados con la llave `compute`. Al endpoint IP del control plane solo llegan la subred de plataforma y el bloque de sandboxes, también desde la región alterna. El endpoint DNS lo controlan IAM y el perímetro de VPC-SC: los grupos de `grupos_gke` reciben `roles/container.developer` en `ai-platform` y lo usan con `kubectl`. Los pools de GPU salen de `gpu_node_pools`; por defecto, un pool `l4` (`g2-standard-8`, `nvidia-l4`, hasta 8 nodos, Spot) que escala desde cero. L4 no está en todas las zonas, así que un pool sin `zonas` se fija a las zonas con L4 de la región: `us-central1-a`, `-b` y `-c`, o `us-east4-a` y `-c` (hay que confirmarlas contra `gcloud compute accelerator-types list` antes de aplicar). Un pool con otro acelerador debe traer sus propias `zonas`.
 
@@ -105,7 +105,7 @@ El piso de Model Armor se aplica sobre la carpeta, así que la cuenta `sa-4-ai-p
 | Output | Forma |
 |---|---|
 | `proyectos` | `{ ai-platform, ai-data }` => `{ id, numero, servicios_cmek }`; `numero` y `servicios_cmek` van a `proyectos_ia` de 2-security como `{ numero, servicios }` |
-| `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { raw, curated } }` |
+| `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { curated } }` |
 | `gke` | `{ nombre, region, id }` |
 | `repositorios` | formato (`docker`, `kfp`) => ID del repositorio |
 | `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, tabla_registro }` |

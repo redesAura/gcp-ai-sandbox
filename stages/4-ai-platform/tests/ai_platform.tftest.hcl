@@ -398,9 +398,9 @@ run "contrato_de_salidas" {
     condition = (
       output.lago_datos.proyecto == "redesaura-ai-data" &&
       output.lago_datos.buckets["raw"] == "redesaura-ai-data-lago-raw" && output.lago_datos.buckets["curated"] == "redesaura-ai-data-lago-curated" &&
-      toset(keys(output.lago_datos.datasets)) == toset(["raw", "curated"])
+      keys(output.lago_datos.datasets) == ["curated"]
     )
-    error_message = "lago_datos debe exponer los buckets y datasets de raw y curated."
+    error_message = "lago_datos debe exponer los buckets de raw y curated y solo el dataset curated."
   }
 
   assert {

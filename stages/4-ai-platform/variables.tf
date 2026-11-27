@@ -174,7 +174,7 @@ variable "lectores_curated" {
 }
 
 variable "escritores_raw" {
-  description = "Miembros IAM que cargan datos a la zona raw, sin poder leerla"
+  description = "Miembros IAM que suben archivos al bucket raw, sin poder leerlos"
   type        = list(string)
   default     = []
 }

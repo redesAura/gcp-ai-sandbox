@@ -10,7 +10,7 @@ output "proyectos" {
 }
 
 output "lago_datos" {
-  description = "Lago de datos: proyecto, buckets { raw, curated } y datasets { raw, curated }"
+  description = "Lago de datos: proyecto, buckets { raw, curated } y datasets { curated }"
   value = {
     proyecto = module.proyecto["ai-data"].project_id
     buckets  = module.lago_datos.buckets

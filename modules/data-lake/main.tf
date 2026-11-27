@@ -1,5 +1,7 @@
 locals {
   zonas = toset(["raw", "curated"])
+  # Raw es solo el bucket: DLP lo anonimiza hacia el bucket curated y de ahí se carga BigQuery
+  zonas_dataset = toset(["curated"])
 
   # El dueño de cada zona solo escribe ahí; quien escribe curated también lee raw
   lectores_bucket = {
@@ -10,10 +12,7 @@ locals {
     raw     = { for m in var.escritores_raw : m => "roles/storage.objectCreator" }
     curated = { for m in var.cuentas_dlp : m => "roles/storage.objectUser" }
   }
-  # Quien carga raw no puede leerlo: rol propio sin bigquery.tables.getData
-  rol_carga_raw = "projects/${var.proyecto}/roles/${google_project_iam_custom_role.carga_raw.role_id}"
   escritores_dataset = {
-    raw     = { for m in var.escritores_raw : m => local.rol_carga_raw }
     curated = { for m in var.cuentas_dlp : m => "roles/bigquery.dataEditor" }
   }
 
@@ -23,7 +22,7 @@ locals {
   )
 
   permisos_dataset = merge(
-    { for par in flatten([for zona, miembros in local.lectores_bucket : [for m in miembros : { zona = zona, miembro = m, rol = "roles/bigquery.dataViewer" }]]) : "${par.zona}/${par.rol}/${par.miembro}" => par },
+    { for par in flatten([for zona, miembros in local.lectores_bucket : [for m in miembros : { zona = zona, miembro = m, rol = "roles/bigquery.dataViewer" }] if contains(local.zonas_dataset, zona)]) : "${par.zona}/${par.rol}/${par.miembro}" => par },
     { for par in flatten([for zona, miembros in local.escritores_dataset : [for m, rol in miembros : { zona = zona, miembro = m, rol = rol }]]) : "${par.zona}/${par.rol}/${par.miembro}" => par },
   )
 }
@@ -64,7 +63,7 @@ resource "google_storage_bucket" "zona" {
 }
 
 resource "google_bigquery_dataset" "zona" {
-  for_each = local.zonas
+  for_each = local.zonas_dataset
 
   dataset_id                 = "${replace(var.nombre, "-", "_")}_${each.key}"
   project                    = var.proyecto
@@ -77,27 +76,6 @@ resource "google_bigquery_dataset" "zona" {
   default_encryption_configuration {
     kms_key_name = var.llave_bigquery
   }
-}
-
-resource "google_project_iam_custom_role" "carga_raw" {
-  project     = var.proyecto
-  role_id     = "cargaDatosRaw"
-  title       = "Carga de datos a raw"
-  description = "Crea tablas y carga datos en el dataset raw sin poder leerlos"
-  permissions = [
-    "bigquery.tables.create",
-    "bigquery.tables.get",
-    "bigquery.tables.update",
-    "bigquery.tables.updateData",
-  ]
-}
-
-resource "google_project_iam_member" "trabajos_carga_raw" {
-  for_each = toset(var.escritores_raw)
-
-  project = var.proyecto
-  role    = "roles/bigquery.jobUser"
-  member  = each.value
 }
 
 resource "google_storage_bucket_iam_member" "zona" {
@@ -126,7 +104,7 @@ resource "google_tags_location_tag_binding" "bucket" {
 }
 
 resource "google_tags_location_tag_binding" "dataset" {
-  for_each = var.sensibilidad
+  for_each = { for zona, valor in var.sensibilidad : zona => valor if contains(local.zonas_dataset, zona) }
 
   parent    = "//bigquery.googleapis.com/projects/${var.proyecto}/datasets/${google_bigquery_dataset.zona[each.key].dataset_id}"
   tag_value = each.value

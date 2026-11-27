@@ -4,6 +4,6 @@ output "buckets" {
 }
 
 output "datasets" {
-  description = "ID del dataset de BigQuery por zona: { raw, curated }"
+  description = "ID del dataset de BigQuery por zona: { curated }; raw no tiene dataset"
   value       = { for zona, d in google_bigquery_dataset.zona : zona => d.dataset_id }
 }

@@ -58,7 +58,7 @@ run "datasets_con_cmek_e_ids_validos" {
 
   assert {
     condition     = alltrue([for d in google_bigquery_dataset.zona : d.default_encryption_configuration[0].kms_key_name == var.llave_bigquery])
-    error_message = "Ambos datasets deben cifrarse con la llave de BigQuery."
+    error_message = "El dataset curated debe cifrarse con la llave de BigQuery."
   }
 
   assert {
@@ -81,11 +81,6 @@ run "raw_no_la_leen_los_lectores_de_curated" {
   }
 
   assert {
-    condition     = length([for k, m in google_bigquery_dataset_iam_member.zona : k if m.dataset_id == "redesaura_aisbx_datos_raw" && contains(var.lectores_curated, m.member)]) == 0
-    error_message = "Los lectores de curated no deben tener permisos en el dataset raw."
-  }
-
-  assert {
     condition     = toset([for m in google_storage_bucket_iam_member.zona : m.member if m.bucket == "redesaura-aisbx-datos-raw" && m.role == "roles/storage.objectViewer"]) == toset(var.cuentas_dlp)
     error_message = "Solo las cuentas de DLP leen el bucket raw."
   }
@@ -99,19 +94,25 @@ run "raw_solo_lo_leen_las_cuentas_dlp" {
     error_message = "Fuera de las cuentas de DLP, en el bucket raw solo se puede crear objetos."
   }
 
+}
+
+run "raw_sin_dataset_de_bigquery" {
+  command = plan
+
+  # DLP solo anonimiza archivos de Cloud Storage; un dataset raw quedaría sin camino a curated
   assert {
-    condition     = alltrue([for m in google_bigquery_dataset_iam_member.zona : m.role == "projects/redesaura-ai-data/roles/cargaDatosRaw" if m.dataset_id == "redesaura_aisbx_datos_raw" && !contains(var.cuentas_dlp, m.member)])
-    error_message = "Fuera de las cuentas de DLP, en el dataset raw solo se puede cargar datos."
+    condition     = keys(google_bigquery_dataset.zona) == ["curated"]
+    error_message = "Solo debe existir el dataset curated; raw es solo el bucket."
   }
 
   assert {
-    condition     = !contains(google_project_iam_custom_role.carga_raw.permissions, "bigquery.tables.getData") && contains(google_project_iam_custom_role.carga_raw.permissions, "bigquery.tables.updateData")
-    error_message = "El rol de carga debe poder escribir tablas pero no leer sus datos."
+    condition     = alltrue([for m in google_bigquery_dataset_iam_member.zona : m.dataset_id == "redesaura_aisbx_datos_curated"])
+    error_message = "No debe haber permisos de BigQuery sobre raw."
   }
 
   assert {
-    condition     = toset([for m in google_project_iam_member.trabajos_carga_raw : m.role]) == toset(["roles/bigquery.jobUser"]) && length(google_project_iam_member.trabajos_carga_raw) == length(var.escritores_raw)
-    error_message = "Los escritores de raw necesitan bigquery.jobUser para los trabajos de carga."
+    condition     = keys(google_tags_location_tag_binding.dataset) == ["curated"]
+    error_message = "Solo el dataset curated lleva tag de sensibilidad."
   }
 }
 
@@ -152,8 +153,8 @@ run "salidas" {
   command = apply # con mock es simulado, no crea nada
 
   assert {
-    condition     = output.buckets.curated == "redesaura-aisbx-datos-curated" && output.datasets.raw == "redesaura_aisbx_datos_raw"
-    error_message = "Las salidas deben dar bucket y dataset por zona."
+    condition     = output.buckets.curated == "redesaura-aisbx-datos-curated" && output.buckets.raw == "redesaura-aisbx-datos-raw" && output.datasets == { curated = "redesaura_aisbx_datos_curated" }
+    error_message = "Las salidas deben dar los buckets raw y curated y solo el dataset curated."
   }
 }
 

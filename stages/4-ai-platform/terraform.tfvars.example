@@ -69,7 +69,7 @@ gpu_node_pools = {
 # Grupos que usan kubectl en el clúster compartido (roles/container.developer en ai-platform)
 grupos_gke = [] # por ejemplo ["group:ml-engineers@redesaura.com"]
 
-# Quién carga datos a raw (sin poder leerlos) y quién lee curated. Los sandboxes reciben
+# Quién sube archivos al bucket raw (sin poder leerlos) y quién lee curated. Los sandboxes reciben
 # lectura de curated desde 5-sandboxes, no aquí
 escritores_raw   = [] # por ejemplo ["serviceAccount:ingesta@redesaura-ai-data.iam.gserviceaccount.com"]
 lectores_curated = []
