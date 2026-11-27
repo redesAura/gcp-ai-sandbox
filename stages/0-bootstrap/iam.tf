@@ -11,6 +11,8 @@ locals {
       "roles/essentialcontacts.admin",
       "roles/resourcemanager.tagAdmin",
       "roles/resourcemanager.tagUser",
+      # Rol personalizado de apagado de cost-guard
+      "roles/iam.organizationRoleAdmin",
     ]
     # Los roles que solo hacen falta en un proyecto de common los da 1-org sobre ese proyecto
     "2-security" = [

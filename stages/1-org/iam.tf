@@ -88,12 +88,23 @@ locals {
     "4-ai-platform" = ["roles/container.hostServiceAgentUser"]
   }
 
-  # La función de cost-guard (4-ai-platform) apaga GPU, Workbench, node pools y endpoints en cualquier sandbox
-  roles_cost_guard = [
-    "roles/compute.instanceAdmin.v1",
-    "roles/notebooks.admin",
-    "roles/container.clusterAdmin",
-    "roles/aiplatform.user",
+  # Solo las llamadas que hace la función de cost-guard (modules/cost-guard/funcion/main.py)
+  permisos_cost_guard = [
+    "compute.instances.list",
+    "compute.instances.get",
+    "compute.instances.stop",
+    "compute.zoneOperations.get",
+    "notebooks.instances.list",
+    "notebooks.instances.get",
+    "notebooks.instances.stop",
+    "container.clusters.list",
+    "container.clusters.get",
+    "container.clusters.update",
+    "container.operations.get",
+    "aiplatform.endpoints.list",
+    "aiplatform.endpoints.get",
+    "aiplatform.endpoints.undeploy",
+    "resourcemanager.projects.get",
   ]
 
   # Etapas que asignan la tag sensibilidad a buckets y datasets
@@ -235,11 +246,21 @@ moved {
   to   = google_project_iam_member.pipeline_iam_net_hub["4-ai-platform"]
 }
 
+# Rol de organización para poder darlo en la carpeta ai-sandbox
+resource "google_organization_iam_custom_role" "apagado_cost_guard" {
+  org_id      = var.org_id
+  role_id     = "apagadoCostGuard"
+  title       = "Apagado por costo"
+  description = "Detener VM y Workbench, escalar node pools a cero y retirar modelos de endpoints"
+  permissions = local.permisos_cost_guard
+}
+
+# La función de cost-guard (4-ai-platform) apaga GPU, Workbench, node pools y endpoints en cualquier sandbox
 resource "google_folder_iam_member" "cost_guard" {
-  for_each = var.cuenta_cost_guard == null ? toset([]) : toset(local.roles_cost_guard)
+  count = var.cuenta_cost_guard == null ? 0 : 1
 
   folder = google_folder.ai_sandbox.name
-  role   = each.value
+  role   = google_organization_iam_custom_role.apagado_cost_guard.name
   member = "serviceAccount:${var.cuenta_cost_guard}"
 }
 

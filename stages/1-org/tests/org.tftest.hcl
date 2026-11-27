@@ -424,8 +424,24 @@ run "cost_guard_apaga_recursos_en_ai_sandbox" {
   }
 
   assert {
-    condition     = toset(keys(google_folder_iam_member.cost_guard)) == toset(["roles/compute.instanceAdmin.v1", "roles/notebooks.admin", "roles/container.clusterAdmin", "roles/aiplatform.user"])
-    error_message = "La función de cost-guard necesita detener VM, Workbench, node pools y endpoints."
+    condition     = length(google_folder_iam_member.cost_guard) == 1 && google_folder_iam_member.cost_guard[0].role == google_organization_iam_custom_role.apagado_cost_guard.name
+    error_message = "La función de cost-guard solo debe recibir el rol personalizado de apagado."
+  }
+
+  assert {
+    condition = toset(google_organization_iam_custom_role.apagado_cost_guard.permissions) == toset([
+      "compute.instances.list", "compute.instances.get", "compute.instances.stop", "compute.zoneOperations.get",
+      "notebooks.instances.list", "notebooks.instances.get", "notebooks.instances.stop",
+      "container.clusters.list", "container.clusters.get", "container.clusters.update", "container.operations.get",
+      "aiplatform.endpoints.list", "aiplatform.endpoints.get", "aiplatform.endpoints.undeploy",
+      "resourcemanager.projects.get",
+    ])
+    error_message = "El rol de apagado solo debe listar, leer y detener; nada de borrar ni crear."
+  }
+
+  assert {
+    condition     = alltrue([for p in google_organization_iam_custom_role.apagado_cost_guard.permissions : !endswith(p, ".delete") && !endswith(p, ".create") && !strcontains(p, "setIamPolicy")])
+    error_message = "El rol de apagado no debe borrar, crear ni cambiar IAM."
   }
 
   assert {

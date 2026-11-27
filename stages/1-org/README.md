@@ -74,7 +74,7 @@ Las cuentas del pipeline (`cuentas_pipeline`, salida de `0-bootstrap`) reciben a
 
 El rol `redSandboxes` vale para todas las subredes y reglas de `net-hub`, no solo las de los equipos: las condiciones de IAM por nombre de recurso no son confiables en Compute Engine porque no todas sus llamadas traen el nombre. En `net-hub`, la administración de IAM de `sa-4-ai-platform` va con una condición (`modifiedGrantsByRole`) que solo deja dar ese rol, así que no puede darse más permisos sobre el host de la Shared VPC.
 
-La cuenta de la función de `cost-guard` (`cuenta_cost_guard`, salida `cost_guard.cuenta_funcion` de `4-ai-platform`) recibe en `ai-sandbox` `compute.instanceAdmin.v1`, `notebooks.admin`, `container.clusterAdmin` y `aiplatform.user`, para apagar GPU, Workbench, node pools y endpoints de cualquier sandbox que pase su presupuesto.
+La cuenta de la función de `cost-guard` (`cuenta_cost_guard`, salida `cost_guard.cuenta_funcion` de `4-ai-platform`) recibe en `ai-sandbox` el rol personalizado de organización `apagadoCostGuard`, con solo lo que llama la función: listar, leer y detener VM e instancias de Workbench, cambiar el autoescalado y el tamaño de los node pools, y retirar modelos de los endpoints de Vertex AI. Así apaga GPU, Workbench, node pools y endpoints de cualquier sandbox que pase su presupuesto, pero no puede borrar nada. Para crear ese rol, `sa-1-org` tiene `roles/iam.organizationRoleAdmin` en la organización (0-bootstrap).
 
 Los permisos dentro de cada sandbox (científico de datos, ingeniero ML, líder de equipo y revisor) se definen aquí en el output `roles_por_perfil`, pero los asigna `5-sandboxes`. Ningún perfil puede modificar IAM ni crear redes.
 
