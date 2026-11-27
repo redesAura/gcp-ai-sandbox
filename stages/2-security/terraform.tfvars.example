@@ -19,6 +19,7 @@ proyectos_perimetro_extra = {
 }
 
 carpeta_ai_sandbox = "folders/555555555555"
+carpeta_common     = "folders/666666666666"
 
 cuentas_pipeline = {
   "1-org"         = "sa-1-org@redesaura-seed.iam.gserviceaccount.com"

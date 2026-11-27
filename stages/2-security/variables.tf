@@ -90,6 +90,16 @@ variable "carpeta_ai_sandbox" {
   }
 }
 
+variable "carpeta_common" {
+  description = "Carpeta common creada en 1-org, formato folders/<id>; contiene net-hub, host de la Shared VPC"
+  type        = string
+
+  validation {
+    condition     = can(regex("^folders/[0-9]+$", var.carpeta_common))
+    error_message = "carpeta_common debe tener el formato folders/<id>."
+  }
+}
+
 variable "cuentas_pipeline" {
   description = "Correos de las cuentas de servicio de las etapas (salida cuentas_por_etapa de 0-bootstrap)"
   type        = map(string)

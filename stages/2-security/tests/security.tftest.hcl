@@ -20,6 +20,7 @@ variables {
   }
 
   carpeta_ai_sandbox = "folders/555555555555"
+  carpeta_common     = "folders/666666666666"
 
   cuentas_pipeline = {
     "2-security"  = "sa-2-security@redesaura-seed.iam.gserviceaccount.com"
@@ -246,4 +247,23 @@ run "region_no_permitida_falla" {
   }
 
   expect_failures = [var.ubicaciones_kms]
+}
+
+run "firewall_asociado_a_ai_sandbox_y_common" {
+  command = plan
+
+  assert {
+    condition     = local.asociaciones_firewall == { ai-sandbox = "folders/555555555555", common = "folders/666666666666" }
+    error_message = "La política debe asociarse a ai-sandbox y a common, donde está net-hub, host de la Shared VPC."
+  }
+}
+
+run "carpeta_common_invalida_falla" {
+  command = plan
+
+  variables {
+    carpeta_common = "666666666666"
+  }
+
+  expect_failures = [var.carpeta_common]
 }

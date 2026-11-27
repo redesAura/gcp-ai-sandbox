@@ -1,6 +1,6 @@
 # 2-security
 
-Controles de seguridad de la landing zone: llaves CMEK, Secret Manager, perímetro de VPC Service Controls y firewall jerárquico de la carpeta `ai-sandbox`. Las políticas de organización que obligan a usar CMEK viven en `1-org`.
+Controles de seguridad de la landing zone: llaves CMEK, Secret Manager, perímetro de VPC Service Controls y firewall jerárquico de las carpetas `ai-sandbox` y `common`. Las políticas de organización que obligan a usar CMEK viven en `1-org`.
 
 > Igual que el resto del repo, esta etapa **no se despliega**. Solo se valida con `terraform validate` y `terraform test` con `mock_provider`.
 
@@ -12,7 +12,7 @@ Controles de seguridad de la landing zone: llaves CMEK, Secret Manager, perímet
 | `kms.tf` | `cryptoKeyEncrypterDecrypter` para los agentes de servicio de cada proyecto de IA sobre la llave de su servicio | CMEK en todo |
 | `secrets.tf` | Secretos `<prefijo>-vpn-psk` y `<prefijo>-huggingface-token`, replicados solo en la región principal y cifrados con la llave `secretmanager` | Secret Manager, sin secretos en código |
 | `vpc-sc.tf` | Perímetro `<prefijo>_aisbx` con los proyectos security, ai-platform, ai-data y net-hub; restringe Storage, BigQuery, Vertex AI y el resto de `servicios_restringidos`; desde la VPC solo se alcanzan servicios restringidos; solo las cuentas del pipeline entran desde fuera | Perímetro VPC-SC alrededor de IA y datos, 0 copias fuera del perímetro |
-| `firewall.tf` | Política de firewall jerárquica asociada a `ai-sandbox` | Firewall jerárquico, salida a Internet solo a dominios permitidos, sin rutas a producción |
+| `firewall.tf` | Política de firewall jerárquica asociada a `ai-sandbox` y a `common` | Firewall jerárquico, salida a Internet solo a dominios permitidos, sin rutas a producción |
 
 Los módulos están en [`modules/kms`](../../modules/kms), [`modules/vpc-sc`](../../modules/vpc-sc) y [`modules/firewall`](../../modules/firewall), cada uno con sus propias pruebas.
 
@@ -29,6 +29,8 @@ Los módulos están en [`modules/kms`](../../modules/kms), [`modules/vpc-sc`](..
 | 1021 | egreso | allow | `dominios_permitidos` (PyPI, Hugging Face, GitHub, Anaconda) en 443 |
 | 65000 / 65001 | ingreso / egreso | deny | `0.0.0.0/0` |
 
+La política se asocia a las dos carpetas porque, con Shared VPC, las VMs de los proyectos de servicio usan redes de `net-hub` y Google evalúa las políticas jerárquicas de los ancestros del proyecto host (`common`), no las del proyecto de servicio. En la VPC del hub no hay VMs: el tráfico de on-premises por HA VPN y el reenvío de DNS hacia los resolvers de on-premises van por rangos internos y quedan delegados (`goto_next`) al firewall de la VPC.
+
 La prioridad identifica a cada regla dentro de la política, así que no puede repetirse ni siquiera entre ingreso y egreso: ingreso usa números pares y egreso el siguiente impar. El módulo `firewall` lo valida.
 
 ## Entradas
@@ -41,6 +43,7 @@ Los valores vienen de etapas anteriores; ver [`terraform.tfvars.example`](terraf
 | `proyectos_ia` | Proyectos `ai-platform` y `ai-data` de la carpeta `ai-sandbox`. Los crea 4-ai-platform, así que la variable empieza vacía (`{}`) y se llena cuando existen |
 | `proyectos_perimetro_extra` | Proyecto `net-hub`: salida `numeros_de_proyecto` de 1-org |
 | `carpeta_ai_sandbox` | Salida `carpetas.ai_sandbox` de 1-org |
+| `carpeta_common` | Salida `carpetas.common` de 1-org (contiene `net-hub`, host de la Shared VPC) |
 | `cuentas_pipeline` | Salida `cuentas_por_etapa` de 0-bootstrap |
 | `access_policy_id` | Access policy de la organización; si se deja en `null` se crea una (solo puede haber una por organización) |
 
@@ -56,7 +59,7 @@ Los valores vienen de etapas anteriores; ver [`terraform.tfvars.example`](terraf
 cd stages/2-security
 terraform init -backend=false
 terraform validate
-terraform test          # 15 passed, 0 failed
+terraform test          # 17 passed, 0 failed
 ```
 
 Y los módulos:
@@ -73,7 +76,7 @@ El backend es GCS con prefijo `2-security`, el mismo que permite la condición I
 
 El documento del reto no es consistente en algunos puntos; esto es lo que se asumió (resumen en el [ADR 0003](../../docs/adr/0003-controles-de-seguridad.md)):
 
-- **Firewall jerárquico en 2-security.** La tabla de componentes lo pone en el dominio de Seguridad (módulo `firewall`), aunque el diagrama lo dibuja en el hub de red. Se dejó aquí; 3-networks solo administra las reglas de firewall de cada VPC. Por eso la cuenta `sa-2-security` tiene `roles/compute.orgFirewallPolicyAdmin` (crear la política y sus reglas) y `roles/compute.orgSecurityResourceAdmin` (asociarla a la carpeta) en 0-bootstrap.
+- **Firewall jerárquico en 2-security.** La tabla de componentes lo pone en el dominio de Seguridad (módulo `firewall`), aunque el diagrama lo dibuja en el hub de red. Se dejó aquí; 3-networks solo administra las reglas de firewall de cada VPC. Por eso la cuenta `sa-2-security` tiene `roles/compute.orgFirewallPolicyAdmin` (crear la política y sus reglas) y `roles/compute.orgSecurityResourceAdmin` (asociarla a las carpetas) en 0-bootstrap.
 - **Políticas de CMEK en 1-org.** `gcp.restrictNonCmekServices` y `gcp.restrictCmekCryptoKeyProjects` sobre `ai-sandbox` se definen en 1-org, que ya conoce el proyecto `security` porque lo crea (ver ADR 0002). Esta etapa no las repite: dos estados administrando la misma política chocarían al aplicar. Por eso `sa-2-security` no necesita `roles/orgpolicy.policyAdmin`.
 - **Proyectos de otras etapas.** `security` y `net-hub` los crea 1-org; `ai-platform` y `ai-data`, 4-ai-platform. Esta etapa solo recibe sus IDs y números. Como corre antes que 4-ai-platform, primero se aplica con `proyectos_ia = {}` (llaves, secretos, perímetro con `security` y `net-hub`, firewall) y se vuelve a aplicar con los números de `ai-platform` y `ai-data` cuando existen.
 - **Valores de los secretos fuera de Terraform.** Se crean los secretos vacíos y el valor se agrega con `gcloud secrets versions add`, para que no quede ni en el código ni en el estado.

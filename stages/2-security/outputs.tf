@@ -19,6 +19,6 @@ output "perimetro_vpc_sc" {
 }
 
 output "politica_firewall" {
-  description = "Política de firewall jerárquica asociada a ai-sandbox"
+  description = "Política de firewall jerárquica asociada a ai-sandbox y common"
   value       = module.firewall.id
 }

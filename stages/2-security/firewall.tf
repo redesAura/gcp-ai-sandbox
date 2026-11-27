@@ -4,6 +4,9 @@ locals {
   rangos_apis_google   = ["199.36.153.4/30", "199.36.153.8/30"] # restricted y private.googleapis.com
   ips_maliciosas       = ["iplist-known-malicious-ips"]
 
+  # Con Shared VPC se evalúan las políticas de los ancestros del proyecto host (net-hub, en common)
+  asociaciones_firewall = { ai-sandbox = var.carpeta_ai_sandbox, common = var.carpeta_common }
+
   # La prioridad identifica a la regla dentro de la política, así que no se repite
   # entre ingreso y egreso: ingreso usa números pares y egreso el siguiente impar.
   reglas_produccion = {
@@ -101,7 +104,7 @@ module "firewall" {
 
   nombre       = "${var.prefijo_empresa}-aisbx"
   padre        = var.carpeta_ai_sandbox
-  descripcion  = "Firewall jerárquico de la carpeta ai-sandbox"
-  asociaciones = { ai-sandbox = var.carpeta_ai_sandbox }
+  descripcion  = "Firewall jerárquico de ai-sandbox y common"
+  asociaciones = local.asociaciones_firewall
   reglas       = merge({ for k, v in local.reglas_produccion : k => v if length(var.rangos_produccion) > 0 }, local.reglas_base)
 }
