@@ -74,12 +74,12 @@ locals {
     ]
   ])
 
-  # El router de la VPN anuncia solo las subredes del hub; lo demás va como rango personalizado
+  # El router de la VPN anuncia solo las subredes del hub; lo demás va como rango personalizado.
+  # Los bloques de sandboxes no se anuncian: on-premises no tiene por qué llegar a los equipos.
   rangos_anunciados = merge(
     { for n, s in local.subredes_spoke : s.cidr => n },
     merge([for s in values(local.subredes_spoke) : { for n, c in s.rangos_secundarios : c => n }]...),
     { (local.rango_psa) = "psa" },
-    { for r, c in local.bloque_sandboxes : c => "sandboxes-${r}" },
     {
       "199.36.153.4/30" = "restricted.googleapis.com"
       "35.199.192.0/19" = "Cloud DNS (reenvío a on-premises)"

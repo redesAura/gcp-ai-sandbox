@@ -130,8 +130,19 @@ run "vpn_encendida" {
   }
 
   assert {
-    condition     = alltrue([for r in ["10.10.32.0/22", "10.10.64.0/19", "10.10.16.0/20", "10.10.128.0/17", "199.36.153.4/30", "35.199.192.0/19"] : contains(keys(local.rangos_anunciados), r)])
-    error_message = "La VPN debe anunciar la spoke, PSA, el bloque de sandboxes, el VIP restricted y el rango de Cloud DNS."
+    condition     = alltrue([for r in ["10.10.32.0/22", "10.10.64.0/19", "10.20.32.0/22", "10.10.44.0/24", "10.10.16.0/20", "199.36.153.4/30", "35.199.192.0/19"] : contains(keys(local.rangos_anunciados), r)])
+    error_message = "La VPN debe anunciar la plataforma, datos, PSA, el VIP restricted y el rango de Cloud DNS."
+  }
+
+  assert {
+    condition = alltrue([
+      for anunciado in keys(local.rangos_anunciados) : alltrue([
+        for bloque in values(output.bloque_sandboxes) :
+        # se traslapan si coinciden al recortar los dos al prefijo más corto
+        cidrhost("${split("/", anunciado)[0]}/${min(split("/", anunciado)[1], split("/", bloque)[1])}", 0) != cidrhost("${split("/", bloque)[0]}/${min(split("/", anunciado)[1], split("/", bloque)[1])}", 0)
+      ])
+    ])
+    error_message = "La VPN no debe anunciar a on-premises ningún rango de los bloques de sandboxes."
   }
 }
 

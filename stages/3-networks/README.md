@@ -37,7 +37,7 @@ El hub y on-premises no tienen ruta a ese endpoint. Por eso las zonas de `google
 
 ## VPN
 
-Queda apagada hasta conocer las dos IP públicas on-premises y cargar la PSK en el secreto `vpn-psk` de `2-security`. Para encenderla hay que definir `habilitar_vpn = true`, `ips_peer_vpn` y `secreto_psk_vpn`. Las variables validan que las dos IP sean IPv4 distintas y que el secreto exista. El router anuncia las subredes del hub y, como rangos personalizados, las de la spoke con sus secundarios, PSA, los bloques de sandboxes, el VIP restricted y `35.199.192.0/19`, el rango desde el que Cloud DNS reenvía consultas a on-premises.
+Queda apagada hasta conocer las dos IP públicas on-premises y cargar la PSK en el secreto `vpn-psk` de `2-security`. Para encenderla hay que definir `habilitar_vpn = true`, `ips_peer_vpn` y `secreto_psk_vpn`. Las variables validan que las dos IP sean IPv4 distintas y que el secreto exista. El router anuncia las subredes del hub y, como rangos personalizados, las de la spoke con sus secundarios, PSA, el VIP restricted y `35.199.192.0/19`, el rango desde el que Cloud DNS reenvía consultas a on-premises. Los bloques de sandboxes no se anuncian, así que on-premises no tiene ruta hacia los equipos. Tampoco se anuncia el endpoint PSC: el hub no tiene ruta hacia él, y on-premises usa el VIP restricted.
 
 ## Salidas
 
