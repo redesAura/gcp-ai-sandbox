@@ -1,0 +1,28 @@
+org_id          = "123456789012"
+billing_account = "ABCDEF-123456-ABCDEF"
+prefijo_empresa = "redesaura"
+region          = "us-central1"
+dominio         = "empresa.com"
+
+grupos = {
+  plataforma  = "gcp-plataforma@empresa.com"
+  seguridad   = "gcp-seguridad@empresa.com"
+  auditoria   = "gcp-auditoria@empresa.com"
+  facturacion = "gcp-facturacion@empresa.com"
+}
+
+# ids_cliente_permitidos = ["C0abc1234"]
+
+# Salida cuentas_por_etapa de 0-bootstrap
+cuentas_pipeline = {
+  "2-security"    = "sa-2-security@redesaura-seed.iam.gserviceaccount.com"
+  "3-networks"    = "sa-3-networks@redesaura-seed.iam.gserviceaccount.com"
+  "4-ai-platform" = "sa-4-ai-platform@redesaura-seed.iam.gserviceaccount.com"
+  "5-sandboxes"   = "sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"
+}
+
+# Salida cost_guard.cuenta_funcion de 4-ai-platform. Se deja en null en la primera pasada
+cuenta_cost_guard = "redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"
+
+# Familias de Model Garden permitidas en ai-sandbox; un modelo nuevo requiere revisión de licencia y seguridad
+allowed_models = ["gemini", "gemma", "llama"]

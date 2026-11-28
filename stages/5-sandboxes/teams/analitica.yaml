@@ -1,0 +1,15 @@
+team: analitica
+owner_group: gcp-ai-analitica@empresa.com
+expires: 2027-03-31
+monthly_budget_usd: 3000
+subnet_index: 0
+gpu_quota:
+  nvidia-l4: 4
+  nvidia-a100: 1
+accelerator_approval: ""
+allowed_services: [workbench, vertex-training, vertex-endpoints, vector-search]
+data_access: [curated/ventas, curated/clientes_anon]
+groups:
+  cientifico_datos: [gcp-ai-analitica-ds@empresa.com]
+  ingeniero_ml: [gcp-ai-analitica-ml@empresa.com]
+  revisor: [gcp-ai-analitica-rev@empresa.com]

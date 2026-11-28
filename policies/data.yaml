@@ -1,0 +1,43 @@
+# Límites y listas que aplica sandbox.rego. Cambiarlos aquí, no en la política.
+max_monthly_budget_usd: 10000
+max_subnet_index: 31
+gpu_limits_without_approval:
+  nvidia-l4: 4
+  nvidia-a100: 1
+accelerators_requiring_approval:
+  - nvidia-h100
+  - tpu
+# Tamaños de TPU v5e (chips) que acepta 5-sandboxes
+tpu_sizes: [1, 4, 8, 16, 32, 64, 128, 256]
+valid_services:
+  - workbench
+  - vertex-training
+  - vertex-endpoints
+  - vector-search
+  - gke-gpu
+  - agents
+# Solo informativa: igual al valor por defecto de allowed_models de 1-org, que aplica la política de
+# organización vertexai.allowedModels (módulo vertex-models) sobre ai-sandbox
+allowed_models:
+  - gemini
+  - gemma
+  - llama
+valid_profiles:
+  - cientifico_datos
+  - ingeniero_ml
+  - revisor
+# Rutas de data_access (como curated/clientes) que piden data_approval no vacío en el archivo de equipo
+sensitive_prefixes: []
+valid_keys:
+  - team
+  - owner_group
+  - expires
+  - monthly_budget_usd
+  - subnet_index
+  - gpu_quota
+  - accelerator_approval
+  - allowed_services
+  - data_access
+  - data_approval
+  - groups
+  - models

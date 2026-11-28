@@ -1,0 +1,16 @@
+team: alfa
+owner_group: gcp-ai-alfa@empresa.com
+expires: 2027-06-30
+monthly_budget_usd: 5000
+subnet_index: 3
+gpu_quota:
+  nvidia-l4: 4
+  tpu: 8
+accelerator_approval: "CUOTA-1234"
+allowed_services: [workbench, vertex-training, vertex-endpoints, vector-search, agents, gke-gpu]
+data_access: [curated/ventas, curated/clientes_anon]
+data_approval: "DATOS-77"
+groups:
+  cientifico_datos: [gcp-ai-alfa-ds@empresa.com]
+  ingeniero_ml: [gcp-ai-alfa-ml@empresa.com]
+  revisor: [gcp-ai-alfa-rev@empresa.com]

@@ -75,3 +75,64 @@ run "bucket_usa_cmek" {
     error_message = "El bucket debe cifrarse con la llave de KMS."
   }
 }
+
+run "cuentas_solo_desde_su_environment" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for etapa, m in google_service_account_iam_member.wif : endswith(m.member, "/attribute.env_ref/${etapa}@refs/heads/main")])
+    error_message = "La cuenta que aplica una etapa solo debe poder usarse desde el environment de esa etapa y desde main."
+  }
+
+  assert {
+    condition     = alltrue([for k, m in google_service_account_iam_member.wif_plan : endswith(k, "/plan") ? endswith(m.member, "/attribute.environment/plan") : endswith(m.member, "/attribute.env_ref/drift@refs/heads/main")])
+    error_message = "Las cuentas de plan solo deben poder usarse desde los environments plan y drift."
+  }
+
+  assert {
+    condition     = google_iam_workload_identity_pool_provider.github.attribute_mapping["attribute.environment"] == "assertion.environment"
+    error_message = "El proveedor de WIF debe exponer el environment del job."
+  }
+}
+
+run "cuentas_de_plan_solo_lectura" {
+  command = plan
+
+  assert {
+    condition     = length(google_service_account.plan) == 5
+    error_message = "Debe existir una cuenta de plan por etapa."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_organization_iam_member.plan : contains(["roles/viewer", "roles/iam.securityReviewer", "roles/orgpolicy.policyViewer", "roles/accesscontextmanager.policyReader"], m.role)])
+    error_message = "Las cuentas de plan solo deben tener roles de lectura."
+  }
+
+  assert {
+    condition     = alltrue([for m in google_storage_bucket_iam_member.estado_plan : m.role == "roles/storage.objectViewer"])
+    error_message = "Las cuentas de plan no deben poder escribir el estado."
+  }
+}
+
+run "roles_de_5_sandboxes_en_la_organizacion" {
+  command = plan
+
+  assert {
+    condition     = toset([for k, m in google_organization_iam_member.etapa : m.role if startswith(k, "5-sandboxes/")]) == toset(["roles/compute.xpnAdmin", "roles/billing.user", "roles/billing.costsManager", "roles/accesscontextmanager.policyEditor"])
+    error_message = "sa-5-sandboxes solo debe tener sus 4 roles de organización; crear y borrar proyectos lo da 1-org en la carpeta equipos."
+  }
+}
+
+run "sandboxes_usa_la_semilla_como_proyecto_de_cuota" {
+  command = plan
+
+  assert {
+    condition     = contains(keys(google_project_service.apis), "billingbudgets.googleapis.com") && contains(keys(google_project_service.apis), "cloudquotas.googleapis.com")
+    error_message = "La semilla debe tener habilitadas las APIs de presupuestos y cuotas."
+  }
+
+  assert {
+    condition     = toset(keys(google_project_iam_member.consumo_semilla)) == toset(["5-sandboxes", "plan-5-sandboxes"]) && alltrue([for m in google_project_iam_member.consumo_semilla : m.role == "roles/serviceusage.serviceUsageConsumer" && m.project == "redesaura-seed"])
+    error_message = "La cuenta de apply y la de plan de 5-sandboxes deben poder usar la semilla como proyecto de cuota."
+  }
+}

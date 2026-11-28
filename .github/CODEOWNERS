@@ -1,3 +1,17 @@
-/modules/    @redesAura/plataforma
-/stages/     @redesAura/plataforma
-/.github/    @redesAura/plataforma
+# Gana la última regla que coincide. Las aprobaciones mínimas (dos de plataforma para la base)
+# se configuran en la protección de la rama main, no aquí.
+
+*                           @redesAura/plataforma
+
+/modules/                   @redesAura/plataforma
+/stages/0-bootstrap/        @redesAura/plataforma
+/stages/1-org/              @redesAura/plataforma
+/stages/2-security/         @redesAura/plataforma
+/stages/3-networks/         @redesAura/plataforma
+/stages/4-ai-platform/      @redesAura/plataforma
+/stages/5-sandboxes/        @redesAura/plataforma
+/policies/                  @redesAura/plataforma
+/.github/                   @redesAura/plataforma
+
+# Un archivo por equipo, aprobado por su líder. Plataforma agrega la línea al dar de alta al equipo.
+# /stages/5-sandboxes/teams/analitica.yaml   @redesAura/lider-analitica

@@ -1,0 +1,136 @@
+# Tareas diarias: drift de cada etapa, avisos de sandboxes por vencer (14 y 3 días) y
+# borrado de los vencidos hace 7 días o más (abre un PR que quita el archivo; el apply lo destruye).
+# Drift y borrado necesitan GCP y solo corren con GCP_HABILITADO=true; los avisos corren siempre.
+name: tareas-programadas
+
+on:
+  schedule:
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    if: vars.GCP_HABILITADO == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        etapa: [1-org, 2-security, 3-networks, 4-ai-platform, 5-sandboxes]
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    uses: ./.github/workflows/terraform-etapa.yml
+    with:
+      etapa: ${{ matrix.etapa }}
+      accion: drift
+    secrets: inherit
+
+  vencimientos:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      borrar: ${{ steps.revision.outputs.borrar }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - id: revision
+        run: |
+          pip install --quiet pyyaml==6.0.2
+          python .github/scripts/vencimientos.py stages/5-sandboxes/teams > vencimientos.json
+          jq . vencimientos.json
+          echo "borrar=$(jq -c '[.[] | select(.borrar) | {equipo, archivo}]' vencimientos.json)" >> "$GITHUB_OUTPUT"
+
+      - name: avisos
+        run: |
+          gh label create vencimiento --color FBCA04 --description "Sandbox por vencer o vencido" --force > /dev/null
+          jq -c '.[]' vencimientos.json | while read -r e; do
+            equipo=$(jq -r .equipo <<< "$e")
+            archivo=$(jq -r .archivo <<< "$e")
+            expira=$(jq -r .expira <<< "$e")
+            dias=$(jq -r .dias <<< "$e")
+            borrado=$(jq -r .borrado <<< "$e")
+            grupo=$(jq -r .owner_group <<< "$e")
+            aviso=$(jq -r .aviso <<< "$e")
+            menciones=$(jq -r '.responsables | join(" ")' <<< "$e")
+
+            titulo="Sandbox $equipo vence el $expira"
+            marca="<!-- aviso-$aviso -->"
+            if [ "$aviso" = "vencido" ]; then
+              texto="El sandbox \`$equipo\` venció el $expira. Se borra el $borrado si antes no se extiende \`expires\`."
+            else
+              texto="El sandbox \`$equipo\` vence en $dias días ($expira). Después de vencer se borra el $borrado."
+            fi
+            cuerpo=$(printf '%s\n%s\n\nResponsables: %s (grupo %s).\n\nPara extenderlo, abre un PR que cambie `expires` en `%s`; lo aprueba el líder del equipo.' \
+              "$marca" "$texto" "${menciones:-sin CODEOWNERS}" "$grupo" "$archivo")
+
+            numero=$(gh issue list --state open --label vencimiento --search "\"$titulo\" in:title" \
+              --json number,title --jq "map(select(.title == \"$titulo\")) | .[0].number // empty")
+            if [ -z "$numero" ]; then
+              gh issue create --title "$titulo" --label vencimiento --body "$cuerpo"
+            elif ! gh issue view "$numero" --json body,comments --jq '[.body, .comments[].body] | join("\n")' | grep -qF "$marca"; then
+              gh issue comment "$numero" --body "$cuerpo"
+            fi
+          done
+
+  borrado:
+    needs: vencimientos
+    if: vars.GCP_HABILITADO == 'true' && needs.vencimientos.outputs.borrar != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # Con GITHUB_TOKEN el PR no dispara los checks; PR_TOKEN (app o token de servicio) sí
+      GH_TOKEN: ${{ secrets.PR_TOKEN || github.token }}
+      BORRAR: ${{ needs.vencimientos.outputs.borrar }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          token: ${{ secrets.PR_TOKEN || github.token }}
+
+      - name: PR de borrado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          jq -c '.[]' <<< "$BORRAR" | while read -r e; do
+            equipo=$(jq -r .equipo <<< "$e")
+            archivo=$(jq -r .archivo <<< "$e")
+            rama="borrado/$equipo"
+            if [ "$(gh pr list --head "$rama" --state open --json number --jq length)" -gt 0 ]; then
+              echo "Ya hay un PR abierto para $equipo"
+              continue
+            fi
+            git switch -q -C "$rama" "$GITHUB_SHA"
+            git rm -q "$archivo"
+            git commit -q -m "chore(5-sandboxes): remove expired sandbox $equipo"
+            git push -q -f origin "$rama"
+            printf '%s\n' \
+              "El sandbox \`$equipo\` venció hace más de 7 días y ya recibió los avisos. Al hacer merge, el apply de 5-sandboxes destruye su proyecto. Para conservarlo, cierra este PR y extiende \`expires\` en \`$archivo\`." \
+              "" \
+              "### Antes del merge" \
+              "" \
+              "El apply falla si quedan recursos creados a mano que usan el endpoint o la subred del equipo. En el proyecto \`<prefijo>-aisbx-$equipo\`:" \
+              "" \
+              "- [ ] Retirar los modelos desplegados en los endpoints de Vertex AI (\`gcloud ai endpoints undeploy-model\`), o correr antes el apagado de cost-guard (un aviso de presupuesto al 100 % en su tópico), que los retira." \
+              "- [ ] Borrar las VM, instancias de Workbench y TPU creadas a mano en la subred del equipo (detenidas también cuentan)." \
+              "- [ ] Borrar las reglas de reenvío y direcciones de PSC creadas a mano en la subred del equipo." \
+              "- [ ] Quitar al equipo de \`adjuntos_psc_endpoints\`, \`adjuntos_psc_vector_search\`, \`imagenes_agentes\` y \`servicios_aprobados_agentes\` en \`TFVARS_5_SANDBOXES\`." \
+              "" \
+              "La lista completa está en el README de 5-sandboxes, sección Vencimiento y borrado." \
+              > "$RUNNER_TEMP/cuerpo.md"
+            gh pr create --base main --head "$rama" \
+              --title "Borrar sandbox vencido $equipo" \
+              --body-file "$RUNNER_TEMP/cuerpo.md"
+            git switch -q --detach "$GITHUB_SHA"
+          done

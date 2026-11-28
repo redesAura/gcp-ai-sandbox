@@ -1,0 +1,13 @@
+# La política gcp.restrictNonCmekServices rechaza los discos de la StorageClass por defecto.
+# LLAVE_COMPUTE se reemplaza por llaves_cmek["<región>"]["compute"] de 2-security
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: pd-balanced-cmek
+provisioner: pd.csi.storage.gke.io
+parameters:
+  type: pd-balanced
+  disk-encryption-kms-key: LLAVE_COMPUTE
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Delete

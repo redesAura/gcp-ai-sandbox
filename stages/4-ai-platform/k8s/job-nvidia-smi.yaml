@@ -1,0 +1,36 @@
+# Primer trabajo con GPU: corre nvidia-smi en un nodo Spot con L4.
+# IMAGEN se reemplaza por <región>-docker.pkg.dev/<prefijo>-ai-platform/<prefijo>-mlops-docker/cuda:12.4.1-base-ubuntu22.04
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nvidia-smi
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-l4
+        cloud.google.com/gke-spot: "true"
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+        - key: cloud.google.com/gke-spot
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+      containers:
+        - name: nvidia-smi
+          image: IMAGEN
+          # GKE monta los drivers y nvidia-smi del nodo en /usr/local/nvidia
+          command: ["/usr/local/nvidia/bin/nvidia-smi"]
+          env:
+            - name: LD_LIBRARY_PATH
+              value: /usr/local/nvidia/lib64
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          securityContext:
+            allowPrivilegeEscalation: false

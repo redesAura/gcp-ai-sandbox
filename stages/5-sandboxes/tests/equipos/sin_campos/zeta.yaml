@@ -1,0 +1,5 @@
+team: zeta
+owner_group: gcp-ai-zeta@empresa.com
+monthly_budget_usd: 1000
+subnet_index: 6
+data_access: [raw/clientes]

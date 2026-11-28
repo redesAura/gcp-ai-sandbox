@@ -1,0 +1,7 @@
+team: kappa
+owner_group: gcp-ai-kappa@empresa.com
+expires: 2027-06-30
+monthly_budget_usd: 1000
+subnet_index: 6
+gpu_quota:
+  tpu: 2

@@ -13,3 +13,7 @@ output "cuentas_por_etapa" {
 output "proveedor_wif" {
   value = google_iam_workload_identity_pool_provider.github.name
 }
+
+output "cuentas_plan_por_etapa" {
+  value = { for etapa, sa in google_service_account.plan : etapa => sa.email }
+}

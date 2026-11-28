@@ -1,0 +1,152 @@
+# Flujo reutilizable: plan, apply o detección de drift de una etapa.
+# Entra a GCP con Workload Identity Federation. El plan y el drift usan la cuenta de solo
+# lectura de la etapa; solo el apply, que corre en main, usa la cuenta que cambia recursos.
+# Variables del repositorio que necesita (salen de 0-bootstrap):
+#   WIF_PROVIDER            output proveedor_wif
+#   CUENTAS_POR_ETAPA       output cuentas_por_etapa en JSON (terraform output -json cuentas_por_etapa)
+#   CUENTAS_PLAN_POR_ETAPA  output cuentas_plan_por_etapa en JSON
+#   TF_STATE_BUCKET    bucket del estado
+#   TFVARS_<ETAPA>     contenido de terraform.tfvars de cada etapa (TFVARS_1_ORG, TFVARS_5_SANDBOXES...)
+# Secreto opcional: INFRACOST_API_KEY.
+name: terraform-etapa
+
+on:
+  workflow_call:
+    inputs:
+      etapa:
+        description: Carpeta dentro de stages/ (por ejemplo 1-org)
+        type: string
+        required: true
+      accion:
+        description: plan, apply o drift
+        type: string
+        required: true
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    # Las cuentas de GCP solo se entregan a jobs de un environment (lo exige WIF en 0-bootstrap):
+    # apply usa el de la etapa, plan el environment "plan" (aprobación antes de dar credenciales
+    # a código de un PR) y drift el environment "drift" (solo main)
+    environment: ${{ inputs.accion == 'apply' && inputs.etapa || inputs.accion }}
+    defaults:
+      run:
+        working-directory: stages/${{ inputs.etapa }}
+    env:
+      ETAPA: ${{ inputs.etapa }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ inputs.accion == 'apply' && fromJSON(vars.CUENTAS_POR_ETAPA)[inputs.etapa] || fromJSON(vars.CUENTAS_PLAN_POR_ETAPA)[inputs.etapa] }}
+
+      - name: terraform.tfvars
+        env:
+          VARIABLES: ${{ toJSON(vars) }}
+        run: |
+          nombre="TFVARS_$(echo "$ETAPA" | tr 'a-z-' 'A-Z_')"
+          echo "$VARIABLES" | jq -r --arg n "$nombre" '.[$n] // empty' > terraform.tfvars
+
+      - name: terraform init
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: terraform init -input=false -backend-config="bucket=$BUCKET"
+
+      # La cuenta de plan no puede escribir el estado, así que el plan de un PR no lo bloquea
+      - name: terraform plan
+        if: inputs.accion != 'drift'
+        env:
+          ACCION: ${{ inputs.accion }}
+        run: |
+          bloqueo=""
+          if [ "$ACCION" = "plan" ]; then bloqueo="-lock=false"; fi
+          terraform plan -input=false $bloqueo -out=tfplan
+          {
+            echo "### Plan de $ETAPA"
+            echo '```'
+            terraform show -no-color tfplan | tail -c 60000
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: terraform apply
+        if: inputs.accion == 'apply'
+        run: terraform apply -input=false tfplan
+
+      - name: plan en JSON
+        if: inputs.accion == 'plan'
+        run: terraform show -json tfplan > plan.json
+
+      - name: sin estimación de costo
+        if: inputs.accion == 'plan' && env.INFRACOST_API_KEY == ''
+        run: echo "::warning::Falta el secreto INFRACOST_API_KEY; el plan de $ETAPA no lleva estimación de costo"
+
+      - uses: infracost/actions/setup@e9d6e6cd65e168e76b0de50ff9957d2fe8bb1832 # v3.0.1
+        if: inputs.accion == 'plan' && env.INFRACOST_API_KEY != ''
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: infracost
+        if: inputs.accion == 'plan' && env.INFRACOST_API_KEY != ''
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          infracost breakdown --path plan.json --format json --out-file infracost.json
+          infracost comment github --path infracost.json --repo "$GH_REPO" \
+            --github-token "$GH_TOKEN" --pull-request "$PR" \
+            --behavior update --tag "etapa-$ETAPA"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        if: inputs.accion == 'plan' && inputs.etapa == '5-sandboxes' && env.INFRACOST_API_KEY != ''
+        with:
+          python-version: "3.12"
+
+      - name: costo contra presupuesto
+        if: inputs.accion == 'plan' && inputs.etapa == '5-sandboxes' && env.INFRACOST_API_KEY != ''
+        run: |
+          pip install --quiet pyyaml==6.0.2
+          python "$GITHUB_WORKSPACE/.github/scripts/costo_vs_presupuesto.py" infracost.json teams
+
+      - name: detección de drift
+        if: inputs.accion == 'drift'
+        run: |
+          set +e
+          terraform plan -input=false -lock=false -detailed-exitcode -no-color > plan.txt
+          codigo=$?
+          set -e
+          if [ "$codigo" -eq 1 ]; then
+            cat plan.txt
+            exit 1
+          fi
+
+          titulo="Drift en $ETAPA"
+          numero=$(gh issue list --state open --label drift --search "\"$titulo\" in:title" \
+            --json number,title --jq "map(select(.title == \"$titulo\")) | .[0].number // empty")
+
+          if [ "$codigo" -eq 0 ]; then
+            echo "Sin drift en $ETAPA"
+            if [ -n "$numero" ]; then
+              gh issue close "$numero" --comment "El plan de hoy ya no muestra cambios."
+            fi
+            exit 0
+          fi
+
+          echo "::warning::Drift en $ETAPA"
+          resumen=$(grep -E '^Plan:|^  # ' plan.txt | head -60)
+          cuerpo=$(printf 'El plan diario de `%s` encontró cambios hechos fuera de Terraform.\n\n```\n%s\n```\n\nEjecución: %s/%s/actions/runs/%s' \
+            "$ETAPA" "$resumen" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          gh label create drift --color B60205 --description "Cambios fuera de Terraform" --force > /dev/null
+          if [ -n "$numero" ]; then
+            gh issue comment "$numero" --body "$cuerpo"
+          else
+            gh issue create --title "$titulo" --label drift --body "$cuerpo"
+          fi

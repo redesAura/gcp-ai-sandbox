@@ -1,0 +1,140 @@
+{
+  "displayName": "${nombre}",
+  "gridLayout": {
+    "columns": "2",
+    "widgets": [
+      {
+        "title": "Uso de GPU en VM y Workbench (%) por proyecto y modelo",
+        "xyChart": {
+          "chartOptions": { "mode": "COLOR" },
+          "dataSets": [
+            {
+              "plotType": "LINE",
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"agent.googleapis.com/gpu/utilization\" resource.type=\"gce_instance\"",
+                  "aggregation": {
+                    "alignmentPeriod": "300s",
+                    "perSeriesAligner": "ALIGN_MEAN",
+                    "crossSeriesReducer": "REDUCE_MEAN",
+                    "groupByFields": ["resource.label.project_id", "metric.label.model"]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "title": "Uso de GPU en GKE (duty cycle %) por proyecto y modelo",
+        "xyChart": {
+          "chartOptions": { "mode": "COLOR" },
+          "dataSets": [
+            {
+              "plotType": "LINE",
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"kubernetes.io/container/accelerator/duty_cycle\" resource.type=\"k8s_container\"",
+                  "aggregation": {
+                    "alignmentPeriod": "300s",
+                    "perSeriesAligner": "ALIGN_MEAN",
+                    "crossSeriesReducer": "REDUCE_MEAN",
+                    "groupByFields": ["resource.label.project_id", "metric.label.model"]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "title": "VM con GPU encendidas por proyecto",
+        "xyChart": {
+          "chartOptions": { "mode": "COLOR" },
+          "dataSets": [
+            {
+              "plotType": "STACKED_AREA",
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"agent.googleapis.com/gpu/utilization\" resource.type=\"gce_instance\"",
+                  "aggregation": {
+                    "alignmentPeriod": "300s",
+                    "perSeriesAligner": "ALIGN_MEAN",
+                    "crossSeriesReducer": "REDUCE_COUNT",
+                    "groupByFields": ["resource.label.project_id"]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "title": "VM encendidas por proyecto (incluye Workbench)",
+        "xyChart": {
+          "chartOptions": { "mode": "COLOR" },
+          "dataSets": [
+            {
+              "plotType": "STACKED_AREA",
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"compute.googleapis.com/instance/uptime\" resource.type=\"gce_instance\"",
+                  "aggregation": {
+                    "alignmentPeriod": "300s",
+                    "perSeriesAligner": "ALIGN_RATE",
+                    "crossSeriesReducer": "REDUCE_COUNT",
+                    "groupByFields": ["resource.label.project_id"]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "title": "Predicciones en endpoints de Vertex AI por proyecto",
+        "xyChart": {
+          "chartOptions": { "mode": "COLOR" },
+          "dataSets": [
+            {
+              "plotType": "STACKED_BAR",
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"aiplatform.googleapis.com/prediction/online/prediction_count\" resource.type=\"aiplatform.googleapis.com/Endpoint\"",
+                  "aggregation": {
+                    "alignmentPeriod": "300s",
+                    "perSeriesAligner": "ALIGN_SUM",
+                    "crossSeriesReducer": "REDUCE_SUM",
+                    "groupByFields": ["resource.label.resource_container", "resource.label.endpoint_id"]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "title": "Tokens de modelos administrados (Gemini) por proyecto, modelo y tipo",
+        "xyChart": {
+          "chartOptions": { "mode": "COLOR" },
+          "dataSets": [
+            {
+              "plotType": "STACKED_BAR",
+              "timeSeriesQuery": {
+                "timeSeriesFilter": {
+                  "filter": "metric.type=\"aiplatform.googleapis.com/publisher/online_serving/token_count\" resource.type=\"aiplatform.googleapis.com/PublisherModel\"",
+                  "aggregation": {
+                    "alignmentPeriod": "3600s",
+                    "perSeriesAligner": "ALIGN_SUM",
+                    "crossSeriesReducer": "REDUCE_SUM",
+                    "groupByFields": ["resource.label.resource_container", "resource.label.model_user_id", "metric.label.type"]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+org_id          = "123456789012"
+prefijo_empresa = "redesaura"
+region          = "us-central1"
+
+# id y número: salidas proyectos["security"] y numeros_de_proyecto["security"] de 1-org
+proyecto_seguridad = {
+  id     = "redesaura-security"
+  numero = "111111111111"
+}
+
+# Salida proyectos de 4-ai-platform: numero y servicios_cmek de cada proyecto.
+# En la primera pasada, antes de esa etapa, se deja proyectos_ia = {}
+proyectos_ia = {
+  ai-platform = {
+    numero    = "222222222222"
+    servicios = ["storage", "bigquery", "compute", "aiplatform", "artifactregistry", "pubsub", "run"]
+  }
+  ai-data = {
+    numero    = "333333333333"
+    servicios = ["storage", "bigquery"]
+  }
+}
+
+# Salida numeros_de_proyecto de 1-org. logging tiene el dataset de facturación que lee la vista
+# de costos de ai-platform
+proyectos_perimetro_extra = {
+  net-hub = "444444444444"
+  logging = "777777777777"
+}
+
+carpeta_ai_sandbox = "folders/555555555555"
+carpeta_common     = "folders/666666666666"
+
+cuentas_pipeline = {
+  "1-org"         = "sa-1-org@redesaura-seed.iam.gserviceaccount.com"
+  "2-security"    = "sa-2-security@redesaura-seed.iam.gserviceaccount.com"
+  "3-networks"    = "sa-3-networks@redesaura-seed.iam.gserviceaccount.com"
+  "4-ai-platform" = "sa-4-ai-platform@redesaura-seed.iam.gserviceaccount.com"
+  "5-sandboxes"   = "sa-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"
+}
+
+# Salida cuentas_plan_por_etapa de 0-bootstrap: el plan de los PR y el drift leen dentro del perímetro
+cuentas_plan = {
+  "1-org"         = "sa-plan-1-org@redesaura-seed.iam.gserviceaccount.com"
+  "2-security"    = "sa-plan-2-security@redesaura-seed.iam.gserviceaccount.com"
+  "3-networks"    = "sa-plan-3-networks@redesaura-seed.iam.gserviceaccount.com"
+  "4-ai-platform" = "sa-plan-4-ai-platform@redesaura-seed.iam.gserviceaccount.com"
+  "5-sandboxes"   = "sa-plan-5-sandboxes@redesaura-seed.iam.gserviceaccount.com"
+}
+
+secretos = {
+  vpn-psk = {
+    descripcion = "Llave precompartida del túnel HA VPN hacia on-premises"
+    lectores    = ["serviceAccount:sa-3-networks@redesaura-seed.iam.gserviceaccount.com"]
+  }
+  huggingface-token = {
+    descripcion = "Token de lectura de Hugging Face para descargar modelos abiertos"
+  }
+}
+
+# IPs públicas de la empresa que pueden llamar a las APIs del perímetro desde fuera (kubectl, consola)
+rangos_ip_corporativos = [] # por ejemplo ["203.0.113.0/24"]
+
+vpc_sc_modo_prueba = false
+rangos_produccion  = []

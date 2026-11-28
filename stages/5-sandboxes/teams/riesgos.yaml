@@ -1,0 +1,9 @@
+team: riesgos
+owner_group: gcp-ai-riesgos@empresa.com
+expires: 2027-01-31
+monthly_budget_usd: 800
+subnet_index: 1
+allowed_services: [workbench, agents]
+data_access: [curated/cartera_anon]
+groups:
+  cientifico_datos: [gcp-ai-riesgos-ds@empresa.com]
