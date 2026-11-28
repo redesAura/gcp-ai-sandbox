@@ -33,6 +33,7 @@ locals {
 }
 
 resource "google_project" "common" {
+  #checkov:skip=CKV2_GCP_5:La auditoría de todos los servicios se configura a nivel organización (logging.tf)
   for_each = local.proyectos_common
 
   name                = "${var.prefijo_empresa}-${each.key}"
