@@ -29,6 +29,17 @@ variable "tipo_maquina" {
   default     = "e2-standard-4"
 }
 
+variable "disco_datos_gb" {
+  description = "Tamaño del disco de datos en GB; el de arranque queda en 150, el mínimo de Workbench"
+  type        = number
+  default     = 100
+
+  validation {
+    condition     = var.disco_datos_gb >= 10 && floor(var.disco_datos_gb) == var.disco_datos_gb
+    error_message = "disco_datos_gb debe ser un entero de al menos 10."
+  }
+}
+
 variable "acelerador" {
   description = "GPU opcional, por ejemplo { tipo = \"NVIDIA_L4\", cantidad = 1 }"
   type = object({

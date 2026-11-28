@@ -136,3 +136,26 @@ run "sandboxes_usa_la_semilla_como_proyecto_de_cuota" {
     error_message = "La cuenta de apply y la de plan de 5-sandboxes deben poder usar la semilla como proyecto de cuota."
   }
 }
+
+run "facturacion_fuera_de_la_organizacion" {
+  command = plan
+
+  variables {
+    facturacion_en_organizacion = false
+  }
+
+  assert {
+    condition     = length([for k, m in google_organization_iam_member.etapa : k if startswith(m.role, "roles/billing.")]) == 0
+    error_message = "Con la cuenta fuera de la organización no debe quedar ningún rol de Billing en la organización."
+  }
+
+  assert {
+    condition     = toset(keys(google_billing_account_iam_member.etapa)) == toset(["1-org/roles/billing.user", "4-ai-platform/roles/billing.user", "5-sandboxes/roles/billing.user", "5-sandboxes/roles/billing.costsManager"])
+    error_message = "Los roles de Billing de las etapas deben darse sobre la cuenta de facturación."
+  }
+
+  assert {
+    condition     = toset(keys(google_billing_account_iam_member.plan)) == toset(["4-ai-platform", "5-sandboxes"]) && length(google_organization_iam_member.plan_facturacion) == 0
+    error_message = "Las cuentas de plan de 4-ai-platform y 5-sandboxes deben leer la facturación sobre la cuenta."
+  }
+}

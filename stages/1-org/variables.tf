@@ -72,7 +72,7 @@ variable "ids_cliente_permitidos" {
 }
 
 variable "grupos" {
-  description = "Correos de los grupos de Cloud Identity de la organización"
+  description = "Correos de los grupos de Cloud Identity de la organización. Un correo con prefijo user: o group: se usa tal cual; user: sirve en organizaciones sin Cloud Identity"
   type = object({
     plataforma  = string
     seguridad   = string
@@ -81,8 +81,8 @@ variable "grupos" {
   })
 
   validation {
-    condition     = alltrue([for g in values(var.grupos) : can(regex("^[a-z0-9._-]+@[a-z0-9.-]+\\.[a-z]+$", g))])
-    error_message = "Cada grupo debe ser un correo válido en minúsculas."
+    condition     = alltrue([for g in values(var.grupos) : can(regex("^((user|group):)?[a-z0-9._-]+@[a-z0-9.-]+\\.[a-z]+$", g))])
+    error_message = "Cada grupo debe ser un correo válido en minúsculas, opcionalmente con prefijo user: o group:."
   }
 }
 

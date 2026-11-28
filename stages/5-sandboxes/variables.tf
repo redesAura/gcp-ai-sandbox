@@ -87,6 +87,35 @@ variable "default_sandbox_budget_usd" {
   }
 }
 
+variable "maquina_workbench" {
+  description = "Tipo de máquina de las instancias de Workbench de los sandboxes"
+  type        = string
+  default     = "e2-standard-4"
+}
+
+variable "disco_datos_workbench_gb" {
+  description = "Tamaño en GB del disco de datos de cada Workbench; los discos se cobran aunque la instancia esté apagada"
+  type        = number
+  default     = 100
+}
+
+variable "solicitar_cuotas_gpu" {
+  description = "Crea las preferencias de cuota de GPU de cada sandbox. En una cuenta de free trial no se puede pedir cuota de GPU, así que va en false"
+  type        = bool
+  default     = true
+}
+
+variable "miembro_unico_equipos" {
+  description = "Solo para organizaciones sin Cloud Identity: miembro IAM (user:correo) que reemplaza a owner_group y a todos los grupos de los archivos de equipo. null usa los grupos de cada archivo"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.miembro_unico_equipos == null || can(regex("^(user|group):[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$", coalesce(var.miembro_unico_equipos, "-")))
+    error_message = "miembro_unico_equipos debe ser null o un miembro como user:persona@dominio.com."
+  }
+}
+
 variable "workbench_idle_minutes" {
   description = "Minutos de inactividad antes de apagar la instancia de Workbench"
   type        = number

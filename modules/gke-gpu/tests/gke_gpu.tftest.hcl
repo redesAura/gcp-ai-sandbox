@@ -227,3 +227,32 @@ run "salidas" {
     error_message = "La salida debe exponer la cuenta de los nodos."
   }
 }
+
+run "cluster_zonal_con_pool_de_sistema_chico" {
+  command = plan
+
+  variables {
+    zona         = "us-central1-a"
+    pool_sistema = { machine_type = "e2-standard-2", max = 1 }
+  }
+
+  assert {
+    condition     = google_container_cluster.cluster.location == "us-central1-a" && google_container_node_pool.sistema.location == "us-central1-a"
+    error_message = "Con zona, el clúster y sus pools deben ser zonales."
+  }
+
+  assert {
+    condition     = google_container_node_pool.sistema.node_config[0].machine_type == "e2-standard-2" && google_container_node_pool.sistema.autoscaling[0].total_max_node_count == 1
+    error_message = "El pool de sistema debe tomar el tipo de máquina y el máximo de pool_sistema."
+  }
+}
+
+run "zona_de_otra_region_falla" {
+  command = plan
+
+  variables {
+    zona = "us-east4-a"
+  }
+
+  expect_failures = [var.zona]
+}

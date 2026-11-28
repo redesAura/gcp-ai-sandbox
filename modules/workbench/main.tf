@@ -46,7 +46,7 @@ resource "google_workbench_instance" "instancia" {
 
     data_disks {
       disk_type       = "PD_BALANCED"
-      disk_size_gb    = "100"
+      disk_size_gb    = tostring(var.disco_datos_gb)
       disk_encryption = "CMEK"
       kms_key         = var.llave_compute
     }

@@ -19,11 +19,12 @@ output "lago_datos" {
 }
 
 output "gke" {
-  description = "Clúster compartido con GPU: { nombre, region, id }"
+  description = "Clúster compartido con GPU: { nombre, region, ubicacion, id }; ubicacion es la zona si el clúster es zonal"
   value = {
-    nombre = module.gke.nombre
-    region = module.gke.region
-    id     = module.gke.id
+    nombre    = module.gke.nombre
+    region    = module.gke.region
+    ubicacion = module.gke.ubicacion
+    id        = module.gke.id
   }
 }
 

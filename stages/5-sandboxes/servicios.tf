@@ -35,6 +35,8 @@ module "workbench" {
   proyecto            = module.proyecto[each.key].project_id
   nombre              = "${local.sandboxes[each.key].nombre}-workbench"
   zona                = var.zona
+  tipo_maquina        = var.maquina_workbench
+  disco_datos_gb      = var.disco_datos_workbench_gb
   red                 = var.red_spoke.id
   subred              = google_compute_subnetwork.equipo[each.key].id
   llave_compute       = local.llaves["compute"]
@@ -175,7 +177,7 @@ module "agents" {
   imagen              = lookup(var.imagenes_agentes, each.key, local.imagen_agente_inicial)
   subred              = google_compute_subnetwork.equipo[each.key].id
   llave_run           = local.llaves["run"]
-  invocadores         = [for g in distinct(concat(compact([each.value.owner_group]), lookup(each.value.groups, "cientifico_datos", []), lookup(each.value.groups, "ingeniero_ml", []))) : "group:${g}"]
+  invocadores         = distinct([for g in distinct(concat(compact([each.value.owner_group]), lookup(each.value.groups, "cientifico_datos", []), lookup(each.value.groups, "ingeniero_ml", []))) : coalesce(var.miembro_unico_equipos, "group:${g}")])
   servicios_aprobados = lookup(var.servicios_aprobados_agentes, each.key, [])
   etiquetas           = local.sandboxes[each.key].etiquetas
 

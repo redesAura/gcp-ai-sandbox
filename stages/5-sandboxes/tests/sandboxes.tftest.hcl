@@ -563,3 +563,39 @@ run "tamano_de_tpu_invalido_falla_aun_sin_aprobacion" {
 
   expect_failures = [terraform_data.archivo_equipo]
 }
+
+run "free_trial_sin_cloud_identity" {
+  command = plan
+
+  variables {
+    miembro_unico_equipos    = "user:ana@gmail.com"
+    solicitar_cuotas_gpu     = false
+    maquina_workbench        = "e2-standard-2"
+    disco_datos_workbench_gb = 20
+  }
+
+  assert {
+    condition     = alltrue([for m in google_project_iam_member.perfil : m.member == "user:ana@gmail.com"])
+    error_message = "Con miembro_unico_equipos, todos los perfiles van a ese miembro."
+  }
+
+  assert {
+    condition     = google_monitoring_notification_channel.presupuesto["alfa"].labels.email_address == "ana@gmail.com"
+    error_message = "El aviso de presupuesto va al correo de miembro_unico_equipos, sin prefijo."
+  }
+
+  assert {
+    condition     = length(module.proyecto["alfa"].cuotas_gpu) == 0
+    error_message = "Sin solicitar_cuotas_gpu no se piden cuotas de GPU."
+  }
+}
+
+run "miembro_unico_sin_prefijo_falla" {
+  command = plan
+
+  variables {
+    miembro_unico_equipos = "ana@gmail.com"
+  }
+
+  expect_failures = [var.miembro_unico_equipos]
+}

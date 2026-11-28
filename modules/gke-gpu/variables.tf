@@ -14,8 +14,33 @@ variable "nombre" {
 }
 
 variable "region" {
-  description = "Región del clúster regional"
+  description = "Región del clúster; también la de un clúster zonal"
   type        = string
+}
+
+variable "zona" {
+  description = "Zona para un clúster zonal, cuya tarifa entra en el nivel gratuito de GKE; null crea un clúster regional"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.zona == null || startswith(coalesce(var.zona, "-"), "${var.region}-")
+    error_message = "zona debe estar en la región del clúster (por ejemplo us-central1-a)."
+  }
+}
+
+variable "pool_sistema" {
+  description = "Tipo de máquina y máximo de nodos en total del pool de sistema"
+  type = object({
+    machine_type = optional(string, "e2-standard-4")
+    max          = optional(number, 3)
+  })
+  default = {}
+
+  validation {
+    condition     = var.pool_sistema.max >= 1
+    error_message = "pool_sistema.max debe ser al menos 1."
+  }
 }
 
 variable "red" {

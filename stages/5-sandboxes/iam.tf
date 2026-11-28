@@ -14,7 +14,7 @@ locals {
           for r in lookup(var.roles_por_perfil, perfil, []) : "${n}/${perfil}/${g}/${r}" => {
             equipo  = n
             rol     = r
-            miembro = "group:${g}"
+            miembro = coalesce(var.miembro_unico_equipos, "group:${g}")
           }
         }
       ]...)
@@ -25,7 +25,7 @@ locals {
   # entrenamiento del equipo. La llave es fija porque el correo de las cuentas se conoce al aplicar
   lectores_datos = {
     for n, e in local.equipos : n => merge(
-      { for g in distinct(concat(compact([e.owner_group]), lookup(e.groups, "cientifico_datos", []), lookup(e.groups, "ingeniero_ml", []))) : g => "group:${g}" },
+      { for g in distinct(concat(compact([e.owner_group]), lookup(e.groups, "cientifico_datos", []), lookup(e.groups, "ingeniero_ml", []))) : g => coalesce(var.miembro_unico_equipos, "group:${g}") },
       contains(e.allowed_services, "workbench") ? { sa-workbench = "serviceAccount:${google_service_account.workbench[n].email}" } : {},
       contains(e.allowed_services, "vertex-training") ? { sa-entrenamiento = "serviceAccount:${module.vertex_training[n].cuenta_servicio}" } : {},
     )
@@ -35,8 +35,8 @@ locals {
   usuarios_cuentas = merge([
     for n, e in local.equipos : merge([
       for g in distinct(concat(lookup(e.groups, "cientifico_datos", []), lookup(e.groups, "ingeniero_ml", []))) : merge(
-        contains(e.allowed_services, "workbench") ? { "${n}/sa-workbench/${g}" = { cuenta = google_service_account.workbench[n].name, miembro = "group:${g}" } } : {},
-        contains(e.allowed_services, "vertex-training") ? { "${n}/sa-entrenamiento/${g}" = { cuenta = "projects/${module.proyecto[n].project_id}/serviceAccounts/${module.vertex_training[n].cuenta_servicio}", miembro = "group:${g}" } } : {},
+        contains(e.allowed_services, "workbench") ? { "${n}/sa-workbench/${g}" = { cuenta = google_service_account.workbench[n].name, miembro = coalesce(var.miembro_unico_equipos, "group:${g}") } } : {},
+        contains(e.allowed_services, "vertex-training") ? { "${n}/sa-entrenamiento/${g}" = { cuenta = "projects/${module.proyecto[n].project_id}/serviceAccounts/${module.vertex_training[n].cuenta_servicio}", miembro = coalesce(var.miembro_unico_equipos, "group:${g}") } } : {},
       )
     ]...)
   ]...)
@@ -68,7 +68,7 @@ locals {
   # clusterViewer obtienen credenciales por el endpoint DNS; el acceso a su namespace es RBAC de Kubernetes
   desarrolladores_gke = merge([
     for n, e in local.equipos : {
-      for g in lookup(e.groups, "ingeniero_ml", []) : "${n}/${g}" => "group:${g}"
+      for g in lookup(e.groups, "ingeniero_ml", []) : "${n}/${g}" => coalesce(var.miembro_unico_equipos, "group:${g}")
     } if contains(e.allowed_services, "gke-gpu")
   ]...)
 }

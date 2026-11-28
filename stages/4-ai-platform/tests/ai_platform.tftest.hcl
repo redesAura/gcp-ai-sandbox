@@ -436,8 +436,8 @@ run "contrato_de_salidas" {
   }
 
   assert {
-    condition     = toset(keys(output.gke)) == toset(["nombre", "region", "id"]) && output.gke.nombre == "redesaura-gke-gpu"
-    error_message = "gke debe tener la forma { nombre, region, id }."
+    condition     = toset(keys(output.gke)) == toset(["nombre", "region", "ubicacion", "id"]) && output.gke.nombre == "redesaura-gke-gpu"
+    error_message = "gke debe tener la forma { nombre, region, ubicacion, id }."
   }
 
   assert {
