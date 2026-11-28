@@ -13,7 +13,7 @@ locals {
       delegable = "roles/pubsub.publisher"
     }
     curated = {
-      proyecto  = "ai-data"
+      proyecto  = local.clave_datos
       role_id   = "concesorCurated"
       titulo    = "Dar lectura del bucket curated"
       permisos  = ["storage.buckets.get", "storage.buckets.getIamPolicy", "storage.buckets.setIamPolicy"]

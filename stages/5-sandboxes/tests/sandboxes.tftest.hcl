@@ -499,8 +499,8 @@ run "equipos_reales" {
   }
 
   assert {
-    condition     = toset(keys(module.proyecto)) == toset(["analitica", "riesgos"]) && google_compute_subnetwork.equipo["analitica"].ip_cidr_range == "10.10.128.0/22" && google_compute_subnetwork.equipo["riesgos"].ip_cidr_range == "10.10.132.0/22"
-    error_message = "Los archivos de teams/ deben dar un proyecto y un /22 por equipo."
+    condition     = toset(keys(module.proyecto)) == toset(["analitica"]) && google_compute_subnetwork.equipo["analitica"].ip_cidr_range == "10.10.128.0/22"
+    error_message = "Cada archivo de teams/ da un proyecto y un /22; los de teams/inactivos/ no crean nada."
   }
 }
 

@@ -86,6 +86,23 @@ variable "grupos" {
   }
 }
 
+variable "proyecto_logging_separado" {
+  description = "true crea el proyecto logging aparte. false pone el bucket de auditoría y el dataset de facturación en security, para cuentas de facturación con pocos proyectos (un free trial admite 5)"
+  type        = bool
+  default     = true
+}
+
+variable "politica_borrado_proyectos" {
+  description = "deletion_policy de los proyectos de common: PREVENT impide que terraform destroy los borre; DELETE lo permite"
+  type        = string
+  default     = "PREVENT"
+
+  validation {
+    condition     = contains(["PREVENT", "DELETE", "ABANDON"], var.politica_borrado_proyectos)
+    error_message = "politica_borrado_proyectos debe ser PREVENT, DELETE o ABANDON."
+  }
+}
+
 variable "owner" {
   description = "Dueño de los recursos (etiqueta)"
   type        = string

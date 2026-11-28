@@ -517,3 +517,17 @@ run "sin_scc_activado_no_hay_regla_de_su_agente" {
     error_message = "Sin SCC activado, el perímetro no debe mencionar a su agente (aún no existe)."
   }
 }
+
+run "sink_de_auditoria_con_logging_dentro_de_security" {
+  command = plan
+
+  variables {
+    proyectos_perimetro_extra = { net-hub = "444444444444" }
+    numero_proyecto_logging   = "111111111111"
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["sink-auditoria"].recursos_destino == ["projects/111111111111"]
+    error_message = "La regla del sink de auditoría debe apuntar al proyecto donde quedó el bucket."
+  }
+}

@@ -88,6 +88,12 @@ variable "proyectos_perimetro_extra" {
   }
 }
 
+variable "numero_proyecto_logging" {
+  description = "Número del proyecto con el bucket de auditoría cuando no está en proyectos_perimetro_extra (1-org con proyecto_logging_separado = false lo pone en security). null usa proyectos_perimetro_extra[\"logging\"]"
+  type        = string
+  default     = null
+}
+
 variable "carpeta_ai_sandbox" {
   description = "Carpeta ai-sandbox creada en 1-org, formato folders/<id>"
   type        = string

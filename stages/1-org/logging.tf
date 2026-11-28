@@ -17,7 +17,7 @@
 # Modificado por redesAura (gcp-ai-sandbox)
 
 locals {
-  proyecto_logging = google_project.common["logging"].project_id
+  proyecto_logging = google_project.common[local.clave_logging].project_id
 
   filtro_logs = <<-EOF
     logName: /logs/cloudaudit.googleapis.com%2Factivity OR

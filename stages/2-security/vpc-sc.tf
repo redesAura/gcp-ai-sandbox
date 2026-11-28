@@ -41,11 +41,14 @@ locals {
 
   # El sink de auditoría de la organización (1-org) escribe desde fuera del perímetro en el bucket
   # de logs del proyecto logging, que está dentro
-  regla_sink_auditoria = contains(keys(var.proyectos_perimetro_extra), "logging") ? {
+  # Si 1-org puso logging dentro de security, numero_proyecto_logging es el número de security
+  numero_logging = var.numero_proyecto_logging != null ? var.numero_proyecto_logging : lookup(var.proyectos_perimetro_extra, "logging", null)
+
+  regla_sink_auditoria = local.numero_logging != null ? {
     sink-auditoria = {
       identidades      = ["serviceAccount:service-org-${var.org_id}@gcp-sa-logging.iam.gserviceaccount.com"]
       niveles_acceso   = ["*"]
-      recursos_destino = ["projects/${var.proyectos_perimetro_extra["logging"]}"]
+      recursos_destino = ["projects/${local.numero_logging}"]
       servicios        = ["logging.googleapis.com"]
     }
   } : {}

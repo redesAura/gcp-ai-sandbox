@@ -11,7 +11,7 @@ locals {
 
   llaves = var.llaves_cmek[var.region]
 
-  proyectos = {
+  proyectos_separados = {
     ai-platform = {
       apis = [
         "compute.googleapis.com",
@@ -50,6 +50,18 @@ locals {
       subredes    = ["snet-ai-data-usc1"]
     }
   }
+
+  # Con proyecto_datos_separado = false (cuentas con pocos proyectos, como un free trial) el lago de
+  # datos y DLP viven en ai-platform
+  proyectos = var.proyecto_datos_separado ? local.proyectos_separados : {
+    ai-platform = {
+      apis        = distinct(concat(local.proyectos_separados["ai-platform"].apis, local.proyectos_separados["ai-data"].apis))
+      identidades = distinct(concat(local.proyectos_separados["ai-platform"].identidades, local.proyectos_separados["ai-data"].identidades))
+      subredes    = distinct(concat(local.proyectos_separados["ai-platform"].subredes, local.proyectos_separados["ai-data"].subredes))
+    }
+  }
+
+  clave_datos = var.proyecto_datos_separado ? "ai-data" : "ai-platform"
 
   # Llave de 2-security => APIs que deben estar activas para que existan sus agentes.
   # 2-security da la llave artifactregistry también a los agentes de Cloud Functions y Cloud Run
@@ -90,6 +102,8 @@ module "proyecto" {
   etiquetas       = local.etiquetas
   apis            = each.value.apis
   identidades     = local.identidades[each.key]
+
+  politica_borrado = var.politica_borrado_proyectos
 
   proyecto_host = var.proyecto_host
   subredes      = { for s in each.value.subredes : s => var.subredes[s].id }

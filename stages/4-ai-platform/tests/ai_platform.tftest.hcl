@@ -111,7 +111,7 @@ run "proyectos_y_subredes" {
   }
 
   assert {
-    condition     = local.proyectos["ai-data"].subredes == ["snet-ai-data-usc1"]
+    condition     = toset(local.proyectos["ai-data"].subredes) == toset(["snet-ai-data-usc1"])
     error_message = "ai-data solo debe usar la subred de datos."
   }
 
@@ -743,4 +743,28 @@ run "sin_llave_de_vertex_falla" {
   }
 
   expect_failures = [var.llaves_cmek]
+}
+
+run "datos_dentro_de_ai_platform" {
+  command = plan
+
+  variables {
+    proyecto_datos_separado    = false
+    politica_borrado_proyectos = "DELETE"
+  }
+
+  assert {
+    condition     = keys(module.proyecto) == ["ai-platform"]
+    error_message = "Sin proyecto de datos aparte solo debe existir ai-platform."
+  }
+
+  assert {
+    condition     = alltrue([for a in ["dlp.googleapis.com", "aiplatform.googleapis.com"] : contains(local.proyectos["ai-platform"].apis, a)]) && contains(local.proyectos["ai-platform"].subredes, "snet-ai-data-usc1")
+    error_message = "ai-platform debe sumar las APIs, identidades y subredes de ai-data."
+  }
+
+  assert {
+    condition     = output.lago_datos.proyecto == "redesaura-ai-platform"
+    error_message = "El lago de datos debe vivir en ai-platform."
+  }
 }
