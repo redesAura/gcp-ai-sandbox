@@ -153,6 +153,12 @@ variable "access_policy_id" {
   default     = null
 }
 
+variable "habilitar_scc" {
+  description = "Agrega la regla de ingreso del agente de notificaciones de SCC. Va en false hasta activar Security Command Center en la organización, porque antes ese agente no existe"
+  type        = bool
+  default     = true
+}
+
 variable "vpc_sc_modo_prueba" {
   description = "true deja el perímetro en dry-run (solo registra violaciones)"
   type        = bool

@@ -504,3 +504,16 @@ run "sink_de_auditoria_entra_al_perimetro" {
     error_message = "La regla del sink solo debe abrir Cloud Logging hacia el proyecto logging."
   }
 }
+
+run "sin_scc_activado_no_hay_regla_de_su_agente" {
+  command = plan
+
+  variables {
+    habilitar_scc = false
+  }
+
+  assert {
+    condition     = !contains(keys(local.reglas_ingreso), "notificaciones-scc")
+    error_message = "Sin SCC activado, el perímetro no debe mencionar a su agente (aún no existe)."
+  }
+}

@@ -4,14 +4,18 @@ locals {
       identidades    = local.identidades_pipeline
       niveles_acceso = ["*"]
     }
-    # Las notificaciones de SCC (1-org) publican en un tema de Pub/Sub del proyecto security
+  }
+
+  # Las notificaciones de SCC (1-org) publican en un tema de Pub/Sub del proyecto security. Su agente
+  # solo existe después de activar SCC en la organización, y el perímetro rechaza cuentas inexistentes
+  regla_scc = var.habilitar_scc ? {
     notificaciones-scc = {
       identidades      = ["serviceAccount:service-org-${var.org_id}@gcp-sa-scc-notification.iam.gserviceaccount.com"]
       niveles_acceso   = ["*"]
       recursos_destino = ["projects/${var.proyecto_seguridad.numero}"]
       servicios        = ["pubsub.googleapis.com"]
     }
-  }
+  } : {}
 
   # El módulo vpc-sc no filtra por método: lo que limita a estas cuentas es que su IAM es de solo
   # lectura. Sin cuentas no hay regla, porque una regla sin identidades admite a cualquiera
@@ -46,7 +50,7 @@ locals {
     }
   } : {}
 
-  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_plan, local.regla_presupuestos, local.regla_sink_auditoria)
+  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_scc, local.regla_plan, local.regla_presupuestos, local.regla_sink_auditoria)
 }
 
 module "vpc_sc" {
