@@ -111,6 +111,14 @@ resource "google_project_iam_member" "build" {
   member  = local.miembro_build
 }
 
+# Cloud Functions copia el código a su propio bucket gcf-v2-sources-<número>-<región>, cuyo nombre no
+# se conoce antes; el build lo lee desde ahí
+resource "google_project_iam_member" "build_fuentes" {
+  project = var.proyecto
+  role    = "roles/storage.objectViewer"
+  member  = local.miembro_build
+}
+
 # Eventarc valida que la cuenta del disparador pueda usar el proyecto y recibir eventos; sin esto
 # crear la función falla con "Caller does not have required permission to use project"
 resource "google_project_iam_member" "funcion_eventos" {
@@ -171,6 +179,7 @@ resource "google_cloudfunctions2_function" "apagado" {
     google_artifact_registry_repository_iam_member.build,
     google_storage_bucket_iam_member.build,
     google_project_iam_member.build,
+    google_project_iam_member.build_fuentes,
     google_project_iam_member.funcion_eventos,
   ]
 }

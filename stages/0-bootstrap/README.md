@@ -46,7 +46,9 @@ La primera vez el estado es local (`terraform.tfstate`), porque el bucket donde 
 
 Después del primer apply conviene mover el estado al bucket que acaba de crearse, para no depender de una copia en una laptop:
 
-1. Crear `backend.tf` en esta carpeta:
+`backend.tf` ya está en el repositorio porque el estado de la organización actual vive en el bucket. En un despliegue desde cero, renombra `backend.tf` a `backend.tf.off` para el primer apply y vuelve a ponerle su nombre antes de migrar:
+
+1. `backend.tf` en esta carpeta:
 
    ```hcl
    terraform {
