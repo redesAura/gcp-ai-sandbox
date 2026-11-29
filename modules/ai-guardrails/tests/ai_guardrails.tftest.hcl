@@ -59,22 +59,16 @@ run "plantilla_bloquea_inyeccion_y_datos_sensibles" {
   }
 }
 
-run "piso_en_la_carpeta_para_vertex_ai" {
+run "piso_en_la_carpeta_y_en_cada_proyecto_de_vertex" {
   command = plan
 
-  assert {
-    condition     = google_model_armor_floorsetting.piso.parent == var.carpeta && google_model_armor_floorsetting.piso.enable_floor_setting_enforcement
-    error_message = "El piso debe aplicarse en la carpeta ai-sandbox."
+  variables {
+    proyectos_vertex = ["redesaura-ai-platform"]
   }
 
   assert {
-    condition     = contains(google_model_armor_floorsetting.piso.integrated_services, "AI_PLATFORM") && google_model_armor_floorsetting.piso.ai_platform_floor_setting[0].inspect_and_block
-    error_message = "Vertex AI debe inspeccionar y bloquear con el piso."
-  }
-
-  assert {
-    condition     = google_model_armor_floorsetting.piso.filter_config[0].pi_and_jailbreak_filter_settings[0].filter_enforcement == "ENABLED" && google_model_armor_floorsetting.piso.filter_config[0].sdp_settings[0].basic_config[0].filter_enforcement == "ENABLED"
-    error_message = "El piso debe bloquear inyección de prompts y fuga de datos sensibles."
+    condition     = toset(keys(module.piso_proyecto)) == toset(["redesaura-ai-platform"])
+    error_message = "Cada proyecto de proyectos_vertex debe tener su propio piso conectado a Vertex AI."
   }
 }
 

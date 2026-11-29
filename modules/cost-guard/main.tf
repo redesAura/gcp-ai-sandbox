@@ -111,6 +111,16 @@ resource "google_project_iam_member" "build" {
   member  = local.miembro_build
 }
 
+# Eventarc valida que la cuenta del disparador pueda usar el proyecto y recibir eventos; sin esto
+# crear la función falla con "Caller does not have required permission to use project"
+resource "google_project_iam_member" "funcion_eventos" {
+  for_each = toset(["roles/eventarc.eventReceiver", "roles/serviceusage.serviceUsageConsumer"])
+
+  project = var.proyecto
+  role    = each.value
+  member  = local.miembro_funcion
+}
+
 resource "google_cloudfunctions2_function" "apagado" {
   name         = "${var.nombre}-apagado"
   project      = var.proyecto
@@ -161,6 +171,7 @@ resource "google_cloudfunctions2_function" "apagado" {
     google_artifact_registry_repository_iam_member.build,
     google_storage_bucket_iam_member.build,
     google_project_iam_member.build,
+    google_project_iam_member.funcion_eventos,
   ]
 }
 

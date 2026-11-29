@@ -28,6 +28,7 @@ locals {
     }
   }
 
+  # Solo el bucket acepta la condición; tópicos y repositorios la rechazan
   condicion_sandboxes = { for k, c in local.concesores_sandboxes : k => "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['${c.delegable}'])" }
 }
 
@@ -41,7 +42,9 @@ resource "google_project_iam_custom_role" "concesor_sandboxes" {
   permissions = each.value.permisos
 }
 
-# Cloud Billing publica los avisos del presupuesto de cada sandbox con su propia cuenta
+# Cloud Billing publica los avisos del presupuesto de cada sandbox con su propia cuenta.
+# Los tópicos de Pub/Sub no aceptan condiciones de IAM ("Can't set conditional policy on this
+# resource"), así que aquí el límite es el rol personalizado, que solo cubre este tópico
 resource "google_pubsub_topic_iam_member" "sandboxes_cost_guard" {
   count = local.con_sandboxes ? 1 : 0
 
@@ -49,11 +52,6 @@ resource "google_pubsub_topic_iam_member" "sandboxes_cost_guard" {
   topic   = module.cost_guard.topico
   role    = google_project_iam_custom_role.concesor_sandboxes["topico"].name
   member  = "serviceAccount:${var.cuenta_sandboxes}"
-
-  condition {
-    title      = "solo-pubsub-publisher"
-    expression = local.condicion_sandboxes["topico"]
-  }
 }
 
 # Para dar a cada equipo lectura de sus rutas de curated
@@ -70,7 +68,8 @@ resource "google_storage_bucket_iam_member" "sandboxes_curated" {
   }
 }
 
-# Para dar lectura de las imágenes y plantillas de pipelines a cada sandbox
+# Para dar lectura de las imágenes y plantillas de pipelines a cada sandbox. Los repositorios
+# tampoco aceptan condiciones de IAM: el límite es el rol personalizado sobre estos dos repositorios
 resource "google_artifact_registry_repository_iam_member" "sandboxes" {
   for_each = local.con_sandboxes ? toset(["docker", "kfp"]) : toset([])
 
@@ -79,11 +78,6 @@ resource "google_artifact_registry_repository_iam_member" "sandboxes" {
   repository = module.mlops.repositorios[each.key]
   role       = google_project_iam_custom_role.concesor_sandboxes["repositorios"].name
   member     = "serviceAccount:${var.cuenta_sandboxes}"
-
-  condition {
-    title      = "solo-artifactregistry-reader"
-    expression = local.condicion_sandboxes["repositorios"]
-  }
 }
 
 # Para agregar cada sandbox al alcance de métricas del tablero y la alerta de GPU ociosa

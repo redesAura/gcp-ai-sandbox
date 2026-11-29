@@ -142,6 +142,8 @@ jobs:
 
           echo "::warning::Drift en $ETAPA"
           resumen=$(grep -E '^Plan:|^  # ' plan.txt | head -60)
+          # Las comillas invertidas son Markdown literal dentro del formato de printf
+          # shellcheck disable=SC2016
           cuerpo=$(printf 'El plan diario de `%s` encontró cambios hechos fuera de Terraform.\n\n```\n%s\n```\n\nEjecución: %s/%s/actions/runs/%s' \
             "$ETAPA" "$resumen" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
           gh label create drift --color B60205 --description "Cambios fuera de Terraform" --force > /dev/null

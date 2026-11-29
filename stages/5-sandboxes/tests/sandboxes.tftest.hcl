@@ -599,3 +599,12 @@ run "miembro_unico_sin_prefijo_falla" {
 
   expect_failures = [var.miembro_unico_equipos]
 }
+
+run "piso_de_model_armor_por_sandbox" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.piso_model_armor)) == toset(keys(local.equipos))
+    error_message = "Cada sandbox debe tener su piso de Model Armor conectado a Vertex AI."
+  }
+}

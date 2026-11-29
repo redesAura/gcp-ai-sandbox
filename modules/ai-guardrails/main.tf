@@ -50,50 +50,21 @@ resource "google_model_armor_template" "plantilla" {
   }
 }
 
-# Piso mínimo para todo proyecto bajo la carpeta: Vertex AI aplica estos filtros aunque la petición no pida plantilla
-resource "google_model_armor_floorsetting" "piso" {
-  parent                           = var.carpeta
-  location                         = "global"
-  enable_floor_setting_enforcement = true
-  integrated_services              = ["AI_PLATFORM"]
+# Piso mínimo para todo proyecto bajo la carpeta. Solo un piso de proyecto se conecta a Vertex AI,
+# así que cada proyecto de proyectos_vertex recibe además el suyo
+module "piso" {
+  source = "./piso"
 
-  ai_platform_floor_setting {
-    inspect_and_block    = true
-    enable_cloud_logging = true
-  }
+  padre           = var.carpeta
+  nivel_confianza = var.nivel_confianza
+}
 
-  filter_config {
-    pi_and_jailbreak_filter_settings {
-      filter_enforcement = "ENABLED"
-      confidence_level   = var.nivel_confianza
-    }
+module "piso_proyecto" {
+  source   = "./piso"
+  for_each = toset(var.proyectos_vertex)
 
-    sdp_settings {
-      basic_config {
-        filter_enforcement = "ENABLED"
-      }
-    }
-
-    rai_settings {
-      dynamic "rai_filters" {
-        for_each = local.filtros_rai
-        content {
-          filter_type      = rai_filters.value
-          confidence_level = var.nivel_confianza
-        }
-      }
-    }
-
-    malicious_uri_filter_settings {
-      filter_enforcement = "ENABLED"
-    }
-  }
-
-  floor_setting_metadata {
-    multi_language_detection {
-      enable_multi_language_detection = true
-    }
-  }
+  padre           = "projects/${each.value}"
+  nivel_confianza = var.nivel_confianza
 }
 
 # Sin tabla: con una referencia completa en output_uri, Vertex AI exige que la tabla no exista y la crea

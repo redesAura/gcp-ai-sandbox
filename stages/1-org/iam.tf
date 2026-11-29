@@ -23,8 +23,9 @@ locals {
     facturacion = ["roles/bigquery.user"]
   }
 
+  # Quien configura la exportación de facturación en la consola necesita bigquery.datasets.update
   roles_facturacion_por_grupo = {
-    facturacion = ["roles/bigquery.dataViewer"]
+    facturacion = ["roles/bigquery.dataOwner"]
   }
 
   # Roles de las cuentas del pipeline que solo hacen falta en un proyecto de common

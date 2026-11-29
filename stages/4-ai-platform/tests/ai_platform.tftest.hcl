@@ -578,8 +578,8 @@ run "sandboxes_solo_en_recursos_puntuales" {
   }
 
   assert {
-    condition     = google_pubsub_topic_iam_member.sandboxes_cost_guard[0].topic == "projects/redesaura-ai-platform/topics/redesaura-cost-guard-avisos" && google_pubsub_topic_iam_member.sandboxes_cost_guard[0].condition[0].expression == "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/pubsub.publisher'])"
-    error_message = "En el tópico de cost-guard, sa-5-sandboxes solo debe poder dar pubsub.publisher."
+    condition     = google_pubsub_topic_iam_member.sandboxes_cost_guard[0].topic == "projects/redesaura-ai-platform/topics/redesaura-cost-guard-avisos" && length(google_pubsub_topic_iam_member.sandboxes_cost_guard[0].condition) == 0
+    error_message = "En el tópico de cost-guard, sa-5-sandboxes tiene el rol personalizado sin condición (Pub/Sub no acepta condiciones en el tópico)."
   }
 
   assert {
@@ -588,8 +588,8 @@ run "sandboxes_solo_en_recursos_puntuales" {
   }
 
   assert {
-    condition     = toset(keys(google_artifact_registry_repository_iam_member.sandboxes)) == toset(["docker", "kfp"]) && alltrue([for m in google_artifact_registry_repository_iam_member.sandboxes : m.condition[0].expression == "api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/artifactregistry.reader'])"])
-    error_message = "En los repositorios docker y kfp, sa-5-sandboxes solo debe poder dar artifactregistry.reader."
+    condition     = toset(keys(google_artifact_registry_repository_iam_member.sandboxes)) == toset(["docker", "kfp"]) && alltrue([for m in google_artifact_registry_repository_iam_member.sandboxes : length(m.condition) == 0])
+    error_message = "En los repositorios docker y kfp, sa-5-sandboxes tiene el rol personalizado sin condición (Artifact Registry no la acepta)."
   }
 
   assert {

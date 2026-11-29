@@ -45,6 +45,8 @@ locals {
         "dlp.googleapis.com",
         "iam.googleapis.com",
         "logging.googleapis.com",
+        # Las etiquetas de sensibilidad de los buckets se ligan con la API de Resource Manager
+        "cloudresourcemanager.googleapis.com",
       ]
       identidades = ["dlp.googleapis.com"]
       subredes    = ["snet-ai-data-usc1"]

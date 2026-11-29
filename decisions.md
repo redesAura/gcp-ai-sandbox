@@ -276,3 +276,38 @@ Besides GPU machines, Workbench, GKE GPU pools and endpoints, the function stops
 The logging project is inside the perimeter
 
 The per-team cost view in ai-platform reads the billing export in the logging project, and a query from inside the perimeter to a project outside it is blocked. So the logging project joins the perimeter, with ingress rules for the organization's audit log sink. Two things we couldn't confirm without an account: that Cloud Billing can write its export into a dataset inside a perimeter, and the exact identity the audit sink writes with. If either fails on the first deployment, those are the rules to adjust.
+
+
+The first real deployment runs on a free-trial account
+
+The project finally got a Google Cloud account for the delivery week: a personal free trial (about US$300 of credit, billed in Mexican pesos) with its own organization. A free trial never charges the card, which is the point, but it has hard limits that the design runs into: no GPUs or TPUs and no quota requests, at most 8 vCPUs running at once, and at most five projects linked to the billing account. Every change made for it is a variable whose default keeps the original design, and the free-trial values live in each stage's terraform.tfvars (not in the repo). GKE is zonal with one e2-standard-2 node (zona_gke, pool_sistema_gke), so the cluster fee falls in GKE's free tier; Workbench uses e2-standard-2 with a 20 GB data disk (maquina_workbench, disco_datos_workbench_gb); and sandboxes don't ask for GPU quota (solicitar_cuotas_gpu = false). The GPU pool is still defined with a minimum of zero, it just can't get nodes. Everything is torn down on December 5, two days after the delivery.
+
+
+The free-trial deployment fits in five projects
+
+The design needs eight projects (seed, net-hub, logging, security, ai-platform, ai-data and one per team) and the free trial links five. Asking Google for more takes days and can be refused on a trial, so the deployment folds two pairs together: 1-org puts the audit log bucket and the billing dataset in security (proyecto_logging_separado = false) and 4-ai-platform puts the data lake and DLP in ai-platform (proyecto_datos_separado = false). Outputs keep their keys (proyectos["logging"] points at security) so the stages after them don't change, and 2-security aims the audit sink ingress rule at security with numero_proyecto_logging. Only one sandbox fits, so riesgos moved to teams/inactivos/, which 5-sandboxes doesn't read, and analitica also asks for agents so one sandbox covers every service. The cost is weaker separation: whoever administers security also administers the audit logs, and the raw data lives next to the platform. IAM on the buckets and datasets still keeps raw readable only by DLP.
+
+
+Organizations without Cloud Identity use user members
+
+The organization was created from a Gmail account, so it has no Cloud Identity directory: no groups and no customer ID. Every function in 1-org's grupos takes a user: member (all of them the same person here), and each role is granted once even when several functions point at the same member. 5-sandboxes has miembro_unico_equipos, which replaces owner_group and every group in the team files, so the public YAML files keep their placeholder addresses. The domain restriction (iam.allowedPolicyMemberDomains) needs a Cloud Identity customer ID, so it stays off (issue #18).
+
+
+New organizations come with default policies
+
+Organizations created since 2024 get Google's secure-by-default organization policies, and six of them are constraints 1-org also sets (service account keys, uniform bucket access, protocol forwarding and others). Creating them fails with "already exists", so the first deployment imported them into 1-org's state. Before a terraform destroy of 1-org, remove those six from the state (terraform state rm) so the organization keeps Google's defaults.
+
+
+Some APIs bill stage-account calls to the seed
+
+The stages run as service accounts that live in the seed, and some APIs (BigQuery first) bill the call to the account's own project instead of the resource's project, failing with "API not enabled" on the seed. 0-bootstrap now also enables BigQuery, Pub/Sub, Monitoring, DNS, Secret Manager and DLP on the seed.
+
+
+Billing roles go on the billing account when it's outside the organization
+
+The free-trial billing account doesn't belong to the organization, so billing.user at the organization level reaches nothing. With facturacion_en_organizacion = false, 0-bootstrap grants the billing roles of the stage accounts directly on the billing account, and also lets the plan accounts of 4-ai-platform and 5-sandboxes read budgets, which they need to refresh the budgets in a plan.
+
+
+Network Connectivity Center is the biggest fixed cost
+
+With GKE in the free tier, the two NCC VPC spokes are the largest always-on charge: US$0.10 per hour each, about US$4.80 a day. They stay because hub-and-spoke is part of the design, even though without the VPN they don't carry traffic yet.

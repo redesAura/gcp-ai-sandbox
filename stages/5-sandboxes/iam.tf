@@ -114,6 +114,17 @@ resource "google_project_iam_member" "model_armor" {
   depends_on = [module.proyecto]
 }
 
+# Google solo conecta el piso de Model Armor a Vertex AI por proyecto (no en la carpeta), así que cada
+# sandbox tiene el suyo con los mismos filtros que la carpeta ai-sandbox
+module "piso_model_armor" {
+  source   = "../../modules/ai-guardrails/piso"
+  for_each = local.equipos
+
+  padre = "projects/${module.proyecto[each.key].project_id}"
+
+  depends_on = [module.proyecto]
+}
+
 resource "google_artifact_registry_repository_iam_member" "lector" {
   for_each = local.lectores_repositorio
 

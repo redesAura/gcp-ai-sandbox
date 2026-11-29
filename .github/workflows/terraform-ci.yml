@@ -38,6 +38,7 @@ jobs:
           - modules/vector-search
           - modules/mlops
           - modules/ai-guardrails
+          - modules/ai-guardrails/piso
           - modules/agents
           - modules/cost-guard
           - modules/cost-guard/presupuesto
@@ -91,6 +92,15 @@ jobs:
         run: |
           pip install -r requirements.txt pytest==8.3.4
           python -m pytest -q
+
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # La selección de etapas del plan y del apply sale de este script
+      - name: pruebas de etapas_cambiadas.sh
+        run: bash .github/scripts/etapas_cambiadas_test.sh
 
   checkov:
     runs-on: ubuntu-latest
