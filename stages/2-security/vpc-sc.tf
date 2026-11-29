@@ -53,7 +53,17 @@ locals {
     }
   } : {}
 
-  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_scc, local.regla_plan, local.regla_presupuestos, local.regla_sink_auditoria)
+  # Cloud Build construye las funciones (cost-guard) con workers fuera de la red del perímetro: lee el
+  # código, escribe la imagen en Artifact Registry y sus logs
+  regla_build = length(var.cuentas_build) > 0 ? {
+    build-funciones = {
+      identidades    = [for c in var.cuentas_build : "serviceAccount:${c}"]
+      niveles_acceso = ["*"]
+      servicios      = ["artifactregistry.googleapis.com", "logging.googleapis.com", "storage.googleapis.com"]
+    }
+  } : {}
+
+  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_scc, local.regla_plan, local.regla_presupuestos, local.regla_sink_auditoria, local.regla_build)
 }
 
 module "vpc_sc" {

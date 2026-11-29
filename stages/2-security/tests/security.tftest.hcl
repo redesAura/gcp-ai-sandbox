@@ -531,3 +531,16 @@ run "sink_de_auditoria_con_logging_dentro_de_security" {
     error_message = "La regla del sink de auditoría debe apuntar al proyecto donde quedó el bucket."
   }
 }
+
+run "cloud_build_de_funciones_entra_por_regla" {
+  command = plan
+
+  variables {
+    cuentas_build = ["redesaura-cost-guard-bd@redesaura-ai-platform.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["build-funciones"].identidades == ["serviceAccount:redesaura-cost-guard-bd@redesaura-ai-platform.iam.gserviceaccount.com"] && contains(local.reglas_ingreso["build-funciones"].servicios, "artifactregistry.googleapis.com")
+    error_message = "La cuenta de build de cost-guard debe poder escribir su imagen y sus logs desde fuera de la red del perímetro."
+  }
+}

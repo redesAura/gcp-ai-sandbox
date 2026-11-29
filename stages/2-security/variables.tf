@@ -165,6 +165,17 @@ variable "habilitar_scc" {
   default     = true
 }
 
+variable "cuentas_build" {
+  description = "Cuentas de Cloud Build que construyen funciones dentro del perímetro (por ejemplo la de cost-guard, salida cost_guard de 4-ai-platform). Los workers de Cloud Build corren fuera de la red del perímetro, así que entran por una regla de ingreso"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.cuentas_build : can(regex("^[a-z0-9-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$", c))])
+    error_message = "Cada cuenta de build debe ser el correo de una cuenta de servicio."
+  }
+}
+
 variable "vpc_sc_modo_prueba" {
   description = "true deja el perímetro en dry-run (solo registra violaciones)"
   type        = bool
@@ -227,6 +238,8 @@ variable "servicios_accesibles_vpc" {
     "serviceusage.googleapis.com",
     "containerfilesystem.googleapis.com",
     "cloudtrace.googleapis.com",
+    # El autoscaler de GKE reporta métricas desde los nodos
+    "autoscaling.googleapis.com",
   ]
 
   validation {
