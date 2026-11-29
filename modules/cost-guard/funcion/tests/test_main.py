@@ -393,6 +393,17 @@ def test_tpu_que_falla_no_impide_cancelar_trabajos(clientes):
     assert llamadas_cancelar(clientes) == 5
 
 
+def test_un_servicio_sin_activar_no_es_error(clientes):
+    desactivada = RuntimeError('403 Kubernetes Engine API has not been used in project p [reason: "SERVICE_DISABLED"]')
+    clientes.gke.list_clusters = mock.Mock(side_effect=desactivada)
+
+    resultado = main.procesar(aviso(3000.0), clientes, sin_dormir)
+
+    assert resultado["errores"] == []
+    assert clientes.compute.stop.call_count == 3
+    assert llamadas_cancelar(clientes) == 5
+
+
 def test_espera_a_que_termine_la_operacion_de_gke(clientes):
     main.procesar(aviso(3000.0), clientes, sin_dormir)
 
