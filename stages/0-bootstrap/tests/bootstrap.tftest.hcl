@@ -104,7 +104,7 @@ run "cuentas_de_plan_solo_lectura" {
   }
 
   assert {
-    condition     = alltrue([for m in google_organization_iam_member.plan : contains(["roles/viewer", "roles/iam.securityReviewer", "roles/orgpolicy.policyViewer", "roles/accesscontextmanager.policyReader"], m.role)])
+    condition     = alltrue([for m in google_organization_iam_member.plan : contains(["roles/viewer", "roles/iam.securityReviewer", "roles/orgpolicy.policyViewer", "roles/accesscontextmanager.policyReader", "roles/resourcemanager.folderViewer", "roles/resourcemanager.tagViewer", "roles/essentialcontacts.viewer", "roles/securitycenter.notificationConfigViewer", "roles/logging.viewer", "roles/modelarmor.floorSettingsViewer"], m.role)])
     error_message = "Las cuentas de plan solo deben tener roles de lectura."
   }
 

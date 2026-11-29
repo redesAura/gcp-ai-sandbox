@@ -83,11 +83,19 @@ resource "google_billing_account_iam_member" "etapa" {
 # Cuentas de solo lectura para el plan de los pull requests: el código de un PR no ha pasado
 # revisión, así que nunca corre con la cuenta que aplica cambios
 locals {
+  # roles/viewer no cubre los recursos de organización y carpeta (el primer plan de 1-org en el
+  # pipeline falló con resourcemanager.folders.get), así que se suman sus roles de solo lectura
   roles_plan = [
     "roles/viewer",
     "roles/iam.securityReviewer",
     "roles/orgpolicy.policyViewer",
     "roles/accesscontextmanager.policyReader",
+    "roles/resourcemanager.folderViewer",
+    "roles/resourcemanager.tagViewer",
+    "roles/essentialcontacts.viewer",
+    "roles/securitycenter.notificationConfigViewer",
+    "roles/logging.viewer",
+    "roles/modelarmor.floorSettingsViewer",
   ]
 
   asignaciones_plan = flatten([
