@@ -544,3 +544,16 @@ run "cloud_build_de_funciones_entra_por_regla" {
     error_message = "La cuenta de build de cost-guard debe poder escribir su imagen y sus logs desde fuera de la red del perímetro."
   }
 }
+
+run "cost_guard_entra_a_los_sandboxes_por_regla" {
+  command = plan
+
+  variables {
+    cuentas_cost_guard = ["redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["apagado-cost-guard"].identidades == ["serviceAccount:redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"] && contains(local.reglas_ingreso["apagado-cost-guard"].servicios, "notebooks.googleapis.com")
+    error_message = "La función de cost-guard debe poder detener Workbench, GPU, endpoints y trabajos en los sandboxes con el perímetro aplicado."
+  }
+}

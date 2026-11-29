@@ -341,3 +341,8 @@ Two more resources showed a diff right after being created. Workbench adds three
 The sandbox pipeline reads the shared Docker repository
 
 Creating a team's agent service failed because Cloud Run checks that whoever deploys can download the image, not only the Cloud Run agent that runs it. 4-ai-platform gives sa-5-sandboxes Artifact Registry reader on the shared Docker repository.
+
+
+The perimeter is enforced with the Tec network as access level
+
+The dry-run logs showed three more things an enforced perimeter would break, all fixed before enforcing: the cost-guard function calls the sandbox APIs from outside the perimeter network (new cuentas_cost_guard ingress rule, without it the budget shutdown would stop nothing), and Workbench's agent uses agentcommunication.googleapis.com from the VPC (now an accessible service). The access level is the Tec network (131.178.0.0/16), where the platform is administered and presented; campus egress IPs change between sessions, so a single address would lock the administrator out. Another network is one more entry in rangos_ip_corporativos. The pipeline and stage accounts already enter from anywhere by identity.

@@ -176,6 +176,17 @@ variable "cuentas_build" {
   }
 }
 
+variable "cuentas_cost_guard" {
+  description = "Cuenta de la función de cost-guard (salida cost_guard.cuenta_funcion de 4-ai-platform). La función corre fuera de la red del perímetro y entra por una regla de ingreso para detener recursos en los sandboxes"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.cuentas_cost_guard : can(regex("^[a-z0-9-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$", c))])
+    error_message = "Cada cuenta de cost-guard debe ser el correo de una cuenta de servicio."
+  }
+}
+
 variable "vpc_sc_modo_prueba" {
   description = "true deja el perímetro en dry-run (solo registra violaciones)"
   type        = bool
@@ -240,6 +251,8 @@ variable "servicios_accesibles_vpc" {
     "cloudtrace.googleapis.com",
     # El autoscaler de GKE reporta métricas desde los nodos
     "autoscaling.googleapis.com",
+    # El agente de las instancias de Workbench se comunica con su servicio desde la VM
+    "agentcommunication.googleapis.com",
   ]
 
   validation {
