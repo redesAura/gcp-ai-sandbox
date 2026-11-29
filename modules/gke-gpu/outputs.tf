@@ -10,6 +10,11 @@ output "id" {
 
 output "region" {
   description = "Región del clúster"
+  value       = var.region
+}
+
+output "ubicacion" {
+  description = "Ubicación del clúster: la región si es regional o la zona si es zonal (--location de gcloud)"
   value       = google_container_cluster.cluster.location
 }
 

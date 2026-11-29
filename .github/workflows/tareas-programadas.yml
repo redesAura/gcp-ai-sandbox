@@ -71,6 +71,8 @@ jobs:
             else
               texto="El sandbox \`$equipo\` vence en $dias días ($expira). Después de vencer se borra el $borrado."
             fi
+            # Las comillas invertidas son Markdown literal dentro del formato de printf
+            # shellcheck disable=SC2016
             cuerpo=$(printf '%s\n%s\n\nResponsables: %s (grupo %s).\n\nPara extenderlo, abre un PR que cambie `expires` en `%s`; lo aprueba el líder del equipo.' \
               "$marca" "$texto" "${menciones:-sin CODEOWNERS}" "$grupo" "$archivo")
 

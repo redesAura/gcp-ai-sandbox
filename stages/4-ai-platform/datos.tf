@@ -11,7 +11,7 @@ locals {
 module "lago_datos" {
   source = "../../modules/data-lake"
 
-  proyecto       = module.proyecto["ai-data"].project_id
+  proyecto       = module.proyecto[local.clave_datos].project_id
   nombre         = "${var.prefijo_empresa}-ai-data-lago"
   region         = var.region
   llave_storage  = local.llaves["storage"]
@@ -31,7 +31,7 @@ module "lago_datos" {
 module "dlp" {
   source = "../../modules/dlp-pipeline"
 
-  proyecto       = module.proyecto["ai-data"].project_id
+  proyecto       = module.proyecto[local.clave_datos].project_id
   region         = var.region
   bucket_raw     = module.lago_datos.buckets["raw"]
   bucket_curated = module.lago_datos.buckets["curated"]

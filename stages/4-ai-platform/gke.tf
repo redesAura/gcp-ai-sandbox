@@ -32,6 +32,9 @@ module "gke" {
   proyecto            = module.proyecto["ai-platform"].project_id
   nombre              = "${var.prefijo_empresa}-gke-gpu"
   region              = var.region
+  zona                = var.zona_gke
+  pool_sistema        = var.pool_sistema_gke
+  proteccion_borrado  = var.proteccion_borrado_gke
   red                 = var.red_spoke.self_link
   subred              = local.gke.subred
   rango_pods          = local.gke.rango_pods

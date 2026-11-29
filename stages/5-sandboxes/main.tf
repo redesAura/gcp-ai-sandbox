@@ -62,7 +62,7 @@ module "proyecto" {
   identidades      = local.identidades[each.key]
   politica_borrado = "DELETE"
   region           = var.region
-  cuotas_gpu       = { for f, n in each.value.gpu_quota : f => n if f != "tpu" }
+  cuotas_gpu       = var.solicitar_cuotas_gpu ? { for f, n in each.value.gpu_quota : f => n if f != "tpu" } : {}
   contacto_cuotas  = var.contacto_cuotas
 
   proyecto_host = var.proyecto_host
@@ -146,7 +146,7 @@ resource "google_monitoring_notification_channel" "presupuesto" {
   project      = module.proyecto[each.key].project_id
   display_name = "Presupuesto ${local.sandboxes[each.key].nombre}"
   type         = "email"
-  labels       = { email_address = each.value.owner_group }
+  labels       = { email_address = var.miembro_unico_equipos == null ? each.value.owner_group : split(":", var.miembro_unico_equipos)[1] }
   user_labels  = local.sandboxes[each.key].etiquetas
 
   depends_on = [module.proyecto]

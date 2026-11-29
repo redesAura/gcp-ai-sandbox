@@ -34,6 +34,12 @@ variable "carpeta" {
   }
 }
 
+variable "proyectos_vertex" {
+  description = "IDs de proyecto cuyo piso de Model Armor se conecta a Vertex AI (Google no lo permite a nivel carpeta)"
+  type        = list(string)
+  default     = []
+}
+
 variable "nivel_confianza" {
   description = "Confianza mínima con la que Model Armor marca inyección de prompts y contenido dañino"
   type        = string

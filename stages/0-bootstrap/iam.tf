@@ -36,6 +36,11 @@ locals {
       for rol in roles : { etapa = etapa, rol = rol }
     ]
   ])
+
+  # Un rol de Billing dado en la organización solo alcanza a las cuentas de facturación que son de
+  # esa organización; si la cuenta está fuera, el rol se da sobre la cuenta
+  asignaciones_org         = [for a in local.asignaciones : a if var.facturacion_en_organizacion || !startswith(a.rol, "roles/billing.")]
+  asignaciones_facturacion = [for a in local.asignaciones : a if !var.facturacion_en_organizacion && startswith(a.rol, "roles/billing.")]
 }
 
 resource "google_service_account" "etapa" {
@@ -60,21 +65,37 @@ resource "google_storage_bucket_iam_member" "estado" {
 }
 
 resource "google_organization_iam_member" "etapa" {
-  for_each = { for a in local.asignaciones : "${a.etapa}/${a.rol}" => a }
+  for_each = { for a in local.asignaciones_org : "${a.etapa}/${a.rol}" => a }
 
   org_id = var.org_id
   role   = each.value.rol
   member = "serviceAccount:${google_service_account.etapa[each.value.etapa].email}"
 }
 
+resource "google_billing_account_iam_member" "etapa" {
+  for_each = { for a in local.asignaciones_facturacion : "${a.etapa}/${a.rol}" => a }
+
+  billing_account_id = var.billing_account
+  role               = each.value.rol
+  member             = "serviceAccount:${google_service_account.etapa[each.value.etapa].email}"
+}
+
 # Cuentas de solo lectura para el plan de los pull requests: el código de un PR no ha pasado
 # revisión, así que nunca corre con la cuenta que aplica cambios
 locals {
+  # roles/viewer no cubre los recursos de organización y carpeta (el primer plan de 1-org en el
+  # pipeline falló con resourcemanager.folders.get), así que se suman sus roles de solo lectura
   roles_plan = [
     "roles/viewer",
     "roles/iam.securityReviewer",
     "roles/orgpolicy.policyViewer",
     "roles/accesscontextmanager.policyReader",
+    "roles/resourcemanager.folderViewer",
+    "roles/resourcemanager.tagViewer",
+    "roles/essentialcontacts.viewer",
+    "roles/securitycenter.notificationConfigViewer",
+    "roles/logging.viewer",
+    "roles/modelarmor.floorSettingsViewer",
   ]
 
   asignaciones_plan = flatten([
@@ -98,6 +119,27 @@ resource "google_organization_iam_member" "plan" {
   org_id = var.org_id
   role   = each.value.rol
   member = "serviceAccount:${google_service_account.plan[each.value.etapa].email}"
+}
+
+# El plan de las etapas que manejan presupuestos tiene que leerlos (billing.budgets.get)
+locals {
+  etapas_plan_facturacion = toset([for e in ["4-ai-platform", "5-sandboxes"] : e if contains(var.etapas, e)])
+}
+
+resource "google_organization_iam_member" "plan_facturacion" {
+  for_each = var.facturacion_en_organizacion ? local.etapas_plan_facturacion : toset([])
+
+  org_id = var.org_id
+  role   = "roles/billing.viewer"
+  member = "serviceAccount:${google_service_account.plan[each.value].email}"
+}
+
+resource "google_billing_account_iam_member" "plan" {
+  for_each = var.facturacion_en_organizacion ? toset([]) : local.etapas_plan_facturacion
+
+  billing_account_id = var.billing_account
+  role               = "roles/billing.viewer"
+  member             = "serviceAccount:${google_service_account.plan[each.value].email}"
 }
 
 # Lee el estado de su etapa sin poder escribirlo; el plan de un PR corre con -lock=false

@@ -540,3 +540,66 @@ run "modelos_permitidos_vacio_falla" {
 
   expect_failures = [var.allowed_models]
 }
+
+run "organizacion_sin_cloud_identity_con_un_solo_usuario" {
+  command = plan
+
+  variables {
+    dominio = "gmail.com"
+    grupos = {
+      plataforma  = "user:ana@gmail.com"
+      seguridad   = "user:ana@gmail.com"
+      auditoria   = "user:ana@gmail.com"
+      facturacion = "user:ana@gmail.com"
+    }
+  }
+
+  assert {
+    condition     = alltrue([for m in google_organization_iam_member.grupos : m.member == "user:ana@gmail.com"])
+    error_message = "Un grupo con prefijo user: debe usarse tal cual."
+  }
+
+  assert {
+    condition     = length(google_organization_iam_member.grupos) == length(distinct([for m in google_organization_iam_member.grupos : m.role])) && length(google_project_iam_member.grupos) == length(distinct([for m in google_project_iam_member.grupos : m.role]))
+    error_message = "Si varias funciones son el mismo miembro, cada rol se le da una sola vez."
+  }
+
+  assert {
+    condition     = keys(google_essential_contacts_contact.org) == ["ana@gmail.com"] && length(google_essential_contacts_contact.org["ana@gmail.com"].notification_category_subscriptions) == 6
+    error_message = "Debe quedar un solo contacto, sin prefijo y con las seis categorías sin repetir."
+  }
+}
+
+run "logging_dentro_de_security" {
+  command = plan
+
+  variables {
+    proyecto_logging_separado  = false
+    politica_borrado_proyectos = "DELETE"
+  }
+
+  assert {
+    condition     = toset(keys(google_project.common)) == toset(["net-hub", "security"])
+    error_message = "Sin proyecto logging aparte solo deben existir net-hub y security."
+  }
+
+  assert {
+    condition     = google_logging_project_bucket_config.auditoria.project == google_project.common["security"].project_id && google_bigquery_dataset.facturacion.project == google_project.common["security"].project_id
+    error_message = "El bucket de auditoría y el dataset de facturación deben vivir en security."
+  }
+
+  assert {
+    condition     = contains([for a in values(google_project_service.common) : a.service if a.project == google_project.common["security"].project_id], "bigquery.googleapis.com")
+    error_message = "security debe activar también las APIs de logging (BigQuery)."
+  }
+
+  assert {
+    condition     = output.proyectos["logging"] == output.proyectos["security"]
+    error_message = "La salida proyectos[\"logging\"] debe apuntar a security para no romper el contrato."
+  }
+
+  assert {
+    condition     = alltrue([for p in values(google_project.common) : p.deletion_policy == "DELETE"])
+    error_message = "politica_borrado_proyectos debe llegar a los proyectos de common."
+  }
+}

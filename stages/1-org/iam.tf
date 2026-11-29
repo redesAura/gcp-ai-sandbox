@@ -23,8 +23,9 @@ locals {
     facturacion = ["roles/bigquery.user"]
   }
 
+  # Quien configura la exportación de facturación en la consola necesita bigquery.datasets.update
   roles_facturacion_por_grupo = {
-    facturacion = ["roles/bigquery.dataViewer"]
+    facturacion = ["roles/bigquery.dataOwner"]
   }
 
   # Roles de las cuentas del pipeline que solo hacen falta en un proyecto de common
@@ -177,31 +178,39 @@ locals {
     ]
   ])
   asignaciones_facturacion = flatten([for g, roles in local.roles_facturacion_por_grupo : [for r in roles : { grupo = g, rol = r }]])
+
+  # Un correo sin prefijo es un grupo de Cloud Identity. Si varias funciones apuntan al mismo
+  # miembro (una organización sin grupos), cada rol se le da una sola vez
+  miembros_grupos = { for g, correo in var.grupos : g => strcontains(correo, ":") ? correo : "group:${correo}" }
+
+  asignaciones_org_unicas         = { for k, v in { for a in local.asignaciones_org : "${local.miembros_grupos[a.grupo]}/${a.rol}" => a... } : k => v[0] }
+  asignaciones_logging_unicas     = { for k, v in { for a in local.asignaciones_logging : "${local.miembros_grupos[a.grupo]}/${a.rol}" => a... } : k => v[0] }
+  asignaciones_facturacion_unicas = { for k, v in { for a in local.asignaciones_facturacion : "${local.miembros_grupos[a.grupo]}/${a.rol}" => a... } : k => v[0] }
 }
 
 resource "google_organization_iam_member" "grupos" {
-  for_each = { for a in local.asignaciones_org : "${a.grupo}/${a.rol}" => a }
+  for_each = local.asignaciones_org_unicas
 
   org_id = var.org_id
   role   = each.value.rol
-  member = "group:${var.grupos[each.value.grupo]}"
+  member = local.miembros_grupos[each.value.grupo]
 }
 
 resource "google_project_iam_member" "grupos" {
-  for_each = { for a in local.asignaciones_logging : "${a.grupo}/${a.rol}" => a }
+  for_each = local.asignaciones_logging_unicas
 
   project = local.proyecto_logging
   role    = each.value.rol
-  member  = "group:${var.grupos[each.value.grupo]}"
+  member  = local.miembros_grupos[each.value.grupo]
 }
 
 resource "google_bigquery_dataset_iam_member" "grupos" {
-  for_each = { for a in local.asignaciones_facturacion : "${a.grupo}/${a.rol}" => a }
+  for_each = local.asignaciones_facturacion_unicas
 
   project    = local.proyecto_logging
   dataset_id = google_bigquery_dataset.facturacion.dataset_id
   role       = each.value.rol
-  member     = "group:${var.grupos[each.value.grupo]}"
+  member     = local.miembros_grupos[each.value.grupo]
 }
 
 # La vista de costos de 4-ai-platform se crea sobre la exportación de facturación

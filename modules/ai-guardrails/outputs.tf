@@ -5,7 +5,7 @@ output "plantilla_model_armor" {
 
 output "piso_model_armor" {
   description = "ID del piso de Model Armor de la carpeta"
-  value       = google_model_armor_floorsetting.piso.id
+  value       = module.piso.id
 }
 
 output "dataset_registro" {
@@ -16,4 +16,9 @@ output "dataset_registro" {
 output "prefijo_tabla_registro" {
   description = "bq://<proyecto>.<dataset> del registro; cada endpoint le agrega .<tabla> con un nombre propio que todavía no exista"
   value       = "bq://${var.proyecto}.${google_bigquery_dataset.registro.dataset_id}"
+}
+
+output "pisos_proyecto" {
+  description = "Proyecto => ID de su piso de Model Armor conectado a Vertex AI"
+  value       = { for p, m in module.piso_proyecto : p => m.id }
 }

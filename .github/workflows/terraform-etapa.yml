@@ -7,7 +7,9 @@
 #   CUENTAS_PLAN_POR_ETAPA  output cuentas_plan_por_etapa en JSON
 #   TF_STATE_BUCKET    bucket del estado
 #   TFVARS_<ETAPA>     contenido de terraform.tfvars de cada etapa (TFVARS_1_ORG, TFVARS_5_SANDBOXES...)
-# Secreto opcional: INFRACOST_API_KEY.
+# Secretos opcionales: INFRACOST_API_KEY y VALORES_PRIVADOS (un valor por línea, por ejemplo correos
+# de los tfvars). El repositorio es público: esos valores se enmascaran en el log y se reemplazan por
+# *** en el resumen del plan.
 name: terraform-etapa
 
 on:
@@ -53,7 +55,11 @@ jobs:
       - name: terraform.tfvars
         env:
           VARIABLES: ${{ toJSON(vars) }}
+          VALORES_PRIVADOS: ${{ secrets.VALORES_PRIVADOS }}
         run: |
+          while IFS= read -r valor; do
+            if [ -n "$valor" ]; then echo "::add-mask::$valor"; fi
+          done <<< "$VALORES_PRIVADOS"
           nombre="TFVARS_$(echo "$ETAPA" | tr 'a-z-' 'A-Z_')"
           echo "$VARIABLES" | jq -r --arg n "$nombre" '.[$n] // empty' > terraform.tfvars
 
@@ -67,14 +73,22 @@ jobs:
         if: inputs.accion != 'drift'
         env:
           ACCION: ${{ inputs.accion }}
+          VALORES_PRIVADOS: ${{ secrets.VALORES_PRIVADOS }}
         run: |
           bloqueo=""
           if [ "$ACCION" = "plan" ]; then bloqueo="-lock=false"; fi
           terraform plan -input=false $bloqueo -out=tfplan
+          terraform show -no-color tfplan | tail -c 60000 > plan.txt
+          # El resumen es público; los valores privados se reemplazan antes de escribirlo
+          while IFS= read -r valor; do
+            if [ -n "$valor" ]; then
+              VALOR="$valor" perl -pi -e 's/\Q$ENV{VALOR}\E/***/g' plan.txt
+            fi
+          done <<< "$VALORES_PRIVADOS"
           {
             echo "### Plan de $ETAPA"
             echo '```'
-            terraform show -no-color tfplan | tail -c 60000
+            cat plan.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -142,6 +156,8 @@ jobs:
 
           echo "::warning::Drift en $ETAPA"
           resumen=$(grep -E '^Plan:|^  # ' plan.txt | head -60)
+          # Las comillas invertidas son Markdown literal dentro del formato de printf
+          # shellcheck disable=SC2016
           cuerpo=$(printf 'El plan diario de `%s` encontró cambios hechos fuera de Terraform.\n\n```\n%s\n```\n\nEjecución: %s/%s/actions/runs/%s' \
             "$ETAPA" "$resumen" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
           gh label create drift --color B60205 --description "Cambios fuera de Terraform" --force > /dev/null

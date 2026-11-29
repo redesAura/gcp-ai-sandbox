@@ -84,7 +84,7 @@ Subredes que crea: `snet-hub-usc1`, `snet-hub-use4`, `snet-ai-platform-usc1` (co
 |---|---|
 | `proyectos` | `{ ai-platform, ai-data }` => `{ id, numero, servicios_cmek }`. `numero` y `servicios_cmek` van a `proyectos_ia` de 2-security |
 | `lago_datos` | `{ proyecto, buckets = { raw, curated }, datasets = { curated } }`. La zona raw es solo el bucket |
-| `gke` | `{ nombre, region, id }` del clúster con GPU |
+| `gke` | `{ nombre, region, ubicacion, id }` del clúster con GPU; `ubicacion` es la zona si el clúster es zonal |
 | `repositorios` | `{ docker, kfp }` => ID de repositorio de Artifact Registry |
 | `urls_repositorios` | `{ docker, kfp }` => URL del repositorio, para imágenes de agentes |
 | `vertex` | `{ metadata_store, feature_store, bucket_pipelines, cuenta_pipelines, plantilla_model_armor, piso_model_armor, dataset_registro, prefijo_tabla_registro }`. `feature_store` es `null` mientras no admita CMEK. El registro de peticiones compartido es solo para endpoints de la plataforma; cada sandbox tiene el suyo. TensorBoard es por equipo y lo crea 5-sandboxes; los índices de Vector Search los crea cada equipo por la API REST con CMEK |

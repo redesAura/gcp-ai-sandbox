@@ -25,6 +25,7 @@ locals {
 }
 
 resource "google_project" "proyecto" {
+  #checkov:skip=CKV2_GCP_5:La auditoría de todos los servicios se configura a nivel organización en 1-org (google_organization_iam_audit_config)
   name                = coalesce(var.nombre, var.project_id)
   project_id          = var.project_id
   folder_id           = var.carpeta

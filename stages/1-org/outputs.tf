@@ -7,12 +7,18 @@ output "carpetas" {
 }
 
 output "proyectos" {
-  value = { for nombre, p in google_project.common : nombre => p.project_id }
+  value = merge(
+    { for nombre, p in google_project.common : nombre => p.project_id },
+    { logging = google_project.common[local.clave_logging].project_id },
+  )
 }
 
 # 2-security recibe id y número de security (proyecto_seguridad) y el número de net-hub (proyectos_perimetro_extra)
 output "numeros_de_proyecto" {
-  value = { for nombre, p in google_project.common : nombre => p.number }
+  value = merge(
+    { for nombre, p in google_project.common : nombre => p.number },
+    { logging = google_project.common[local.clave_logging].number },
+  )
 }
 
 output "bucket_logs_auditoria" {

@@ -2,7 +2,7 @@
 
 Cómo pasar de una organización vacía de Google Cloud al primer sandbox de un equipo.
 
-> **Esto nunca se ha desplegado.** El proyecto no tiene cuenta ni facturación de Google Cloud, así que ningún paso de esta guía se ha ejecutado contra una organización real. Lo que sí se validó, en cada directorio de `stages/` y `modules/`: `terraform fmt`, `terraform validate`, `terraform test` con `mock_provider`, tflint y checkov; los nombres de atributos contra el esquema del proveedor `google` 6.50; las políticas de `policies/` con `opa test` y Conftest; y la función de `cost-guard` con pytest. Los proveedores simulados no revisan valores (roles, APIs, constraints, tipos de máquina), así que el primer despliegue real va a encontrar errores que las pruebas no ven. Los riesgos que ya conocemos están en [`decisions.md`](../decisions.md).
+> **Primer despliegue real: noviembre de 2026, en una cuenta de free trial.** Antes de eso todo se validó solo con `terraform fmt`, `validate`, `test` con `mock_provider`, tflint, checkov, `opa test` y pytest. El primer despliegue se hizo en una organización sin Cloud Identity y con una cuenta de facturación de free trial, que no permite GPU y solo admite 5 proyectos, así que usó los interruptores de la sección [Despliegue en una cuenta de free trial](#despliegue-en-una-cuenta-de-free-trial). Lo que se encontró en el camino está en [`decisions.md`](../decisions.md).
 
 ## Requisitos
 
@@ -103,6 +103,26 @@ Cosas que Terraform no hace y que hay que hacer en la consola o con `gcloud`:
 - **Imagen de CUDA:** copiar `nvidia/cuda:12.4.1-base-ubuntu22.04` al repositorio `<prefijo>-mlops-docker` antes de correr el [primer trabajo con GPU](../stages/4-ai-platform/README.md#primer-trabajo-con-gpu).
 - **Cuotas de H100 y TPU:** se piden a Google con anticipación desde Cloud Quotas en la consola, por proyecto y región. Ver [el runbook de cuotas](runbooks.md#solicitud-de-cuota-de-gpu).
 - **Registro de peticiones:** después del primer endpoint con registro, revisar que la tabla que crea Vertex AI esté particionada por día. Si no, agregar una consulta programada que borre filas de más de 90 días (ver `decisions.md`).
+
+## Despliegue en una cuenta de free trial
+
+Una cuenta de free trial no le cobra nada a la tarjeta, pero no permite GPU ni TPU, deja encender máximo 8 vCPU a la vez y solo liga 5 proyectos a la facturación. El diseño completo necesita 8 proyectos, así que el despliegue de noviembre de 2026 usó estos valores en los `terraform.tfvars` (que no se suben al repositorio):
+
+| Etapa | Variable | Valor | Por qué |
+|---|---|---|---|
+| `0-bootstrap` | `facturacion_en_organizacion` | `false` | La cuenta de facturación no es de la organización |
+| `1-org` | `grupos` | `user:<correo>` en las cuatro | La organización no tiene Cloud Identity |
+| `1-org` | `proyecto_logging_separado` | `false` | Logging vive en security (un proyecto menos) |
+| `1-org`, `4-ai-platform` | `politica_borrado_proyectos` | `"DELETE"` | `terraform destroy` puede borrar los proyectos al terminar |
+| `1-org`, `2-security` | `habilitar_scc` | `false` hasta activar SCC | Antes de activarlo no existe su agente |
+| `2-security` | `numero_proyecto_logging` | número de security | La regla del sink de auditoría apunta ahí |
+| `4-ai-platform` | `proyecto_datos_separado` | `false` | El lago de datos y DLP viven en ai-platform |
+| `4-ai-platform` | `zona_gke`, `pool_sistema_gke` | `"us-central1-a"`, `{ machine_type = "e2-standard-2", max = 1 }` | Clúster zonal en el nivel gratuito de GKE y dentro de 8 vCPU |
+| `5-sandboxes` | `miembro_unico_equipos` | `user:<correo>` | Sin grupos; los YAML públicos no llevan el correo |
+| `5-sandboxes` | `solicitar_cuotas_gpu` | `false` | El free trial no puede pedir cuota de GPU |
+| `5-sandboxes` | `maquina_workbench`, `disco_datos_workbench_gb` | `"e2-standard-2"`, `20` | Dentro de 8 vCPU y con menos disco cobrado |
+
+Solo cabe un sandbox: `riesgos.yaml` está en `teams/inactivos/`. Además, en una organización nueva hay que importar a 1-org las seis políticas que Google trae por defecto (ver `decisions.md`, "New organizations come with default policies"), y la persona que aplica 0-bootstrap necesita `roles/resourcemanager.folderCreator`, que el administrador de la organización no trae.
 
 ## GitHub
 

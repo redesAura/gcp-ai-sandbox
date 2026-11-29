@@ -1,5 +1,5 @@
 output "proyectos" {
-  description = "Proyectos de la plataforma: { ai-platform, ai-data } => { id, numero, servicios_cmek }. numero y servicios_cmek van a proyectos_ia de 2-security como { numero, servicios }"
+  description = "Proyectos de la plataforma: { ai-platform, ai-data } => { id, numero, servicios_cmek } (solo ai-platform si proyecto_datos_separado = false). numero y servicios_cmek van a proyectos_ia de 2-security como { numero, servicios }"
   value = {
     for nombre, p in module.proyecto : nombre => {
       id             = p.project_id
@@ -12,18 +12,19 @@ output "proyectos" {
 output "lago_datos" {
   description = "Lago de datos: proyecto, buckets { raw, curated } y datasets { curated }"
   value = {
-    proyecto = module.proyecto["ai-data"].project_id
+    proyecto = module.proyecto[local.clave_datos].project_id
     buckets  = module.lago_datos.buckets
     datasets = module.lago_datos.datasets
   }
 }
 
 output "gke" {
-  description = "Clúster compartido con GPU: { nombre, region, id }"
+  description = "Clúster compartido con GPU: { nombre, region, ubicacion, id }; ubicacion es la zona si el clúster es zonal"
   value = {
-    nombre = module.gke.nombre
-    region = module.gke.region
-    id     = module.gke.id
+    nombre    = module.gke.nombre
+    region    = module.gke.region
+    ubicacion = module.gke.ubicacion
+    id        = module.gke.id
   }
 }
 

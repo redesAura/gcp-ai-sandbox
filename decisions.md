@@ -276,3 +276,73 @@ Besides GPU machines, Workbench, GKE GPU pools and endpoints, the function stops
 The logging project is inside the perimeter
 
 The per-team cost view in ai-platform reads the billing export in the logging project, and a query from inside the perimeter to a project outside it is blocked. So the logging project joins the perimeter, with ingress rules for the organization's audit log sink. Two things we couldn't confirm without an account: that Cloud Billing can write its export into a dataset inside a perimeter, and the exact identity the audit sink writes with. If either fails on the first deployment, those are the rules to adjust.
+
+
+The first real deployment runs on a free-trial account
+
+The project finally got a Google Cloud account for the delivery week: a personal free trial (about US$300 of credit, billed in Mexican pesos) with its own organization. A free trial never charges the card, which is the point, but it has hard limits that the design runs into: no GPUs or TPUs and no quota requests, at most 8 vCPUs running at once, and at most five projects linked to the billing account. Every change made for it is a variable whose default keeps the original design, and the free-trial values live in each stage's terraform.tfvars (not in the repo). GKE is zonal with one e2-standard-2 node (zona_gke, pool_sistema_gke), so the cluster fee falls in GKE's free tier; Workbench uses e2-standard-2 with a 20 GB data disk (maquina_workbench, disco_datos_workbench_gb); and sandboxes don't ask for GPU quota (solicitar_cuotas_gpu = false). The GPU pool is still defined with a minimum of zero, it just can't get nodes. Everything is torn down on December 5, two days after the delivery.
+
+
+The free-trial deployment fits in five projects
+
+The design needs eight projects (seed, net-hub, logging, security, ai-platform, ai-data and one per team) and the free trial links five. Asking Google for more takes days and can be refused on a trial, so the deployment folds two pairs together: 1-org puts the audit log bucket and the billing dataset in security (proyecto_logging_separado = false) and 4-ai-platform puts the data lake and DLP in ai-platform (proyecto_datos_separado = false). Outputs keep their keys (proyectos["logging"] points at security) so the stages after them don't change, and 2-security aims the audit sink ingress rule at security with numero_proyecto_logging. Only one sandbox fits, so riesgos moved to teams/inactivos/, which 5-sandboxes doesn't read, and analitica also asks for agents so one sandbox covers every service. The cost is weaker separation: whoever administers security also administers the audit logs, and the raw data lives next to the platform. IAM on the buckets and datasets still keeps raw readable only by DLP.
+
+
+Organizations without Cloud Identity use user members
+
+The organization was created from a Gmail account, so it has no Cloud Identity directory: no groups and no customer ID. Every function in 1-org's grupos takes a user: member (all of them the same person here), and each role is granted once even when several functions point at the same member. 5-sandboxes has miembro_unico_equipos, which replaces owner_group and every group in the team files, so the public YAML files keep their placeholder addresses. The domain restriction (iam.allowedPolicyMemberDomains) needs a Cloud Identity customer ID, so it stays off (issue #18).
+
+
+New organizations come with default policies
+
+Organizations created since 2024 get Google's secure-by-default organization policies, and six of them are constraints 1-org also sets (service account keys, uniform bucket access, protocol forwarding and others). Creating them fails with "already exists", so the first deployment imported them into 1-org's state. Before a terraform destroy of 1-org, remove those six from the state (terraform state rm) so the organization keeps Google's defaults.
+
+
+Some APIs bill stage-account calls to the seed
+
+The stages run as service accounts that live in the seed, and some APIs (BigQuery first) bill the call to the account's own project instead of the resource's project, failing with "API not enabled" on the seed. 0-bootstrap now also enables BigQuery, Pub/Sub, Monitoring, DNS, Secret Manager and DLP on the seed.
+
+
+Billing roles go on the billing account when it's outside the organization
+
+The free-trial billing account doesn't belong to the organization, so billing.user at the organization level reaches nothing. With facturacion_en_organizacion = false, 0-bootstrap grants the billing roles of the stage accounts directly on the billing account, and also lets the plan accounts of 4-ai-platform and 5-sandboxes read budgets, which they need to refresh the budgets in a plan.
+
+
+Network Connectivity Center is the biggest fixed cost
+
+With GKE in the free tier, the two NCC VPC spokes are the largest always-on charge: US$0.10 per hour each, about US$4.80 a day. They stay because hub-and-spoke is part of the design, even though without the VPN they don't carry traffic yet.
+
+
+Topics and repositories can't carry IAM conditions
+
+The first real apply confirmed one of the caveats above: Pub/Sub topics and Artifact Registry repositories refuse IAM conditions ("Can't set conditional policy on this resource"). On those, sa-5-sandboxes keeps the custom role that only reads and sets the IAM policy of that one topic or repository, without the "which role it can grant" condition. Buckets and KMS keys accepted the condition, so they keep it.
+
+
+Model Armor's Vertex AI integration is per project
+
+Google only lets a Model Armor floor setting connect to Vertex AI (integrated_services) at project level; on a folder it fails with "Integrated services can't be updated at folder/org level floor settings". The ai-sandbox folder keeps a floor setting with the minimum filters, and the new submodule modules/ai-guardrails/piso gives ai-platform and every sandbox their own floor setting connected to Vertex AI, with the same filters.
+
+
+Attributes Google fills in are ignored
+
+Two resources showed a diff on every plan after the first apply, which would break the "second plan shows zero changes" criterion. The GKE cluster, created without its default pool, reads back one pool's node_config (spot = true from the GPU pool) and Terraform wanted to rebuild the cluster; the cluster now ignores node_config, since the pools are managed as their own resources. BigQuery datasets read back the sensibilidad tag that a separate tag binding attaches, so the data lake datasets ignore resource_tags.
+
+
+Private values never reach public pipeline output
+
+The repository is public, so Actions logs and job summaries are public too, and the tfvars carry the administrator's e-mail and the organization and billing IDs. The VALORES_PRIVADOS secret lists those values one per line: the stage workflow masks them in the log and replaces them with *** in the plan summary before writing it. Infracost comments and drift issues only carry resource addresses and costs.
+
+
+More attributes Google fills in
+
+Two more resources showed a diff right after being created. Workbench adds three metadata keys of its own (enable-antigravity, enable-jupyterlab4, new-proxy-agent-enabled); the module now declares them, so the idle timeout stays managed by Terraform and a new key Google adds later shows up in the daily drift check. Cloud Run returns a service-level scaling block with zero instances; the agent service ignores it, since the scaling that matters is the template's 0 to max_instancias.
+
+
+The sandbox pipeline reads the shared Docker repository
+
+Creating a team's agent service failed because Cloud Run checks that whoever deploys can download the image, not only the Cloud Run agent that runs it. 4-ai-platform gives sa-5-sandboxes Artifact Registry reader on the shared Docker repository.
+
+
+The perimeter is enforced with the Tec network as access level
+
+The dry-run logs showed three more things an enforced perimeter would break, all fixed before enforcing: the cost-guard function calls the sandbox APIs from outside the perimeter network (new cuentas_cost_guard ingress rule, without it the budget shutdown would stop nothing), and Workbench's agent uses agentcommunication.googleapis.com from the VPC (now an accessible service). The access level is the Tec network (131.178.0.0/16), where the platform is administered and presented; campus egress IPs change between sessions, so a single address would lock the administrator out. Another network is one more entry in rangos_ip_corporativos. The pipeline and stage accounts already enter from anywhere by identity.

@@ -145,14 +145,52 @@ variable "gpu_node_pools" {
   }
 }
 
+variable "proyecto_datos_separado" {
+  description = "true crea ai-data aparte para el lago de datos y DLP. false los pone en ai-platform, para cuentas de facturación con pocos proyectos (un free trial admite 5)"
+  type        = bool
+  default     = true
+}
+
+variable "politica_borrado_proyectos" {
+  description = "deletion_policy de ai-platform y ai-data: PREVENT impide que terraform destroy los borre; DELETE lo permite"
+  type        = string
+  default     = "PREVENT"
+
+  validation {
+    condition     = contains(["PREVENT", "DELETE", "ABANDON"], var.politica_borrado_proyectos)
+    error_message = "politica_borrado_proyectos debe ser PREVENT, DELETE o ABANDON."
+  }
+}
+
+variable "zona_gke" {
+  description = "Zona del clúster compartido si se quiere zonal (la tarifa del clúster entra en el nivel gratuito de GKE); null lo crea regional en var.region"
+  type        = string
+  default     = null
+}
+
+variable "pool_sistema_gke" {
+  description = "Tipo de máquina y máximo de nodos en total del pool de sistema del clúster compartido"
+  type = object({
+    machine_type = optional(string, "e2-standard-4")
+    max          = optional(number, 3)
+  })
+  default = {}
+}
+
+variable "proteccion_borrado_gke" {
+  description = "Protección contra borrado del clúster compartido; se apaga antes de un terraform destroy"
+  type        = bool
+  default     = true
+}
+
 variable "grupos_gke" {
-  description = "Grupos que despliegan cargas en el clúster compartido (roles/container.developer en ai-platform), como group:ml@empresa.com"
+  description = "Grupos que despliegan cargas en el clúster compartido (roles/container.developer en ai-platform), como group:ml@empresa.com; user: en organizaciones sin Cloud Identity"
   type        = list(string)
   default     = []
 
   validation {
-    condition     = alltrue([for g in var.grupos_gke : startswith(g, "group:")])
-    error_message = "Cada miembro de grupos_gke debe empezar con group:."
+    condition     = alltrue([for g in var.grupos_gke : startswith(g, "group:") || startswith(g, "user:")])
+    error_message = "Cada miembro de grupos_gke debe empezar con group: o user: (user: en organizaciones sin Cloud Identity)."
   }
 }
 

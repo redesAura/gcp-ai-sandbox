@@ -7,7 +7,7 @@ gpu_quota:
   nvidia-l4: 4
   nvidia-a100: 1
 accelerator_approval: ""
-allowed_services: [workbench, vertex-training, vertex-endpoints, vector-search]
+allowed_services: [workbench, vertex-training, vertex-endpoints, vector-search, agents]
 data_access: [curated/ventas, curated/clientes_anon]
 groups:
   cientifico_datos: [gcp-ai-analitica-ds@empresa.com]

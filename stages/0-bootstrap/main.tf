@@ -45,6 +45,14 @@ resource "google_project_service" "apis" {
     # 5-sandboxes crea presupuestos y lee cuotas con este proyecto como proyecto de cuota
     "billingbudgets.googleapis.com",
     "cloudquotas.googleapis.com",
+    # Estas APIs cobran las llamadas de las cuentas de las etapas al proyecto de la cuenta (la semilla),
+    # no al proyecto del recurso, así que también tienen que estar activas aquí
+    "bigquery.googleapis.com",
+    "pubsub.googleapis.com",
+    "monitoring.googleapis.com",
+    "dns.googleapis.com",
+    "secretmanager.googleapis.com",
+    "dlp.googleapis.com",
   ])
 
   project            = google_project.seed.project_id

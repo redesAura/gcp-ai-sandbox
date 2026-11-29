@@ -6,6 +6,7 @@ locals {
 }
 
 resource "google_vertex_ai_endpoint" "endpoint" {
+  #checkov:skip=CKV2_GCP_33:El endpoint es privado por Private Service Connect (private_service_connect_config), no por peering
   name         = local.id_endpoint
   display_name = var.nombre
   description  = "Endpoint privado por Private Service Connect de ${var.nombre}"

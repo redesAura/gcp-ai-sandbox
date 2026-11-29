@@ -499,8 +499,8 @@ run "equipos_reales" {
   }
 
   assert {
-    condition     = toset(keys(module.proyecto)) == toset(["analitica", "riesgos"]) && google_compute_subnetwork.equipo["analitica"].ip_cidr_range == "10.10.128.0/22" && google_compute_subnetwork.equipo["riesgos"].ip_cidr_range == "10.10.132.0/22"
-    error_message = "Los archivos de teams/ deben dar un proyecto y un /22 por equipo."
+    condition     = toset(keys(module.proyecto)) == toset(["analitica"]) && google_compute_subnetwork.equipo["analitica"].ip_cidr_range == "10.10.128.0/22"
+    error_message = "Cada archivo de teams/ da un proyecto y un /22; los de teams/inactivos/ no crean nada."
   }
 }
 
@@ -562,4 +562,49 @@ run "tamano_de_tpu_invalido_falla_aun_sin_aprobacion" {
   }
 
   expect_failures = [terraform_data.archivo_equipo]
+}
+
+run "free_trial_sin_cloud_identity" {
+  command = plan
+
+  variables {
+    miembro_unico_equipos    = "user:ana@gmail.com"
+    solicitar_cuotas_gpu     = false
+    maquina_workbench        = "e2-standard-2"
+    disco_datos_workbench_gb = 20
+  }
+
+  assert {
+    condition     = alltrue([for m in google_project_iam_member.perfil : m.member == "user:ana@gmail.com"])
+    error_message = "Con miembro_unico_equipos, todos los perfiles van a ese miembro."
+  }
+
+  assert {
+    condition     = google_monitoring_notification_channel.presupuesto["alfa"].labels.email_address == "ana@gmail.com"
+    error_message = "El aviso de presupuesto va al correo de miembro_unico_equipos, sin prefijo."
+  }
+
+  assert {
+    condition     = length(module.proyecto["alfa"].cuotas_gpu) == 0
+    error_message = "Sin solicitar_cuotas_gpu no se piden cuotas de GPU."
+  }
+}
+
+run "miembro_unico_sin_prefijo_falla" {
+  command = plan
+
+  variables {
+    miembro_unico_equipos = "ana@gmail.com"
+  }
+
+  expect_failures = [var.miembro_unico_equipos]
+}
+
+run "piso_de_model_armor_por_sandbox" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.piso_model_armor)) == toset(keys(local.equipos))
+    error_message = "Cada sandbox debe tener su piso de Model Armor conectado a Vertex AI."
+  }
 }

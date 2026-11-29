@@ -128,6 +128,14 @@ Terraform no puede ponerle la llave de la empresa a un índice de Vector Search,
 
 Solo se pueden usar los modelos de Model Garden de la lista de la organización: hoy las versiones vigentes de Gemini, Gemma y Llama, más los modelos de embeddings que usa Vector Search. Un modelo fuera de la lista falla con un error de política. La lista exacta está en [vertex-models](../modules/vertex-models/README.md#qué-crea).
 
+Los modelos Gemini 3.x se llaman en la ubicación `global` (`https://aiplatform.googleapis.com/v1/projects/<tu proyecto>/locations/global/publishers/google/models/gemini-3.5-flash-lite:generateContent`); en `us-central1` responden que el modelo no existe. Así se probó en el primer despliegue:
+
+```bash
+curl -X POST "https://aiplatform.googleapis.com/v1/projects/<tu proyecto>/locations/global/publishers/google/models/gemini-3.5-flash-lite:generateContent" \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" \
+  -d '{"contents":[{"role":"user","parts":[{"text":"Hola"}]}]}'
+```
+
 Para pedir un modelo nuevo, abre un issue con el nombre del modelo en Model Garden y para qué lo necesitas. Plataforma y seguridad revisan la licencia y la seguridad; si se aprueba, plataforma lo agrega en `1-org` con un PR. Toda llamada a Gemini pasa además por los filtros de Model Armor ([ai-guardrails](../modules/ai-guardrails/README.md)), y las peticiones y respuestas de tus endpoints quedan 90 días en un dataset de tu sandbox.
 
 ## Vencimiento y borrado

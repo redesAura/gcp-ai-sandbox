@@ -8,6 +8,9 @@ locals {
   ]
 
   oauth_scopes = ["https://www.googleapis.com/auth/cloud-platform"]
+
+  # Clúster zonal si hay zona; si no, regional
+  ubicacion = coalesce(var.zona, var.region)
 }
 
 resource "google_service_account" "nodos" {
@@ -31,7 +34,7 @@ resource "google_container_cluster" "cluster" {
   #checkov:skip=CKV_GCP_21:Las etiquetas llegan por variable y su validación exige las obligatorias
   name     = var.nombre
   project  = var.proyecto
-  location = var.region
+  location = local.ubicacion
 
   network    = var.red
   subnetwork = var.subred
@@ -111,19 +114,25 @@ resource "google_container_cluster" "cluster" {
       mode = "GKE_METADATA"
     }
   }
+
+  # Sin el pool por defecto, GKE refleja en el node_config del clúster el de uno de los pools (por
+  # ejemplo spot = true del pool de GPU) y Terraform querría recrear el clúster en cada plan
+  lifecycle {
+    ignore_changes = [node_config]
+  }
 }
 
 resource "google_container_node_pool" "sistema" {
   name     = "sistema"
   project  = var.proyecto
-  location = var.region
+  location = local.ubicacion
   cluster  = google_container_cluster.cluster.name
 
   initial_node_count = 1
 
   autoscaling {
     total_min_node_count = 1
-    total_max_node_count = 3
+    total_max_node_count = var.pool_sistema.max
   }
 
   management {
@@ -132,7 +141,7 @@ resource "google_container_node_pool" "sistema" {
   }
 
   node_config {
-    machine_type      = "e2-standard-4"
+    machine_type      = var.pool_sistema.machine_type
     image_type        = "COS_CONTAINERD"
     service_account   = google_service_account.nodos.email
     oauth_scopes      = local.oauth_scopes
@@ -156,7 +165,7 @@ resource "google_container_node_pool" "gpu" {
 
   name           = each.key
   project        = var.proyecto
-  location       = var.region
+  location       = local.ubicacion
   cluster        = google_container_cluster.cluster.name
   node_locations = each.value.zonas
 

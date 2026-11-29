@@ -238,6 +238,10 @@ def apagar_proyecto(clientes, proyecto, dormir=time.sleep):
         try:
             acciones.extend(ejecutar())
         except Exception as error:  # un paso que falla no debe impedir los demás
+            if "SERVICE_DISABLED" in str(error):
+                # El sandbox no usa ese servicio (su API está apagada), así que no hay nada que detener
+                registrar("INFO", "servicio sin activar en el sandbox, nada que detener", proyecto=proyecto, paso=paso)
+                continue
             errores.append(f"{paso}: {error}")
             registrar("ERROR", "falló un paso del apagado", proyecto=proyecto, paso=paso, error=str(error))
     return acciones, errores

@@ -504,3 +504,56 @@ run "sink_de_auditoria_entra_al_perimetro" {
     error_message = "La regla del sink solo debe abrir Cloud Logging hacia el proyecto logging."
   }
 }
+
+run "sin_scc_activado_no_hay_regla_de_su_agente" {
+  command = plan
+
+  variables {
+    habilitar_scc = false
+  }
+
+  assert {
+    condition     = !contains(keys(local.reglas_ingreso), "notificaciones-scc")
+    error_message = "Sin SCC activado, el perímetro no debe mencionar a su agente (aún no existe)."
+  }
+}
+
+run "sink_de_auditoria_con_logging_dentro_de_security" {
+  command = plan
+
+  variables {
+    proyectos_perimetro_extra = { net-hub = "444444444444" }
+    numero_proyecto_logging   = "111111111111"
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["sink-auditoria"].recursos_destino == ["projects/111111111111"]
+    error_message = "La regla del sink de auditoría debe apuntar al proyecto donde quedó el bucket."
+  }
+}
+
+run "cloud_build_de_funciones_entra_por_regla" {
+  command = plan
+
+  variables {
+    cuentas_build = ["redesaura-cost-guard-bd@redesaura-ai-platform.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["build-funciones"].identidades == ["serviceAccount:redesaura-cost-guard-bd@redesaura-ai-platform.iam.gserviceaccount.com"] && contains(local.reglas_ingreso["build-funciones"].servicios, "artifactregistry.googleapis.com")
+    error_message = "La cuenta de build de cost-guard debe poder escribir su imagen y sus logs desde fuera de la red del perímetro."
+  }
+}
+
+run "cost_guard_entra_a_los_sandboxes_por_regla" {
+  command = plan
+
+  variables {
+    cuentas_cost_guard = ["redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["apagado-cost-guard"].identidades == ["serviceAccount:redesaura-cost-guard-fn@redesaura-ai-platform.iam.gserviceaccount.com"] && contains(local.reglas_ingreso["apagado-cost-guard"].servicios, "notebooks.googleapis.com")
+    error_message = "La función de cost-guard debe poder detener Workbench, GPU, endpoints y trabajos en los sandboxes con el perímetro aplicado."
+  }
+}

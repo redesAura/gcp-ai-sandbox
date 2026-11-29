@@ -34,8 +34,11 @@ module "guardrails" {
   region         = var.region
   carpeta        = local.guardrails.carpeta
   dias_retencion = local.guardrails.dias_retencion
-  llave_bigquery = local.guardrails.llave_bigquery
-  etiquetas      = local.etiquetas
+
+  # El piso conectado a Vertex AI solo se puede poner por proyecto; los sandboxes ponen el suyo
+  proyectos_vertex = [module.proyecto["ai-platform"].project_id]
+  llave_bigquery   = local.guardrails.llave_bigquery
+  etiquetas        = local.etiquetas
 
   depends_on = [module.proyecto]
 }

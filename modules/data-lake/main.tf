@@ -76,6 +76,12 @@ resource "google_bigquery_dataset" "zona" {
   default_encryption_configuration {
     kms_key_name = var.llave_bigquery
   }
+
+  # La etiqueta de sensibilidad se liga con google_tags_location_tag_binding.dataset; el dataset la
+  # lee de vuelta en resource_tags y sin esto cada plan intentaría quitarla
+  lifecycle {
+    ignore_changes = [resource_tags]
+  }
 }
 
 resource "google_storage_bucket_iam_member" "zona" {

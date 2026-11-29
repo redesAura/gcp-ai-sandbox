@@ -88,6 +88,12 @@ variable "proyectos_perimetro_extra" {
   }
 }
 
+variable "numero_proyecto_logging" {
+  description = "Número del proyecto con el bucket de auditoría cuando no está en proyectos_perimetro_extra (1-org con proyecto_logging_separado = false lo pone en security). null usa proyectos_perimetro_extra[\"logging\"]"
+  type        = string
+  default     = null
+}
+
 variable "carpeta_ai_sandbox" {
   description = "Carpeta ai-sandbox creada en 1-org, formato folders/<id>"
   type        = string
@@ -153,6 +159,34 @@ variable "access_policy_id" {
   default     = null
 }
 
+variable "habilitar_scc" {
+  description = "Agrega la regla de ingreso del agente de notificaciones de SCC. Va en false hasta activar Security Command Center en la organización, porque antes ese agente no existe"
+  type        = bool
+  default     = true
+}
+
+variable "cuentas_build" {
+  description = "Cuentas de Cloud Build que construyen funciones dentro del perímetro (por ejemplo la de cost-guard, salida cost_guard de 4-ai-platform). Los workers de Cloud Build corren fuera de la red del perímetro, así que entran por una regla de ingreso"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.cuentas_build : can(regex("^[a-z0-9-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$", c))])
+    error_message = "Cada cuenta de build debe ser el correo de una cuenta de servicio."
+  }
+}
+
+variable "cuentas_cost_guard" {
+  description = "Cuenta de la función de cost-guard (salida cost_guard.cuenta_funcion de 4-ai-platform). La función corre fuera de la red del perímetro y entra por una regla de ingreso para detener recursos en los sandboxes"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.cuentas_cost_guard : can(regex("^[a-z0-9-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$", c))])
+    error_message = "Cada cuenta de cost-guard debe ser el correo de una cuenta de servicio."
+  }
+}
+
 variable "vpc_sc_modo_prueba" {
   description = "true deja el perímetro en dry-run (solo registra violaciones)"
   type        = bool
@@ -215,6 +249,10 @@ variable "servicios_accesibles_vpc" {
     "serviceusage.googleapis.com",
     "containerfilesystem.googleapis.com",
     "cloudtrace.googleapis.com",
+    # El autoscaler de GKE reporta métricas desde los nodos
+    "autoscaling.googleapis.com",
+    # El agente de las instancias de Workbench se comunica con su servicio desde la VM
+    "agentcommunication.googleapis.com",
   ]
 
   validation {

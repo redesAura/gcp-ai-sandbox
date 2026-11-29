@@ -60,6 +60,12 @@ resource "google_cloud_run_v2_service" "agente" {
       }
     }
   }
+
+  # Cloud Run devuelve un bloque scaling del servicio (instancias en 0) que no se declara: el escalado
+  # que importa es el de la plantilla (de 0 a max_instancias)
+  lifecycle {
+    ignore_changes = [scaling]
+  }
 }
 
 resource "google_cloud_run_v2_service_iam_member" "invocadores" {

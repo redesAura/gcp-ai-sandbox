@@ -17,16 +17,20 @@
 # Modificado por redesAura (gcp-ai-sandbox)
 
 locals {
+  # Essential Contacts recibe correos sin el prefijo user: o group:
+  correos_grupos = { for g, correo in var.grupos : g => replace(correo, "/^(user|group):/", "") }
+
   categorias_contacto = {
-    BILLING         = [var.grupos.facturacion]
-    LEGAL           = [var.grupos.plataforma, var.grupos.auditoria]
-    PRODUCT_UPDATES = [var.grupos.plataforma]
-    SECURITY        = [var.grupos.seguridad]
-    SUSPENSION      = [var.grupos.plataforma, var.grupos.seguridad]
-    TECHNICAL       = [var.grupos.plataforma]
+    BILLING         = [local.correos_grupos.facturacion]
+    LEGAL           = [local.correos_grupos.plataforma, local.correos_grupos.auditoria]
+    PRODUCT_UPDATES = [local.correos_grupos.plataforma]
+    SECURITY        = [local.correos_grupos.seguridad]
+    SUSPENSION      = [local.correos_grupos.plataforma, local.correos_grupos.seguridad]
+    TECHNICAL       = [local.correos_grupos.plataforma]
   }
 
-  contactos = transpose(local.categorias_contacto)
+  # distinct: varias funciones pueden compartir el mismo correo
+  contactos = { for correo, categorias in transpose(local.categorias_contacto) : correo => sort(distinct(categorias)) }
 }
 
 resource "google_essential_contacts_contact" "org" {

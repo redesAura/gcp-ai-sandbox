@@ -46,7 +46,7 @@ resource "google_workbench_instance" "instancia" {
 
     data_disks {
       disk_type       = "PD_BALANCED"
-      disk_size_gb    = "100"
+      disk_size_gb    = tostring(var.disco_datos_gb)
       disk_encryption = "CMEK"
       kms_key         = var.llave_compute
     }
@@ -57,8 +57,13 @@ resource "google_workbench_instance" "instancia" {
       enable_integrity_monitoring = true
     }
 
+    # Las tres primeras las pone Workbench al crear la instancia; declararlas evita que cada plan
+    # intente quitarlas (y que el apply falle porque la instancia está encendida)
     metadata = merge(local.metadatos_gpu, {
-      idle-timeout-seconds = tostring(var.minutos_inactividad * 60)
+      enable-antigravity      = "true"
+      enable-jupyterlab4      = "true"
+      new-proxy-agent-enabled = "true"
+      idle-timeout-seconds    = tostring(var.minutos_inactividad * 60)
     })
   }
 

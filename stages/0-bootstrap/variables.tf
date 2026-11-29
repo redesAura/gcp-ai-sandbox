@@ -18,6 +18,12 @@ variable "billing_account" {
   }
 }
 
+variable "facturacion_en_organizacion" {
+  description = "true si la cuenta de facturación pertenece a la organización: los roles de Billing se dan a nivel organización. Con false (cuenta fuera de la organización, como un free trial personal) se dan directo sobre la cuenta de facturación"
+  type        = bool
+  default     = true
+}
+
 variable "prefijo_empresa" {
   description = "Prefijo corto para nombrar recursos"
   type        = string
