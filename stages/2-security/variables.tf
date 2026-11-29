@@ -187,6 +187,17 @@ variable "cuentas_cost_guard" {
   }
 }
 
+variable "identidades_facturacion" {
+  description = "Identidades con las que Cloud Billing escribe la exportación en el dataset de facturación (se ven en los logs de VPC-SC la primera vez que escribe). Entran por una regla de ingreso al proyecto con el bucket de auditoría y el dataset de facturación"
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for i in var.identidades_facturacion : can(regex("^(serviceAccount|user):", i))])
+    error_message = "Cada identidad debe empezar con serviceAccount: o user:."
+  }
+}
+
 variable "vpc_sc_modo_prueba" {
   description = "true deja el perímetro en dry-run (solo registra violaciones)"
   type        = bool

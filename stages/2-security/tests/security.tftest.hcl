@@ -557,3 +557,16 @@ run "cost_guard_entra_a_los_sandboxes_por_regla" {
     error_message = "La función de cost-guard debe poder detener Workbench, GPU, endpoints y trabajos en los sandboxes con el perímetro aplicado."
   }
 }
+
+run "exportacion_de_facturacion_entra_por_regla" {
+  command = plan
+
+  variables {
+    identidades_facturacion = ["serviceAccount:exportacion@ejemplo.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = local.reglas_ingreso["exportacion-facturacion"].recursos_destino == ["projects/777777777777"] && local.reglas_ingreso["exportacion-facturacion"].servicios == ["bigquery.googleapis.com"]
+    error_message = "La exportación de facturación debe entrar solo a BigQuery del proyecto de logging."
+  }
+}

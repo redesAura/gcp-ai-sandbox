@@ -73,7 +73,17 @@ locals {
     }
   } : {}
 
-  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_scc, local.regla_plan, local.regla_presupuestos, local.regla_sink_auditoria, local.regla_build, local.regla_cost_guard)
+  # La exportación de facturación escribe desde fuera en el dataset del proyecto de logging
+  regla_facturacion = length(var.identidades_facturacion) > 0 && local.numero_logging != null ? {
+    exportacion-facturacion = {
+      identidades      = var.identidades_facturacion
+      niveles_acceso   = ["*"]
+      recursos_destino = ["projects/${local.numero_logging}"]
+      servicios        = ["bigquery.googleapis.com"]
+    }
+  } : {}
+
+  reglas_ingreso = merge(local.reglas_ingreso_base, local.regla_scc, local.regla_plan, local.regla_presupuestos, local.regla_sink_auditoria, local.regla_build, local.regla_cost_guard, local.regla_facturacion)
 }
 
 module "vpc_sc" {
