@@ -80,6 +80,18 @@ resource "google_artifact_registry_repository_iam_member" "sandboxes" {
   member     = "serviceAccount:${var.cuenta_sandboxes}"
 }
 
+# Cloud Run comprueba que quien despliega el agente de un sandbox pueda descargar su imagen del
+# repositorio compartido; leer imágenes no le da nada más
+resource "google_artifact_registry_repository_iam_member" "sandboxes_lectura_docker" {
+  count = local.con_sandboxes ? 1 : 0
+
+  project    = module.proyecto["ai-platform"].project_id
+  location   = var.region
+  repository = module.mlops.repositorios["docker"]
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${var.cuenta_sandboxes}"
+}
+
 # Para agregar cada sandbox al alcance de métricas del tablero y la alerta de GPU ociosa
 resource "google_project_iam_member" "sandboxes_metricas" {
   count = local.con_sandboxes ? 1 : 0

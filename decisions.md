@@ -331,3 +331,13 @@ Two resources showed a diff on every plan after the first apply, which would bre
 Private values never reach public pipeline output
 
 The repository is public, so Actions logs and job summaries are public too, and the tfvars carry the administrator's e-mail and the organization and billing IDs. The VALORES_PRIVADOS secret lists those values one per line: the stage workflow masks them in the log and replaces them with *** in the plan summary before writing it. Infracost comments and drift issues only carry resource addresses and costs.
+
+
+More attributes Google fills in
+
+Two more resources showed a diff right after being created. Workbench adds three metadata keys of its own (enable-antigravity, enable-jupyterlab4, new-proxy-agent-enabled); the module now declares them, so the idle timeout stays managed by Terraform and a new key Google adds later shows up in the daily drift check. Cloud Run returns a service-level scaling block with zero instances; the agent service ignores it, since the scaling that matters is the template's 0 to max_instancias.
+
+
+The sandbox pipeline reads the shared Docker repository
+
+Creating a team's agent service failed because Cloud Run checks that whoever deploys can download the image, not only the Cloud Run agent that runs it. 4-ai-platform gives sa-5-sandboxes Artifact Registry reader on the shared Docker repository.
