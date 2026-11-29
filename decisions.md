@@ -311,3 +311,23 @@ The free-trial billing account doesn't belong to the organization, so billing.us
 Network Connectivity Center is the biggest fixed cost
 
 With GKE in the free tier, the two NCC VPC spokes are the largest always-on charge: US$0.10 per hour each, about US$4.80 a day. They stay because hub-and-spoke is part of the design, even though without the VPN they don't carry traffic yet.
+
+
+Topics and repositories can't carry IAM conditions
+
+The first real apply confirmed one of the caveats above: Pub/Sub topics and Artifact Registry repositories refuse IAM conditions ("Can't set conditional policy on this resource"). On those, sa-5-sandboxes keeps the custom role that only reads and sets the IAM policy of that one topic or repository, without the "which role it can grant" condition. Buckets and KMS keys accepted the condition, so they keep it.
+
+
+Model Armor's Vertex AI integration is per project
+
+Google only lets a Model Armor floor setting connect to Vertex AI (integrated_services) at project level; on a folder it fails with "Integrated services can't be updated at folder/org level floor settings". The ai-sandbox folder keeps a floor setting with the minimum filters, and the new submodule modules/ai-guardrails/piso gives ai-platform and every sandbox their own floor setting connected to Vertex AI, with the same filters.
+
+
+Attributes Google fills in are ignored
+
+Two resources showed a diff on every plan after the first apply, which would break the "second plan shows zero changes" criterion. The GKE cluster, created without its default pool, reads back one pool's node_config (spot = true from the GPU pool) and Terraform wanted to rebuild the cluster; the cluster now ignores node_config, since the pools are managed as their own resources. BigQuery datasets read back the sensibilidad tag that a separate tag binding attaches, so the data lake datasets ignore resource_tags.
+
+
+Private values never reach public pipeline output
+
+The repository is public, so Actions logs and job summaries are public too, and the tfvars carry the administrator's e-mail and the organization and billing IDs. The VALORES_PRIVADOS secret lists those values one per line: the stage workflow masks them in the log and replaces them with *** in the plan summary before writing it. Infracost comments and drift issues only carry resource addresses and costs.

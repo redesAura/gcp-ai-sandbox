@@ -114,6 +114,12 @@ resource "google_container_cluster" "cluster" {
       mode = "GKE_METADATA"
     }
   }
+
+  # Sin el pool por defecto, GKE refleja en el node_config del clúster el de uno de los pools (por
+  # ejemplo spot = true del pool de GPU) y Terraform querría recrear el clúster en cada plan
+  lifecycle {
+    ignore_changes = [node_config]
+  }
 }
 
 resource "google_container_node_pool" "sistema" {
