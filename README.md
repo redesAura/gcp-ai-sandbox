@@ -4,7 +4,7 @@ Sandbox de IA sobre Google Cloud definido con Terraform: una *landing zone* (org
 
 ## Estado
 
-Las seis etapas (`0-bootstrap` a `5-sandboxes`) y todos los módulos están implementados y probados con proveedores simulados. **Desplegado por primera vez en noviembre de 2026** en una cuenta de free trial (sin GPU y con 5 proyectos como máximo), con los ajustes que explica [`docs/despliegue.md`](docs/despliegue.md#despliegue-en-una-cuenta-de-free-trial). Los cambios a la infraestructura entran por pull request; no apliques nada a mano contra la organización fuera del procedimiento de esa guía.
+Las seis etapas (`0-bootstrap` a `5-sandboxes`) y todos los módulos están implementados y probados con proveedores simulados. **Desplegado por primera vez en noviembre de 2026** en una cuenta de free trial (sin GPU y con 5 proyectos como máximo), con los ajustes que explica [`docs/despliegue.md`](docs/despliegue.md#despliegue-en-una-cuenta-de-free-trial). Cómo entrar a lo desplegado: [`docs/acceso.md`](docs/acceso.md). Los cambios a la infraestructura entran por pull request; no apliques nada a mano contra la organización fuera del procedimiento de esa guía.
 
 Lo que sí se valida en cada pull request: `terraform fmt`, `validate` y `test` con `mock_provider`, tflint, checkov, las políticas de los archivos de equipo con OPA y Conftest, y la función de apagado por costo con pytest. Los proveedores simulados no revisan valores (roles, APIs, tipos de máquina), así que el primer despliegue real puede encontrar errores que las pruebas no ven. Los huecos conocidos están en [`decisions.md`](decisions.md).
 
