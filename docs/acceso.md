@@ -30,7 +30,7 @@ Guía para usar la plataforma desplegada en la organización `emiliano-george-or
 | Clúster con GPU | [GKE](https://console.cloud.google.com/kubernetes/list/overview?project=redesaura-ai-platform) (`redesaura-gke-gpu`, zonal en `us-central1-a`) |
 | Model Armor | [Seguridad > Model Armor](https://console.cloud.google.com/security/modelarmor?project=redesaura-ai-platform) |
 | Lago de datos | [Cloud Storage](https://console.cloud.google.com/storage/browser?project=redesaura-ai-platform): `redesaura-ai-data-lago-raw` y `redesaura-ai-data-lago-curated` |
-| Facturación exportada y costos | [BigQuery](https://console.cloud.google.com/bigquery?project=redesaura-security), dataset `facturacion` (la primera tabla tarda horas en aparecer) |
+| Facturación exportada y costos | [BigQuery](https://console.cloud.google.com/bigquery?project=redesaura-ai-platform): vista `redesaura_plataforma_costos.costo_por_equipo` sobre la exportación de `redesaura-security.facturacion`. Una consulta en un proyecto de `ai-sandbox` necesita la llave CMEK: en BigQuery Studio, Más > Configuración de consulta > Clave de encriptación administrada por el cliente > `projects/redesaura-security/locations/us-central1/keyRings/redesaura-cmek/cryptoKeys/bigquery` |
 | Logs de auditoría y violaciones de VPC-SC | [Logs Explorer](https://console.cloud.google.com/logs/query?project=redesaura-security), alcance: bucket `auditoria-org` |
 | Perímetro de VPC-SC | [VPC Service Controls](https://console.cloud.google.com/security/service-perimeter?organizationId=867745306075) |
 | Security Command Center | [Resumen de riesgos](https://console.cloud.google.com/security/command-center/overview?organizationId=867745306075) |
