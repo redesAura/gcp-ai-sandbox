@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arquitectura del Sandbox IA</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Arquitectura desplegada del sandbox de IA en Google Cloud: servicios, recorridos y criterios de aceptación del reto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Diseño: encabezado sobrio estilo keynote y el diagrama a todo lo ancho como protagonista.
+   Los detalles flotan sobre el diagrama; neutros de Apple, un acento azul y rojo solo para el perímetro. */
+:root {
+  --bg: #f5f5f7;
+  --lienzo: #ffffff;
+  --fg: #1d1d1f;
+  --fg2: #6e6e73;
+  --fg3: #8e8e93;
+  --linea: #dcdce1;
+  --carpeta: #f3f4f7;
+  --grupo: #f8f9fb;
+  --tarjeta: #ffffff;
+  --acento: #0071e3;
+  --acento-suave: rgba(0, 113, 227, .12);
+  --perimetro: #d93025;
+  --ok: #1e8e3e;
+  --parcial: #b26a00;
+  --fuera: #8e8e93;
+  --hover: rgba(29, 29, 31, .05);
+  --arista: #9a9aa0;
+  --tf: #7b42bc;
+  --sombra: 0 10px 30px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .08);
+  --vidrio: rgba(255, 255, 255, .92);
+  --f-texto: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #000000; --lienzo: #111114; --fg: #f5f5f7; --fg2: #a1a1a6; --fg3: #7c7c82;
+    --linea: #2e2e33; --carpeta: #18181b; --grupo: #1d1d21; --tarjeta: #141417;
+    --acento: #2997ff; --acento-suave: rgba(41, 151, 255, .18); --perimetro: #ff6961;
+    --ok: #34c759; --parcial: #ff9f0a; --fuera: #8e8e93; --hover: rgba(255, 255, 255, .06);
+    --arista: #6e6e73; --tf: #a57be0; --sombra: 0 10px 30px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .06);
+    --vidrio: rgba(28, 28, 32, .94); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #000000; --lienzo: #111114; --fg: #f5f5f7; --fg2: #a1a1a6; --fg3: #7c7c82;
+  --linea: #2e2e33; --carpeta: #18181b; --grupo: #1d1d21; --tarjeta: #141417;
+  --acento: #2997ff; --acento-suave: rgba(41, 151, 255, .18); --perimetro: #ff6961;
+  --ok: #34c759; --parcial: #ff9f0a; --fuera: #8e8e93; --hover: rgba(255, 255, 255, .06);
+  --arista: #6e6e73; --tf: #a57be0; --sombra: 0 10px 30px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .06);
+  --vidrio: rgba(28, 28, 32, .94); color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--f-texto);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 40px;
+}
+a { color: var(--acento); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.contenedor { max-width: 1640px; margin: 0 auto; }
+
+/* Encabezado */
+.cabecera { padding-block: 40px 24px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 40px; }
+.cabecera > div { min-width: 0; }
+.eyebrow { font-size: 13px; font-weight: 600; color: var(--fg2); letter-spacing: .02em; margin: 0; }
+h1 { font-size: clamp(30px, 4vw, 46px); line-height: 1.05; letter-spacing: -.025em; font-weight: 700; margin: 4px 0 0; text-wrap: balance; }
+.lede { font-size: 17px; color: var(--fg2); margin: 8px 0 0; max-width: 60ch; }
+.cifras { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; padding: 0; list-style: none; }
+.cifras li { display: flex; flex-direction: column; min-width: 0; }
+.cifras b { font-size: 26px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.cifras span { font-size: 12.5px; color: var(--fg2); }
+
+/* Lienzo del diagrama */
+.lienzo { background: var(--lienzo); border: 1px solid var(--linea); border-radius: 22px; overflow: hidden; }
+.lienzo:fullscreen { border-radius: 0; border: 0; overflow: auto; }
+.barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border-bottom: 1px solid var(--linea); }
+.barra-rec { padding-top: 10px; padding-bottom: 10px; }
+.rotulo-barra { font-size: 12px; font-weight: 600; color: var(--fg3); text-transform: uppercase; letter-spacing: .07em; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--linea); background: transparent; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.chip:hover { background: var(--hover); }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--lienzo); border-color: var(--fg); }
+.chip-rec[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: #fff; }
+.chip small { color: inherit; opacity: .6; font-size: 12px; margin-left: 4px; }
+.acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.boton { border: 1px solid var(--linea); background: transparent; border-radius: 10px; padding: 5px 11px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.boton:hover { background: var(--hover); }
+.boton[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); background: var(--acento-suave); }
+.leyenda-comparar { font-size: 12.5px; color: var(--fg2); display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 14px; border-bottom: 1px solid var(--linea); }
+.leyenda-comparar i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.desplazable { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.escena { position: relative; min-width: 1000px; }
+#diagrama { display: block; width: 100%; height: auto; font-family: var(--f-texto); }
+.lienzo:fullscreen .escena { min-width: 0; }
+.lienzo:fullscreen #diagrama { height: calc(100vh - 112px); }
+
+/* Tarjetas flotantes */
+.flotante { position: absolute; background: var(--vidrio); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid var(--linea); border-radius: 16px; box-shadow: var(--sombra); z-index: 5; }
+.tarjeta-paso { top: 12px; right: 12px; width: min(440px, 44%); padding: 14px 16px 14px; }
+.ficha { width: 340px; max-height: min(540px, calc(100% - 24px)); overflow-y: auto; padding: 16px 18px 18px; }
+.f-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.f-eyebrow { font-size: 12px; font-weight: 600; color: var(--fg2); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.cerrar { border: 0; background: var(--hover); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 16px; line-height: 1; color: var(--fg2); flex: none; }
+.cerrar:hover { color: var(--fg); }
+.flotante h3 { font-size: 17px; letter-spacing: -.01em; line-height: 1.25; margin: 6px 0 6px; text-wrap: balance; }
+.tp-texto { font-size: 14.5px; line-height: 1.5; margin: 0; }
+.tp-pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.puntos-paso { display: flex; gap: 5px; }
+.puntos-paso button { width: 18px; height: 6px; border-radius: 3px; border: 0; background: var(--linea); cursor: pointer; padding: 0; }
+.puntos-paso button[aria-current="true"] { background: var(--acento); }
+.nav-paso { display: flex; gap: 6px; }
+.nav-paso button { border: 1px solid var(--linea); background: transparent; border-radius: 10px; padding: 6px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.nav-paso button.primario { background: var(--acento); border-color: var(--acento); color: #fff; }
+.nav-paso button:disabled { opacity: .4; cursor: default; }
+.ficha h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--fg3); margin: 14px 0 5px; font-weight: 600; }
+.ficha p { margin: 0 0 8px; font-size: 14px; }
+.ficha ul { margin: 0; padding-left: 17px; font-size: 13.5px; }
+.ficha li { margin: 0 0 5px; }
+.cabeza-detalle { display: flex; gap: 12px; align-items: center; }
+.cabeza-detalle img, .cabeza-detalle svg { width: 40px; height: 40px; flex: none; }
+.cabeza-detalle h3 { margin: 0 0 3px; }
+.ubic { font-family: var(--f-mono); font-size: 12px; color: var(--fg2); word-break: break-word; margin: 10px 0 8px !important; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.e-ok, .e-cumplido { color: var(--ok); } .e-pend, .e-parcial { color: var(--parcial); } .e-extra { color: var(--ok); } .e-plant, .e-fuera { color: var(--fg2); } .e-consol { color: var(--acento); }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 !important; list-style: none; }
+.etiquetas li { margin: 0 !important; font-size: 12.5px; background: var(--carpeta); border-radius: 8px; padding: 2px 8px; }
+.enlaces { list-style: none; padding: 0 !important; }
+.enlaces a { font-family: var(--f-mono); font-size: 12.5px; }
+.pista { font-size: 12.5px; color: var(--fg2); padding: 10px 14px; border-top: 1px solid var(--linea); display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.tecla { font-family: var(--f-mono); font-size: 11.5px; border: 1px solid var(--linea); border-radius: 5px; padding: 0 5px; }
+
+/* Secciones de lectura */
+.seccion { padding-block: 44px 0; }
+.seccion > h2 { font-size: clamp(24px, 3vw, 32px); letter-spacing: -.02em; line-height: 1.15; margin: 0 0 6px; text-wrap: balance; }
+.seccion > .intro { color: var(--fg2); font-size: 16px; margin: 0 0 18px; max-width: 70ch; }
+.resumen { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 14px; color: var(--fg2); }
+.resumen b { color: var(--fg); font-size: 20px; font-weight: 600; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.criterios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
+.criterio { background: var(--lienzo); border: 1px solid var(--linea); border-radius: 16px; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+.criterio[aria-current="true"] { border-color: var(--acento); }
+.punto { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; grid-row: span 3; }
+.p-cumplido { background: var(--ok); } .p-parcial { background: var(--parcial); } .p-fuera { background: var(--fuera); }
+.criterio b { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.criterio .ev { font-size: 13.5px; color: var(--fg2); margin: 0; }
+.criterio .pie-crit { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ver { border: 0; background: transparent; color: var(--acento); font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 2px 0; }
+.tabla-envoltura { overflow-x: auto; background: var(--lienzo); border: 1px solid var(--linea); border-radius: 16px; }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--fg3); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { color: var(--fg2); }
+.pie { color: var(--fg2); font-size: 13px; padding-block: 36px 0; max-width: 90ch; }
+
+/* SVG */
+#diagrama text { fill: var(--fg); }
+.c-org { fill: none; stroke: var(--linea); stroke-width: 1.2; }
+.c-carpeta { fill: var(--carpeta); }
+.c-tarjeta { fill: var(--tarjeta); stroke: var(--linea); stroke-width: 1; }
+.c-grupo { fill: var(--grupo); }
+.c-nuevo { fill: none; stroke: var(--fg3); stroke-width: 1.2; stroke-dasharray: 6 5; }
+.c-perimetro { fill: none; stroke: var(--perimetro); stroke-width: 1.6; stroke-dasharray: 8 5; }
+.c-base { fill: var(--carpeta); }
+#diagrama .rot { font-size: 10px; font-weight: 600; letter-spacing: .08em; fill: var(--fg3); }
+#diagrama .rot-org { font-size: 11px; font-weight: 600; letter-spacing: .08em; fill: var(--fg2); }
+#diagrama .mono { font-family: var(--f-mono); }
+#diagrama .proy { font-family: var(--f-mono); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+#diagrama .h-lienzo { paint-order: stroke; stroke: var(--lienzo); stroke-width: 6px; stroke-linejoin: round; }
+#diagrama .h-carpeta { paint-order: stroke; stroke: var(--carpeta); stroke-width: 6px; stroke-linejoin: round; }
+#diagrama .h-grupo { paint-order: stroke; stroke: var(--grupo); stroke-width: 6px; stroke-linejoin: round; }
+#diagrama .h-tarjeta { paint-order: stroke; stroke: var(--tarjeta); stroke-width: 6px; stroke-linejoin: round; }
+.proy-g:hover .proy, .proy-g:focus-visible .proy, .proy-g.sel .proy { fill: var(--acento); }
+.proy-g:focus-visible { outline: none; }
+.insignia { display: none; }
+#diagrama.comparar .insignia { display: inline; }
+#diagrama .insignia text { fill: var(--acento); font-size: 10px; font-weight: 600; }
+.insignia rect { fill: var(--acento-suave); }
+#diagrama .titulo-svg { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+#diagrama .sub-svg { font-size: 13px; fill: var(--fg2); }
+#diagrama .ley { font-size: 11px; fill: var(--fg2); }
+#diagrama .nota { font-size: 10.5px; fill: var(--fg2); }
+
+.nodo { cursor: pointer; transition: opacity .25s ease; }
+.nodo:focus-visible { outline: none; }
+.nodo .hit { fill: transparent; stroke: transparent; stroke-width: 1.5; transition: fill .15s; }
+.nodo:hover .hit { fill: var(--hover); }
+.nodo:focus-visible .hit, .nodo.sel .hit { stroke: var(--acento); }
+.nodo .halo { fill: var(--acento-suave); stroke: var(--acento); stroke-width: 1.6; opacity: 0; transition: opacity .25s; }
+.nodo.activo .halo { opacity: 1; animation: latido 1.8s ease-in-out infinite; }
+#diagrama .nodo .n1 { font-size: 11px; font-weight: 600; }
+#diagrama .nodo .n2 { font-size: 10px; fill: var(--fg2); }
+.nodo.est-pend image, .nodo.est-pend .glifo { opacity: .4; filter: grayscale(1); }
+.nodo.est-pend .hit { stroke: var(--linea); stroke-dasharray: 4 4; }
+#diagrama .nodo.est-pend .n1 { fill: var(--fg2); }
+#diagrama.comparar .nodo.est-pend .hit { stroke: var(--parcial); fill: color-mix(in srgb, var(--parcial) 9%, transparent); }
+#diagrama.comparar .nodo.est-pend image { opacity: .75; }
+#diagrama.comparar .nodo.est-pend .n2 { fill: var(--parcial); font-weight: 600; }
+#diagrama.comparar .nodo.est-extra .hit { stroke: var(--ok); fill: color-mix(in srgb, var(--ok) 9%, transparent); }
+.nodo.tenue { opacity: .16; }
+.nodo.visto { opacity: .7; }
+.tenue-g { opacity: .15; transition: opacity .25s; }
+
+.arista { fill: none; stroke: var(--arista); stroke-width: 1.2; }
+.arista.fantasma { stroke-dasharray: 4 4; opacity: .7; }
+.punta-gris { fill: var(--arista); }
+.punta-acento { fill: var(--acento); }
+.punta-bloq { fill: var(--perimetro); }
+.flujo { fill: none; stroke: var(--acento); stroke-width: 2.2; stroke-dasharray: 7 6; animation: marcha .9s linear infinite; }
+.flujo.bloq { stroke: var(--perimetro); }
+.etq rect { fill: var(--lienzo); stroke: var(--acento); stroke-width: 1; }
+.etq.bloq rect { stroke: var(--perimetro); }
+#diagrama .etq text { font-size: 10.5px; font-weight: 600; fill: var(--acento); }
+#diagrama .etq.bloq text { fill: var(--perimetro); }
+#diagrama .etq-fija text { font-size: 10px; fill: var(--fg2); }
+.etq-fija rect { fill: var(--lienzo); stroke: var(--linea); stroke-width: 1; }
+.vista-pill rect { fill: var(--lienzo); stroke: var(--perimetro); stroke-width: 1.2; }
+#diagrama .vista-pill text { fill: var(--perimetro); font-size: 11px; font-weight: 600; }
+
+@keyframes marcha { to { stroke-dashoffset: -13; } }
+@keyframes latido { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .flujo, .nodo.activo .halo { animation: none; }
+  .nodo, .nodo .halo { transition: none; }
+}
+
+/* Vista para captura: solo el diagrama, 16:9, sin controles */
+body.captura { padding: 0; background: var(--lienzo); }
+body.captura .cabecera, body.captura .barra, body.captura .leyenda-comparar, body.captura .pista, body.captura .seccion, body.captura .pie, body.captura .flotante { display: none !important; }
+body.captura .contenedor { max-width: none; }
+body.captura .lienzo { border: 0; border-radius: 0; }
+body.captura .desplazable { overflow: hidden; }
+body.captura .escena { min-width: 0; }
+body.captura #diagrama { width: 100vw; height: 100vh; }
+
+@media (max-width: 900px) {
+  .criterios { grid-template-columns: minmax(0, 1fr); }
+  .acciones { margin-left: 0; }
+}
+@media (max-width: 1060px) {
+  .flotante {
+    position: fixed; top: auto !important; left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    right: max(12px, env(safe-area-inset-right, 0px)) !important; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: auto; max-height: 55vh; overflow-y: auto; z-index: 20;
+  }
+  .cifras b { font-size: 21px; }
+}
+</style>
+</head>
+<body>
+<div class="contenedor">
+  <header class="cabecera">
+    <div>
+      <p class="eyebrow">Reto Sandbox de IA en GCP con Terraform</p>
+      <h1>Arquitectura desplegada</h1>
+      <p class="lede">Lo que hoy corre en Google Cloud. Toca cualquier servicio para ver cómo lo configuramos, o sigue un recorrido paso a paso.</p>
+    </div>
+    <ul class="cifras" aria-label="Cifras del despliegue">
+      <li><b>6</b><span>etapas de Terraform</span></li>
+      <li><b>21</b><span>módulos</span></li>
+      <li><b>604</b><span>recursos</span></li>
+      <li><b>22</b><span>políticas de organización</span></li>
+      <li><b>20</b><span>llaves CMEK</span></li>
+      <li><b>US$7.5</b><span>al día, estimado, con crédito</span></li>
+    </ul>
+  </header>
+
+  <section class="lienzo" id="lienzo" aria-label="Diagrama de arquitectura">
+    <div class="barra">
+      <div class="chips" role="group" aria-label="Filtrar por capa" id="chips"></div>
+      <div class="acciones">
+        <button class="boton" id="b-comparar" aria-pressed="false" type="button">Comparar con la referencia</button>
+        <button class="boton" id="b-pantalla" type="button">Pantalla completa</button>
+        <button class="boton" id="b-captura" type="button" title="Muestra solo el diagrama en 16:9. Esc para salir.">Vista para captura</button>
+      </div>
+    </div>
+    <div class="barra barra-rec">
+      <span class="rotulo-barra">Recorridos</span>
+      <div class="chips" role="group" aria-label="Recorridos paso a paso" id="chips-rec"></div>
+    </div>
+    <div class="leyenda-comparar" id="leyenda-comparar" hidden>
+      <span><i style="border:1.5px dashed var(--parcial)"></i>En código, sin desplegar por el free trial</span>
+      <span><i style="border:1.5px solid var(--ok)"></i>Lo agregamos; la referencia no lo pide</span>
+      <span><i style="background:var(--acento-suave)"></i>Proyecto que absorbe otro de la referencia</span>
+    </div>
+    <div class="desplazable">
+      <div class="escena" id="escena">
+        <svg id="diagrama" viewBox="0 0 1600 900" role="img" aria-labelledby="t-svg d-svg">
+          <title id="t-svg">Arquitectura desplegada del sandbox de IA en Google Cloud</title>
+          <desc id="d-svg">Organización con tres carpetas: bootstrap con el proyecto semilla, common con la red y la seguridad, y ai-sandbox dentro de un perímetro de VPC Service Controls con la plataforma de IA compartida y el sandbox del equipo analitica.</desc>
+          <defs>
+            <marker id="punta-gris" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="punta-gris" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="punta-acento" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="punta-acento" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="punta-bloq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="punta-bloq" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+
+          <g id="titulo">
+            <text class="titulo-svg" x="1000" y="52">Sandbox de IA en Google Cloud</text>
+            <text class="sub-svg" x="1000" y="76">Desplegado con Terraform · 5 proyectos · 604 recursos</text>
+            <g transform="translate(1000 96)">
+              <rect x="0" y="0" width="12" height="12" rx="3" fill="none" stroke="var(--fg2)" stroke-width="1.2"/>
+              <text class="ley" x="18" y="10">Desplegado</text>
+              <rect x="96" y="0" width="12" height="12" rx="3" fill="none" stroke="var(--fg3)" stroke-width="1.2" stroke-dasharray="3 3"/>
+              <text class="ley" x="114" y="10">En código, sin desplegar</text>
+              <line x1="268" y1="6" x2="296" y2="6" stroke="var(--perimetro)" stroke-width="1.6" stroke-dasharray="6 4"/>
+              <text class="ley" x="302" y="10">Perímetro VPC Service Controls</text>
+              <line x1="488" y1="6" x2="514" y2="6" stroke="var(--arista)" stroke-width="1.2" marker-end="url(#punta-gris)"/>
+              <text class="ley" x="520" y="10">Conexión</text>
+            </g>
+          </g>
+
+          <!-- Fondos de los contenedores -->
+          <g id="contenedores">
+            <rect class="c-org" x="16" y="124" width="1568" height="764" rx="20"/>
+            <rect class="c-carpeta" x="32" y="160" width="196" height="646" rx="16"/>
+            <rect class="c-tarjeta" x="44" y="186" width="172" height="610" rx="14"/>
+            <rect class="c-carpeta" x="244" y="160" width="392" height="646" rx="16"/>
+            <rect class="c-tarjeta" x="256" y="186" width="368" height="330" rx="14"/>
+            <rect class="c-tarjeta" x="256" y="530" width="368" height="266" rx="14"/>
+            <rect class="c-carpeta" x="652" y="160" width="916" height="646" rx="16"/>
+            <rect class="c-grupo" x="664" y="194" width="892" height="196" rx="14"/>
+            <rect class="c-tarjeta" x="676" y="220" width="580" height="160" rx="14"/>
+            <rect class="c-tarjeta" x="664" y="402" width="892" height="394" rx="14"/>
+            <rect class="c-grupo" x="676" y="432" width="330" height="352" rx="12"/>
+            <rect class="c-grupo" x="1016" y="432" width="282" height="352" rx="12"/>
+            <rect class="c-grupo" x="1308" y="432" width="236" height="352" rx="12"/>
+            <rect class="c-perimetro" x="646" y="154" width="928" height="658" rx="19"/>
+            <rect class="c-base" x="32" y="818" width="1536" height="58" rx="14"/>
+          </g>
+
+          <g id="fijas"></g>
+
+          <!-- Rótulos, encima de las conexiones -->
+          <g id="rotulos">
+            <text class="rot-org h-lienzo" x="32" y="146">ORGANIZACIÓN</text>
+            <text class="rot-org mono h-lienzo" x="140" y="146" style="letter-spacing:0">emiliano-george-org</text>
+            <text class="rot h-carpeta" x="46" y="178">CARPETA BOOTSTRAP</text>
+            <text class="rot h-carpeta" x="258" y="178">CARPETA COMMON</text>
+            <text class="rot h-carpeta" x="668" y="184">CARPETA AI-SANDBOX</text>
+            <text class="rot h-grupo" x="678" y="212">CARPETA EQUIPOS</text>
+            <text class="rot h-grupo" x="690" y="450">IA COMPARTIDA</text>
+            <text class="rot h-grupo" x="1030" y="450">LAGO DE DATOS</text>
+            <text class="nota" x="1030" y="690">Los sandboxes solo leen curated,</text>
+            <text class="nota" x="1030" y="704">y solo las rutas que pide su YAML.</text>
+            <text class="rot h-grupo" x="1322" y="450">COSTOS Y OBSERVABILIDAD</text>
+            <text class="rot h-carpeta" x="48" y="851">BASE COMÚN</text>
+          </g>
+
+          <g id="proyectos"></g>
+          <g id="flujo"></g>
+          <g id="nodos"></g>
+        </svg>
+        <div class="flotante tarjeta-paso" id="tarjeta-paso" hidden aria-live="polite"></div>
+        <div class="flotante ficha" id="ficha" hidden role="dialog" aria-label="Detalle del servicio"></div>
+      </div>
+    </div>
+    <div class="pista">
+      <span>Toca un servicio o el nombre de un proyecto para ver su detalle.</span>
+      <span>En un recorrido: <span class="tecla">←</span> <span class="tecla">→</span> para avanzar, <span class="tecla">Esc</span> para salir.</span>
+    </div>
+  </section>
+
+  <section class="seccion" aria-labelledby="h-criterios">
+    <h2 id="h-criterios">Criterios de aceptación</h2>
+    <p class="intro">Los 10 criterios del reto, probados en la nube real. Lo que no se pudo probar depende de GPU o de una cuenta de pago, y su código está listo.</p>
+    <ul class="resumen" id="resumen-criterios"></ul>
+    <ul class="criterios" id="lista-criterios"></ul>
+  </section>
+
+  <section class="seccion" aria-labelledby="h-cambios">
+    <h2 id="h-cambios">Qué cambió respecto a la referencia</h2>
+    <p class="intro">El despliegue corre en una cuenta de free trial. Estos son los ajustes contra la arquitectura de referencia del reto; el botón Comparar con la referencia los marca en el diagrama.</p>
+    <div class="tabla-envoltura">
+      <table>
+        <thead><tr><th>Referencia del reto</th><th>Lo que desplegamos</th><th>Por qué</th></tr></thead>
+        <tbody>
+          <tr><td>7 proyectos</td><td>5: logging vive en redesaura-security y ai-data en redesaura-ai-platform</td><td>El free trial permite 5 proyectos con facturación</td></tr>
+          <tr><td>GKE con GPU L4, A100 y H100, y cuotas de TPU</td><td>GKE zonal con 1 nodo; el pool L4 Spot existe y está en 0</td><td>El free trial no da GPU ni TPU</td></tr>
+          <tr><td>HA VPN hacia on-premise</td><td>Módulo listo, sin desplegar</td><td>No hay red on-premise que conectar</td></tr>
+          <tr><td>Vector Search para RAG</td><td>Módulo listo, sin desplegar</td><td>No cabe en el free trial</td></tr>
+          <tr><td>Model Armor contra fuga de datos personales</td><td>Configurado; Vertex AI rechaza la llamada</td><td>Ese filtro pide una cuenta de pago</td></tr>
+          <tr><td>Hub-and-spoke con Shared VPC</td><td>Igual, y además Network Connectivity Center</td><td>Lo agregamos para unir hub y spoke sin peerings</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="pie">Datos del estado de Terraform del 30 de noviembre de 2026 y de las pruebas de aceptación del 28 y 29 de noviembre. Íconos oficiales de Google Cloud. Código en <a href="https://github.com/redesAura/gcp-ai-sandbox">github.com/redesAura/gcp-ai-sandbox</a>.</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var REPO = "https://github.com/redesAura/gcp-ai-sandbox/tree/main/";
+  var NS = "http://www.w3.org/2000/svg";
+
+  var CAPAS = [
+    ["todo", "Todo"], ["red", "Red"], ["seguridad", "Seguridad"], ["datos", "Datos"],
+    ["ia", "IA"], ["costos", "Costos"], ["cicd", "CI/CD"]
+  ];
+
+  var NODOS = [
+    // Fuera de Google Cloud
+    { id: "github", x: 80, y: 56, ic: "github", t: ["GitHub Actions"], s: "33 checks", capas: ["cicd"],
+      nombre: "GitHub Actions", ubic: "Fuera de Google Cloud",
+      que: "Corre los checks en cada pull request y aplica Terraform después del merge.",
+      cfg: ["33 checks obligatorios: formato, validación, tflint, checkov, políticas como código, terraform test y pruebas de la función y los scripts", "main exige 2 aprobaciones y la revisión de CODEOWNERS", "Cada etapa espera la aprobación de su environment antes del apply", "Tareas diarias: detección de drift, aviso de sandboxes por vencer y PR de borrado"],
+      tf: [".github/workflows"], reto: ["CI/CD y gobierno de IaC", "Objetivo 2: un solo pipeline"] },
+    { id: "terraform", x: 178, y: 56, ic: "terraform", t: ["Terraform 1.9"], s: "6 etapas", capas: ["cicd"],
+      nombre: "Terraform 1.9.8", ubic: "Repositorio redesAura/gcp-ai-sandbox",
+      que: "Toda la plataforma es código: 6 etapas que se aplican en orden y 21 módulos reutilizables.",
+      cfg: ["Proveedores google y google-beta 6.50 con versiones fijadas", "Estado remoto en Cloud Storage con un prefijo por etapa", "604 recursos administrados", "Un segundo plan reporta cero cambios en las 6 etapas"],
+      tf: ["stages", "modules"], reto: ["Objetivo 2", "Despliegue desde cero"] },
+    { id: "internet", x: 440, y: 56, ic: "internet", t: ["Internet"], s: "dominios permitidos", capas: ["red"],
+      nombre: "Internet", ubic: "Fuera de Google Cloud",
+      que: "La única salida es por Cloud NAT y solo hacia dominios permitidos, como PyPI y Hugging Face. Ninguna máquina tiene IP pública.",
+      cfg: ["Regla allow-egreso-dominios-permitidos del firewall jerárquico", "Todo lo demás cae en deny-egreso-todo", "Política compute.vmExternalIpAccess: sin IPs externas"],
+      tf: ["modules/firewall"], reto: ["Aislamiento: sin IP públicas"] },
+    { id: "onprem", x: 563, y: 56, ic: "categoria-hibrido", est: "pend", t: ["On-premise"], s: "sin desplegar", capas: ["red"],
+      nombre: "Red on-premise", ubic: "Fuera de Google Cloud",
+      que: "El reto pide HA VPN hacia fuentes de datos internas. El módulo está listo, pero no hay una red on-premise que conectar.",
+      cfg: ["Módulo hybrid-connectivity en el repositorio", "El secreto redesaura-vpn-psk ya existe en Secret Manager"],
+      tf: ["modules/hybrid-connectivity"], reto: ["Conectividad híbrida"] },
+    { id: "equipo", x: 734, y: 56, ic: "categoria-colaboracion", t: ["Equipo de datos"], s: "desde la red del Tec", capas: ["seguridad", "ia"],
+      nombre: "Equipo de datos", ubic: "Usuarios del sandbox",
+      que: "Científicos de datos e ingenieros ML. Entran a la consola y a JupyterLab solo desde la red del Tec, que es el nivel de acceso del perímetro.",
+      cfg: ["Nivel de acceso: 131.178.0.0/16", "Roles del reto: científico de datos, ingeniero ML, líder de equipo y plataforma", "Sin Cloud Identity, cada grupo se asigna a cuentas individuales"],
+      tf: ["stages/5-sandboxes/teams"], reto: ["Roles", "Aislamiento"] },
+
+    // redesaura-seed
+    { id: "wif", x: 130, y: 262, ic: "workload-identity-pool", t: ["Workload Identity"], s: "OIDC, sin llaves", capas: ["cicd", "seguridad"],
+      nombre: "Workload Identity Federation", ubic: "redesaura-seed",
+      que: "GitHub Actions obtiene credenciales temporales por OIDC. No existe ninguna llave de cuenta de servicio.",
+      cfg: ["Solo acepta tokens del repositorio redesAura/gcp-ai-sandbox", "Políticas que prohíben crear o subir llaves"],
+      tf: ["stages/0-bootstrap"], reto: ["Sin secretos en código"] },
+    { id: "cuentas", x: 130, y: 392, ic: "permissions", t: ["Cuentas por etapa"], s: "10, sin llaves", capas: ["cicd", "seguridad"],
+      nombre: "Cuentas de servicio por etapa", ubic: "redesaura-seed",
+      que: "Cada etapa aplica con su propia cuenta y permisos mínimos. Los planes corren con cuentas de solo lectura.",
+      cfg: ["sa-1-org a sa-5-sandboxes aplican cada etapa", "sa-plan-1-org a sa-plan-5-sandboxes solo leen", "Ninguna tiene llaves"],
+      tf: ["stages/0-bootstrap"], reto: ["Una cuenta por etapa con permisos mínimos"] },
+    { id: "tfstate", x: 130, y: 522, ic: "cloud-storage", t: ["Estado de Terraform"], s: "Cloud Storage", capas: ["cicd"],
+      nombre: "Estado de Terraform", ubic: "redesaura-seed",
+      que: "Bucket versionado con el estado de las 6 etapas.",
+      cfg: ["gs://redesaura-tfstate con un prefijo por etapa", "Versionado y cifrado con la llave del estado", "Fuera del perímetro: GitHub lo lee directamente"],
+      tf: ["stages/0-bootstrap"], reto: ["Estado remoto en GCS con CMEK"] },
+    { id: "kmsseed", x: 130, y: 652, ic: "key-management-service", t: ["Llave del estado"], s: "Cloud KMS", capas: ["seguridad", "cicd"],
+      nombre: "Llave del estado", ubic: "redesaura-seed",
+      que: "Llave de KMS propia que cifra el bucket del estado.",
+      cfg: ["Llavero en la semilla, aparte de las 20 llaves de la plataforma"],
+      tf: ["stages/0-bootstrap"], reto: ["Estado remoto con CMEK"] },
+
+    // redesaura-net-hub
+    { id: "vpc", x: 317, y: 262, ic: "virtual-private-cloud", t: ["Shared VPC"], s: "hub y spoke", capas: ["red"],
+      nombre: "Shared VPC", ubic: "redesaura-net-hub",
+      que: "Una red compartida. Cada proyecto de IA recibe su propia subred privada y no administra red.",
+      cfg: ["VPC redesaura-vpc-hub y redesaura-vpc-spoke", "Subredes en us-central1 y us-east4, la región alterna para GPU", "ai-platform: 10.10.32.0/22 · analitica: 10.10.128.0/22"],
+      tf: ["stages/3-networks", "modules/network-hub", "modules/network-spoke"], reto: ["Red hub-and-spoke", "Una subred por sandbox"] },
+    { id: "nat", x: 440, y: 262, ic: "cloud-nat", t: ["Cloud NAT"], s: "salida controlada", capas: ["red"],
+      nombre: "Cloud NAT", ubic: "redesaura-net-hub",
+      que: "Salida a internet para máquinas sin IP pública.",
+      cfg: ["Un NAT por región, en us-central1 y us-east4", "El firewall jerárquico limita la salida a dominios permitidos"],
+      tf: ["stages/3-networks"], reto: ["Salida por Cloud NAT"] },
+    { id: "vpn", x: 563, y: 262, ic: "cloud-vpn", est: "pend", t: ["HA VPN"], s: "sin desplegar", capas: ["red"],
+      nombre: "HA VPN", ubic: "redesaura-net-hub (en código)",
+      que: "Túneles cifrados hacia on-premise. Quedó en código porque no hay red on-premise.",
+      cfg: ["Módulo hybrid-connectivity listo en el repositorio"],
+      tf: ["modules/hybrid-connectivity"], reto: ["Conectividad híbrida"] },
+    { id: "ncc", x: 317, y: 352, ic: "network-connectivity-center", est: "extra", t: ["Connectivity", "Center"], s: "une hub y spoke", capas: ["red"],
+      nombre: "Network Connectivity Center", ubic: "redesaura-net-hub",
+      que: "Conecta las VPC hub y spoke sin peerings manuales.",
+      cfg: ["1 hub con 2 spokes de VPC", "La referencia no lo pide: lo agregamos nosotros"],
+      tf: ["modules/network-hub"], reto: ["Red hub-and-spoke"] },
+    { id: "dns", x: 440, y: 352, ic: "cloud-dns", t: ["Cloud DNS"], s: "12 zonas privadas", capas: ["red"],
+      nombre: "Cloud DNS", ubic: "redesaura-net-hub",
+      que: "Resuelve las APIs de Google hacia el endpoint privado, así el tráfico nunca sale a internet.",
+      cfg: ["Zonas para googleapis.com, pkg.dev, gcr.io y los dominios de notebooks", "Cada zona existe en hub y en spoke"],
+      tf: ["stages/3-networks"], reto: ["Private Google Access"] },
+    { id: "psc", x: 563, y: 352, ic: "private-service-connect", t: ["Private Service", "Connect"], s: "APIs por IP privada", capas: ["red", "seguridad"],
+      nombre: "Private Service Connect", ubic: "redesaura-net-hub",
+      que: "Endpoint privado 10.255.255.10 hacia el paquete vpc-sc de APIs de Google, que solo expone servicios compatibles con el perímetro.",
+      cfg: ["Destino: vpc-sc", "El endpoint de Vertex AI del sandbox también usa PSC"],
+      tf: ["stages/3-networks"], reto: ["Private Service Connect hacia Vertex AI"] },
+    { id: "router", x: 317, y: 442, ic: "cloud-router", t: ["Cloud Router"], s: "2 regiones", capas: ["red"],
+      nombre: "Cloud Router", ubic: "redesaura-net-hub",
+      que: "Sostiene el NAT de cada región.",
+      cfg: ["Un router en us-central1 y otro en us-east4"],
+      tf: ["stages/3-networks"], reto: ["Red"] },
+    { id: "fwvpc", x: 440, y: 442, ic: "cloud-firewall-rules", t: ["Firewall de VPC"], s: "8 reglas", capas: ["red", "seguridad"],
+      nombre: "Reglas de firewall de VPC", ubic: "redesaura-net-hub",
+      que: "Reglas propias de la red, debajo de la política jerárquica de la organización.",
+      cfg: ["8 reglas en las VPC hub y spoke", "La política jerárquica decide primero"],
+      tf: ["stages/3-networks"], reto: ["Firewall"] },
+
+    // redesaura-security
+    { id: "kms", x: 317, y: 606, ic: "key-management-service", t: ["Cloud KMS"], s: "20 llaves CMEK", capas: ["seguridad"],
+      nombre: "Cloud KMS", ubic: "redesaura-security",
+      que: "Todo se cifra con llaves propias. Una política de organización rechaza los servicios sin CMEK.",
+      cfg: ["10 llaves por región, en us-central1 y us-east4", "aiplatform, artifactregistry, bigquery, compute, dataflow, logging, pubsub, run, secretmanager y storage", "Política gcp.restrictNonCmekServices"],
+      tf: ["stages/2-security", "modules/kms"], reto: ["100 % CMEK"] },
+    { id: "secrets", x: 440, y: 606, ic: "secret-manager", t: ["Secret Manager"], s: "2 secretos", capas: ["seguridad"],
+      nombre: "Secret Manager", ubic: "redesaura-security",
+      que: "Guarda los secretos que necesita la plataforma; ninguno vive en el código.",
+      cfg: ["Token de Hugging Face y clave compartida de la VPN", "Cifrados con CMEK"],
+      tf: ["stages/2-security"], reto: ["Sin secretos en código"] },
+    { id: "auditbucket", x: 563, y: 606, ic: "cloud-logging", t: ["Cloud Logging"], s: "auditoria-org", capas: ["seguridad"],
+      nombre: "Bucket de logs auditoria-org", ubic: "redesaura-security",
+      que: "Recibe los logs de auditoría de toda la organización, incluidas las violaciones del perímetro.",
+      cfg: ["Logs de actividad, eventos de sistema, acceso a datos y políticas", "Aquí quedó registrada la prueba de exfiltración"],
+      tf: ["stages/1-org"], reto: ["Logs de auditoría centralizados"] },
+    { id: "factbq", x: 317, y: 700, ic: "bigquery", t: ["BigQuery"], s: "facturación", capas: ["costos"],
+      nombre: "BigQuery: facturación", ubic: "redesaura-security",
+      que: "Recibe la exportación detallada de facturación de la cuenta.",
+      cfg: ["Dataset facturacion", "Escribe dentro del perímetro gracias a una regla de ingreso"],
+      tf: ["stages/1-org"], reto: ["Costos exportados a BigQuery"] },
+    { id: "sccpubsub", x: 440, y: 700, ic: "pubsub", t: ["Pub/Sub"], s: "hallazgos de SCC", capas: ["seguridad"],
+      nombre: "Pub/Sub: hallazgos de SCC", ubic: "redesaura-security",
+      que: "Tópico donde Security Command Center publica sus hallazgos.",
+      cfg: ["Notificación de SCC a nivel organización"],
+      tf: ["stages/1-org"], reto: ["Security Command Center"] },
+
+    // redesaura-aisbx-analitica
+    { id: "vertexeq", x: 850, y: 296, ic: "vertex-ai", t: ["Vertex AI"], s: "endpoint privado", capas: ["ia"],
+      nombre: "Vertex AI del equipo", ubic: "redesaura-aisbx-analitica",
+      que: "Endpoint privado por PSC solo para este proyecto, más TensorBoard y metadatos para experimentos.",
+      cfg: ["Endpoint con Private Service Connect y allowlist del proyecto", "TensorBoard y Metadata store", "Servir un modelo abierto en el endpoint requiere GPU"],
+      tf: ["modules/vertex-endpoints", "modules/vertex-training"], reto: ["Endpoints privados por PSC"] },
+    { id: "workbench", x: 734, y: 296, ic: "vertex-ai", t: ["Workbench"], s: "se apaga a 60 min", capas: ["ia", "costos"],
+      nombre: "Vertex AI Workbench", ubic: "redesaura-aisbx-analitica",
+      que: "El JupyterLab del equipo, sin IP pública.",
+      cfg: ["e2-standard-2 en us-central1-a", "idle-timeout de 3600 s: en la prueba se detuvo solo a los 62 minutos", "Sin IP pública; sale por la subred del sandbox"],
+      tf: ["modules/workbench"], reto: ["Workbench inactivo se apaga a los 60 min"] },
+    { id: "agente", x: 966, y: 296, ic: "cloud-run", t: ["Agente"], s: "Cloud Run interno", capas: ["ia"],
+      nombre: "Agente en Cloud Run", ubic: "redesaura-aisbx-analitica",
+      que: "Un agente que consulta APIs internas. Solo acepta tráfico interno.",
+      cfg: ["Ingreso INGRESS_TRAFFIC_INTERNAL_ONLY", "Imagen desde el Artifact Registry de la plataforma", "Se llama desde el Workbench con un token de identidad"],
+      tf: ["modules/agents"], reto: ["Agentes con herramientas limitadas"] },
+    { id: "budget", x: 1082, y: 296, ic: "billing", t: ["Presupuesto"], s: "3,000 al mes", capas: ["costos"],
+      nombre: "Presupuesto del sandbox", ubic: "Cuenta de facturación, filtrado al proyecto",
+      que: "Avisa al 50, 80 y 100 %. Al 100 % dispara el apagado automático.",
+      cfg: ["3,000 MXN al mes, en la moneda de la cuenta", "Publica cada aviso en el tópico de cost-guard"],
+      tf: ["modules/cost-guard/presupuesto"], reto: ["Objetivo 3: alertas al 50, 80 y 100 %"] },
+    { id: "registroeq", x: 1198, y: 296, ic: "bigquery", t: ["Registro"], s: "del endpoint", capas: ["ia", "datos"],
+      nombre: "Registro del endpoint", ubic: "redesaura-aisbx-analitica",
+      que: "Cada petición y respuesta del endpoint privado queda en BigQuery.",
+      cfg: ["Dataset redesaura_aisbx_analitica_registro", "Bucket redesaura-aisbx-analitica-staging para artefactos", "Todo con CMEK"],
+      tf: ["stages/5-sandboxes"], reto: ["Registro de peticiones y respuestas"] },
+    { id: "nuevo", card: true, cx: 1406, cy: 300, ic: "project", est: "plant", t: ["Otro sandbox"], s: "", capas: ["cicd"],
+      nombre: "Otro sandbox", ubic: "Carpeta equipos",
+      que: "Un equipo nuevo agrega stages/5-sandboxes/teams/<equipo>.yaml y abre un PR. El pipeline crea su proyecto completo.",
+      cfg: ["Proyecto con subred, presupuesto, cuotas, permisos por rol y fecha de expiración", "analitica quedó listo en unos 20 minutos", "Avisos a 14 y 3 días del vencimiento y PR de borrado automático"],
+      tf: ["stages/5-sandboxes/teams"], reto: ["Objetivo 1: sandbox en menos de 30 minutos"] },
+
+    // redesaura-ai-platform: IA compartida
+    { id: "armor", x: 841, y: 500, ic: "categoria-seguridad", t: ["Model Armor"], s: "filtra prompts", capas: ["ia", "seguridad"],
+      nombre: "Model Armor", ubic: "redesaura-ai-platform, con pisos en la carpeta y en cada proyecto",
+      que: "Revisa cada prompt y respuesta de Vertex AI dentro de la carpeta ai-sandbox.",
+      cfg: ["Inyección de prompts y jailbreak: bloquea desde confianza media", "Odio, acoso, contenido sexual y peligroso", "URLs maliciosas y datos sensibles", "Modo inspeccionar y bloquear, con registro en Cloud Logging"],
+      tf: ["modules/ai-guardrails"], reto: ["Model Armor bloquea inyección de prompts"] },
+    { id: "vertex", x: 731, y: 500, ic: "vertex-ai", t: ["Vertex AI"], s: "Gemini, 4 modelos", capas: ["ia"],
+      nombre: "Vertex AI compartido", ubic: "redesaura-ai-platform",
+      que: "La plataforma de IA que usan todos los sandboxes. Gemini se llama desde cada proyecto.",
+      cfg: ["Permitidos por política: gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite y gemini-3.1-flash-lite", "Gemini 3.x se sirve en locations/global", "Otro modelo falla con allowedModels violated"],
+      tf: ["modules/vertex-models"], reto: ["Lista de modelos permitidos"] },
+    { id: "guardlog", x: 951, y: 500, ic: "bigquery", t: ["BigQuery"], s: "registro 90 días", capas: ["ia", "seguridad"],
+      nombre: "Registro de guardrails", ubic: "redesaura-ai-platform",
+      que: "Dataset para el registro de peticiones de la plataforma, con retención de 90 días.",
+      cfg: ["redesaura_guardrails_registro", "Particiones que expiran a los 90 días", "Escriben los agentes de Vertex AI de cada proyecto"],
+      tf: ["modules/ai-guardrails"], reto: ["Registro de peticiones, 90 días"] },
+    { id: "gke", x: 731, y: 596, ic: "gke", t: ["GKE"], s: "pool L4 en 0", capas: ["ia"],
+      nombre: "GKE para GPU", ubic: "redesaura-ai-platform",
+      que: "Clúster privado para modelos abiertos y vLLM. El pool de GPU escala a cero.",
+      cfg: ["redesaura-gke-gpu, zonal en us-central1-a, canal REGULAR", "Nodos y plano de control privados; se entra por el endpoint DNS", "Pool sistema: 1 nodo e2-standard-2", "Pool l4: g2-standard-8 Spot con 1 L4, hasta 8 nodos, hoy en 0"],
+      tf: ["modules/gke-gpu"], reto: ["Cómputo acelerado"] },
+    { id: "ar", x: 841, y: 596, ic: "artifact-registry", t: ["Artifact Registry"], s: "3 repositorios", capas: ["ia"],
+      nombre: "Artifact Registry", ubic: "redesaura-ai-platform",
+      que: "Imágenes y plantillas que comparten los sandboxes.",
+      cfg: ["Docker y KFP para MLOps", "Imágenes de cost-guard", "Los sandboxes tienen permiso de lectura"],
+      tf: ["modules/mlops"], reto: ["MLOps"] },
+    { id: "mlops", x: 951, y: 596, ic: "vertex-ai", t: ["Vertex Pipelines"], s: "y ML Metadata", capas: ["ia"],
+      nombre: "Vertex AI Pipelines y ML Metadata", ubic: "redesaura-ai-platform",
+      que: "Base de MLOps: pipelines, metadatos y linaje.",
+      cfg: ["Metadata store en ai-platform y en cada sandbox", "Bucket redesaura-mlops-pipelines"],
+      tf: ["modules/mlops"], reto: ["MLOps: versionado y linaje"] },
+    { id: "gpu", x: 731, y: 692, ic: "cloud-gpu", est: "pend", t: ["GPU A100/H100"], s: "sin desplegar", capas: ["ia"],
+      nombre: "GPU A100 y H100", ubic: "redesaura-ai-platform (en código)",
+      que: "El free trial no da GPU. El pool L4 ya existe; con una cuenta de pago y cuota basta subir su máximo o agregar pools.",
+      cfg: ["Los pools se declaran en el módulo gke-gpu"],
+      tf: ["modules/gke-gpu"], reto: ["GPU L4, A100 y H100"] },
+    { id: "tpu", x: 841, y: 692, ic: "cloud-tpu", est: "pend", t: ["Cloud TPU"], s: "sin desplegar", capas: ["ia"],
+      nombre: "Cloud TPU", ubic: "En código",
+      que: "El módulo existe; el free trial no da cuota de TPU.",
+      cfg: [], tf: ["modules/tpu"], reto: ["Cuotas de TPU"] },
+    { id: "vectorsearch", x: 951, y: 692, ic: "categoria-ia", est: "pend", t: ["Vector Search"], s: "sin desplegar", capas: ["ia", "datos"],
+      nombre: "Vertex AI Vector Search", ubic: "En código",
+      que: "Índices por equipo para RAG. El módulo existe, pero no cabe en el free trial.",
+      cfg: ["Se crea por API con CMEK"], tf: ["modules/vector-search"], reto: ["RAG y búsqueda"] },
+
+    // redesaura-ai-platform: lago de datos
+    { id: "raw", x: 1063, y: 500, ic: "cloud-storage", t: ["Lago raw"], s: "zona cerrada", capas: ["datos"],
+      nombre: "Lago raw", ubic: "redesaura-ai-platform",
+      que: "Recibe los datos originales. Ningún sandbox puede leer esta zona.",
+      cfg: ["Bucket redesaura-ai-data-lago-raw con CMEK", "Acceso uniforme y sin acceso público"],
+      tf: ["modules/data-lake"], reto: ["Zona raw cerrada"] },
+    { id: "dlp", x: 1157, y: 500, ic: "data-loss-prevention-api", t: ["Sensitive Data", "Protection"], s: "cada 24 h", capas: ["datos", "seguridad"],
+      nombre: "Sensitive Data Protection", ubic: "redesaura-ai-platform",
+      que: "Inspecciona raw, enmascara los datos personales y deja la copia en curated.",
+      cfg: ["Job Anonimizar raw hacia curated, cada 24 h", "Job Verificar curated, cada 24 h", "Plantillas de inspección y desidentificación"],
+      tf: ["modules/dlp-pipeline"], reto: ["Objetivo 4: cero datos sin anonimizar"] },
+    { id: "curated", x: 1251, y: 500, ic: "cloud-storage", t: ["Lago curated"], s: "anonimizado", capas: ["datos"],
+      nombre: "Lago curated", ubic: "redesaura-ai-platform",
+      que: "La única zona que ven los sandboxes.",
+      cfg: ["Bucket redesaura-ai-data-lago-curated", "Cada equipo lee solo las rutas de su YAML (data_access)"],
+      tf: ["modules/data-lake"], reto: ["Los sandboxes solo leen curated"] },
+    { id: "dlpbq", x: 1157, y: 606, ic: "bigquery", t: ["BigQuery"], s: "hallazgos DLP", capas: ["datos"],
+      nombre: "BigQuery: hallazgos de DLP", ubic: "redesaura-ai-platform",
+      que: "Lo que encuentra cada inspección, para revisarlo.",
+      cfg: ["Dataset dlp_hallazgos"], tf: ["modules/dlp-pipeline"], reto: ["Verificado con Sensitive Data Protection"] },
+    { id: "curatedbq", x: 1251, y: 606, ic: "bigquery", t: ["BigQuery"], s: "datos curated", capas: ["datos"],
+      nombre: "BigQuery: curated", ubic: "redesaura-ai-platform",
+      que: "Tablas anonimizadas para análisis y BigQuery ML.",
+      cfg: ["Dataset redesaura_ai_data_lago_curated", "Cifrado con CMEK"], tf: ["modules/data-lake"], reto: ["Datos: Cloud Storage y BigQuery"] },
+
+    // redesaura-ai-platform: costos y observabilidad
+    { id: "pubsubcost", x: 1367, y: 500, ic: "pubsub", t: ["Pub/Sub"], s: "avisos de gasto", capas: ["costos"],
+      nombre: "Pub/Sub: avisos de presupuesto", ubic: "redesaura-ai-platform",
+      que: "Recibe los avisos de los presupuestos de todos los sandboxes.",
+      cfg: ["Tópico redesaura-cost-guard-avisos", "Regla de ingreso del perímetro para los presupuestos"],
+      tf: ["modules/cost-guard"], reto: ["Budgets y Pub/Sub"] },
+    { id: "costguard", x: 1485, y: 500, ic: "cloud-functions", t: ["cost-guard"], s: "Cloud Run functions", capas: ["costos"],
+      nombre: "cost-guard", ubic: "redesaura-ai-platform",
+      que: "Al llegar al 100 % del presupuesto, apaga lo que cuesta en ese sandbox.",
+      cfg: ["Detiene Workbench y VMs con GPU, escala a cero los pools de GPU, retira modelos de endpoints, detiene TPUs y cancela trabajos de Vertex AI", "Python 3.12, disparada por Pub/Sub", "Probado: Workbench detenido en 47 s con el perímetro aplicado"],
+      tf: ["modules/cost-guard"], reto: ["Objetivo 3", "Apagado automático al 100 %"] },
+    { id: "monitoring", x: 1367, y: 596, ic: "cloud-monitoring", t: ["Cloud Monitoring"], s: "tablero y SLO", capas: ["costos"],
+      nombre: "Cloud Monitoring", ubic: "redesaura-ai-platform",
+      que: "Observabilidad de la plataforma y de cada sandbox.",
+      cfg: ["Tablero de GPU, endpoints y tokens de Gemini por proyecto", "SLO de 99.5 % mensual para Vertex AI", "Los sandboxes se agregan como proyectos monitoreados"],
+      tf: ["modules/observability"], reto: ["Tableros de GPU y tokens", "Disponibilidad 99.5 %"] },
+    { id: "alerta", x: 1485, y: 596, ic: "cloud-monitoring", t: ["GPU ociosa"], s: "alerta a 60 min", capas: ["costos"],
+      nombre: "Alerta de GPU ociosa", ubic: "redesaura-ai-platform",
+      que: "Si una GPU pasa 60 minutos casi sin uso, avisa a cost-guard y este apaga la VM.",
+      cfg: ["Política GPU ociosa 60 minutos", "Canal de notificación por Pub/Sub hacia cost-guard"],
+      tf: ["modules/observability"], reto: ["0 GPU sin uso por más de 60 min"] },
+    { id: "costview", x: 1367, y: 692, ic: "bigquery", t: ["BigQuery"], s: "costo por equipo", capas: ["costos"],
+      nombre: "Vista costo_por_equipo", ubic: "redesaura-ai-platform",
+      que: "Costo por mes, equipo, proyecto, servicio, acelerador y modelo, sobre la exportación de facturación.",
+      cfg: ["Dataset redesaura_plataforma_costos", "Lee redesaura-security.facturacion"],
+      tf: ["modules/observability"], reto: ["Tablero de costos por equipo, modelo y acelerador"] },
+
+    // Perímetro
+    { id: "acm", pill: true, cx: 962, cy: 154, ancho: 348, ic: "access-context-manager", t: ["Perímetro VPC Service Controls · solo red del Tec"], s: "", capas: ["seguridad"],
+      nombre: "VPC Service Controls", ubic: "Organización (Access Context Manager)",
+      que: "Encierra los proyectos de IA: nada se copia fuera del perímetro y los datos solo responden desde la red del Tec.",
+      cfg: ["26 servicios restringidos, entre ellos Storage, BigQuery y Vertex AI", "7 reglas de ingreso: pipeline, SCC, presupuestos, sink de auditoría, Cloud Build, cost-guard y exportación de facturación", "Pasó de dry-run a aplicado después de revisar las violaciones"],
+      tf: ["stages/2-security", "modules/vpc-sc"], reto: ["Copiar fuera del perímetro falla y queda registrado"] },
+
+    // Base común
+    { id: "orgpol", hz: true, x: 176, y: 847, ic: "policy-analyzer", t: ["Políticas de organización"], s: "22 restricciones", capas: ["seguridad"],
+      nombre: "Políticas de organización", ubic: "Organización",
+      que: "Reglas que aplican a todos los proyectos sin excepción.",
+      cfg: ["Solo us-central1 y us-east4", "Sin IPs externas en VMs y sin llaves de cuentas de servicio", "CMEK obligatorio y buckets sin acceso público", "Lista de modelos de Vertex AI permitidos"],
+      tf: ["stages/1-org"], reto: ["Org Policies", "Regiones permitidas"] },
+    { id: "iam", hz: true, x: 408, y: 847, ic: "identity-and-access-management", t: ["IAM"], s: "roles mínimos por etapa", capas: ["seguridad"],
+      nombre: "IAM", ubic: "Organización",
+      que: "Permisos por etapa, por equipo y por rol.",
+      cfg: ["Roles del reto: científico de datos, ingeniero ML, líder de equipo y plataforma", "Roles personalizados en la organización y en ai-platform", "Logs de auditoría de acceso a datos activados"],
+      tf: ["stages/1-org"], reto: ["Identidad y roles"] },
+    { id: "fw", hz: true, x: 640, y: 847, ic: "cloud-firewall-rules", t: ["Firewall jerárquico"], s: "10 reglas en 2 carpetas", capas: ["red", "seguridad"],
+      nombre: "Firewall jerárquico", ubic: "Organización, asociado a 2 carpetas",
+      que: "Política de firewall que decide antes que cualquier regla de VPC.",
+      cfg: ["Bloquea IPs maliciosas de entrada y salida", "Permite salir solo a APIs de Google y a dominios permitidos", "Al final niega todo lo demás"],
+      tf: ["stages/2-security", "modules/firewall"], reto: ["Firewall jerárquico"] },
+    { id: "scc", hz: true, x: 872, y: 847, ic: "security-command-center", t: ["Security Command Center"], s: "nivel Standard", capas: ["seguridad"],
+      nombre: "Security Command Center", ubic: "Organización",
+      que: "Revisa la configuración de toda la organización y publica hallazgos.",
+      cfg: ["Nivel Standard, activado en la consola", "Notificaciones a Pub/Sub en redesaura-security"],
+      tf: ["stages/1-org"], reto: ["Security Command Center"] },
+    { id: "logsink", hz: true, x: 1104, y: 847, ic: "cloud-audit-logs", t: ["Logs de auditoría"], s: "sink de toda la org", capas: ["seguridad"],
+      nombre: "Sink de logs de auditoría", ubic: "Organización",
+      que: "Copia los logs de auditoría de todos los proyectos al bucket central.",
+      cfg: ["Incluye todos los proyectos hijos", "Actividad, eventos de sistema, acceso a datos, access transparency y políticas"],
+      tf: ["stages/1-org"], reto: ["Logs de auditoría centralizados"] },
+    { id: "billing", hz: true, x: 1336, y: 847, ic: "billing", t: ["Facturación"], s: "free trial, exportada", capas: ["costos"],
+      nombre: "Cuenta de facturación", ubic: "Fuera de la organización",
+      que: "Cuenta del free trial. Exporta el detalle de costos a BigQuery.",
+      cfg: ["5 proyectos con facturación, el límite del free trial", "Unos US$7.5 al día, pagados con el crédito"],
+      tf: ["stages/0-bootstrap"], reto: ["Costos"] }
+  ];
+
+  var PROYECTOS = [
+    { id: "p-seed", x: 58, y: 205, texto: "redesaura-seed", nombre: "redesaura-seed", ubic: "Carpeta bootstrap",
+      que: "Proyecto semilla: estado de Terraform, cuentas del pipeline y Workload Identity Federation. Queda fuera del perímetro para que GitHub pueda leer el estado.",
+      cfg: ["Etapa 0-bootstrap, aplicada a mano una sola vez", "Lo demás lo aplica el pipeline"], tf: ["stages/0-bootstrap"], reto: ["Carpeta bootstrap"],
+      nodos: ["wif", "cuentas", "tfstate", "kmsseed"] },
+    { id: "p-nethub", x: 270, y: 205, texto: "redesaura-net-hub", nombre: "redesaura-net-hub", ubic: "Carpeta common",
+      que: "Proyecto host de la Shared VPC. Toda la red vive aquí y los proyectos de IA solo reciben subredes.",
+      cfg: ["6 subredes en us-central1 y us-east4", "Etapa 3-networks"], tf: ["stages/3-networks"], reto: ["Carpeta common: net-hub"],
+      nodos: ["vpc", "nat", "vpn", "ncc", "dns", "psc", "router", "fwvpc"] },
+    { id: "p-security", x: 270, y: 549, texto: "redesaura-security", insignia: "+ logging", est: "consol", nombre: "redesaura-security", ubic: "Carpeta common",
+      que: "Llaves, secretos, logs de auditoría y facturación. También hace el papel del proyecto logging de la referencia.",
+      cfg: ["Consolidado porque el free trial solo permite 5 proyectos con facturación", "Etapas 1-org y 2-security"], tf: ["stages/1-org", "stages/2-security"], reto: ["Carpeta common: logging y security"],
+      nodos: ["kms", "secrets", "auditbucket", "factbq", "sccpubsub"] },
+    { id: "p-platform", x: 678, y: 421, texto: "redesaura-ai-platform", insignia: "+ ai-data", est: "consol", nombre: "redesaura-ai-platform", ubic: "Carpeta ai-sandbox",
+      que: "Servicios de IA compartidos por todos los sandboxes. También hace el papel del proyecto ai-data con el lago de datos.",
+      cfg: ["Consolidado por el límite de 5 proyectos", "Etapa 4-ai-platform"], tf: ["stages/4-ai-platform"], reto: ["Carpeta ai-sandbox: ai-platform y ai-data"],
+      nodos: ["armor", "vertex", "guardlog", "gke", "ar", "mlops", "raw", "dlp", "curated", "dlpbq", "curatedbq", "pubsubcost", "costguard", "monitoring", "alerta", "costview"] },
+    { id: "p-analitica", x: 690, y: 239, texto: "redesaura-aisbx-analitica", nombre: "redesaura-aisbx-analitica", ubic: "Carpeta ai-sandbox › equipos",
+      que: "El sandbox del equipo analitica, creado desde teams/analitica.yaml.",
+      cfg: ["Expira el 31 de marzo de 2027", "Cuotas pedidas: 4 L4 y 1 A100", "Servicios: Workbench, training, endpoints, Vector Search y agentes", "Datos: curated/ventas y curated/clientes_anon"],
+      tf: ["stages/5-sandboxes/teams/analitica.yaml"], reto: ["Un proyecto aisbx por equipo"],
+      nodos: ["vertexeq", "workbench", "agente", "budget", "registroeq"] }
+  ];
+
+  var FIJAS = [
+    { de: "github", a: "wif" },
+    { de: "nat", a: "internet", etq: "solo salida", f: 0.75 },
+    { de: "onprem", a: "vpn", fantasma: true },
+    { de: "equipo", a: "workbench", etq: "red del Tec", f: 0.2 },
+    { de: "vertex", a: "workbench", etq: "Gemini por PSC", f: 0.6, inversa: true },
+    { de: "raw", a: "dlp" },
+    { de: "dlp", a: "curated" },
+    { de: "pubsubcost", a: "costguard" }
+  ];
+
+  var RECORRIDOS = [
+    { id: "sandbox", titulo: "Alta de un sandbox", resumen: "De un archivo YAML a un proyecto listo en unos 20 minutos.", pasos: [
+      { n: ["equipo", "github"], a: [["equipo", "github", "pull request"]], tx: "El líder del equipo agrega teams/<equipo>.yaml con presupuesto, fecha de expiración, cuotas y datos permitidos, y abre un pull request." },
+      { n: ["github", "terraform"], a: [], tx: "Corren 33 checks: formato, validación, tflint, checkov, políticas como código y pruebas. CODEOWNERS pide la firma del líder del equipo." },
+      { n: ["github", "wif", "cuentas"], a: [["github", "wif", "OIDC"], ["wif", "cuentas", ""]], tx: "El plan corre con una cuenta de solo lectura. GitHub la obtiene por Workload Identity Federation, sin llaves." },
+      { n: ["cuentas", "tfstate"], a: [["cuentas", "tfstate", "estado"]], tx: "Después del merge y de aprobar el environment, la cuenta de la etapa 5 aplica Terraform y guarda el estado." },
+      { n: ["nuevo", "vpc", "cuentas"], a: [["cuentas", "nuevo", "crea el proyecto"], ["vpc", "nuevo", "subred"]], tx: "Se crea el proyecto con su subred en la Shared VPC, presupuesto, Workbench, endpoint privado, agente y permisos por rol." },
+      { n: ["nuevo", "workbench", "budget", "vertexeq", "agente", "registroeq"], a: [], tx: "analitica quedó listo en unos 20 minutos, abajo del objetivo de 30. Al vencer, una tarea diaria abre el PR de borrado." }
+    ] },
+    { id: "gemini", titulo: "Un prompt a Gemini", resumen: "Del Workbench a Vertex AI sin salir a internet y con filtros.", pasos: [
+      { n: ["equipo", "workbench", "acm"], a: [["equipo", "workbench", "red del Tec"]], tx: "Una científica abre JupyterLab desde la red del Tec. Desde otra red, el perímetro no la deja entrar." },
+      { n: ["workbench", "dns", "psc"], a: [["workbench", "psc", "APIs de Google"]], tx: "Cloud DNS resuelve las APIs de Google hacia el endpoint de Private Service Connect. La llamada nunca toca internet." },
+      { n: ["psc", "vertex", "orgpol"], a: [["psc", "vertex", ""]], tx: "Vertex AI solo acepta los 4 modelos Gemini que permite la política. Con gemini-3.7-flash responde allowedModels violated." },
+      { n: ["vertex", "armor"], a: [["vertex", "armor", "revisa"]], tx: "Model Armor revisa el prompt. Un intento de jailbreak regresa blockReason MODEL_ARMOR y nunca llega al modelo." },
+      { n: ["armor", "guardlog"], a: [["armor", "guardlog", "registro"]], tx: "Model Armor deja registro en Cloud Logging, y la plataforma guarda el registro de peticiones en BigQuery durante 90 días." }
+    ] },
+    { id: "fuga", titulo: "Intento de fuga de datos", resumen: "Copiar datos fuera del perímetro falla y deja rastro.", pasos: [
+      { n: ["equipo", "curated"], a: [["equipo", "curated", "lee"]], tx: "Leer gs://redesaura-ai-data-lago-curated desde la red del Tec funciona: el bucket está dentro del perímetro." },
+      { n: ["curated", "tfstate", "acm"], a: [["curated", "tfstate", "copia: 403", "bloq"]], tx: "Copiarlo a un bucket de redesaura-seed, que está fuera del perímetro, falla con 403 Request is prohibited by organization’s policy." },
+      { n: ["logsink", "auditbucket"], a: [["logsink", "auditbucket", ""]], tx: "La violación RESOURCES_NOT_IN_SAME_SERVICE_PERIMETER queda en el bucket auditoria-org, sin modo de prueba." }
+    ] },
+    { id: "presupuesto", titulo: "Presupuesto agotado", resumen: "Al 100 % del presupuesto, el sandbox se apaga solo.", pasos: [
+      { n: ["budget"], a: [], tx: "El presupuesto de analitica, 3,000 MXN al mes, avisa al 50, 80 y 100 %." },
+      { n: ["budget", "pubsubcost"], a: [["budget", "pubsubcost", "aviso"]], tx: "Cada aviso llega al tópico redesaura-cost-guard-avisos. Una regla de ingreso del perímetro deja pasar a los presupuestos." },
+      { n: ["pubsubcost", "costguard"], a: [["pubsubcost", "costguard", ""]], tx: "cost-guard lee el aviso. Abajo del 100 % solo lo registra." },
+      { n: ["costguard", "workbench", "vertexeq"], a: [["costguard", "workbench", "detiene"], ["costguard", "vertexeq", "retira modelos"]], tx: "Al 100 % detiene el Workbench y las VMs con GPU, retira los modelos de los endpoints, escala a cero los pools de GPU y cancela trabajos de Vertex AI." },
+      { n: ["workbench"], a: [], tx: "En la prueba, el Workbench pasó de ACTIVE a STOPPED en 47 segundos con el perímetro aplicado." }
+    ] },
+    { id: "datos", titulo: "Un dataset con datos personales", resumen: "raw, DLP y curated: los sandboxes nunca ven datos sin anonimizar.", pasos: [
+      { n: ["raw"], a: [], tx: "El dueño de los datos sube un CSV a la zona raw. Ningún sandbox tiene permiso de leerla." },
+      { n: ["raw", "dlp", "dlpbq"], a: [["raw", "dlp", ""], ["dlp", "dlpbq", "hallazgos"]], tx: "Cada 24 horas Sensitive Data Protection inspecciona raw y enmascara los datos personales. Los hallazgos quedan en BigQuery." },
+      { n: ["dlp", "curated", "curatedbq"], a: [["dlp", "curated", "copia limpia"]], tx: "La copia anonimizada llega a curated, y un segundo job la vuelve a revisar cada 24 horas." },
+      { n: ["curated", "workbench", "kms"], a: [["curated", "workbench", "solo curated"]], tx: "El sandbox lee solo las rutas de curated que pide su YAML: curated/ventas y curated/clientes_anon. Todo está cifrado con CMEK." }
+    ] },
+    { id: "ociosa", titulo: "Una GPU olvidada", resumen: "Lo que se queda encendido sin uso se apaga solo.", pasos: [
+      { n: ["monitoring", "alerta"], a: [], tx: "Cloud Monitoring mide el uso de cada GPU. La alerta se dispara si una pasa 60 minutos casi sin uso." },
+      { n: ["alerta", "costguard"], a: [["alerta", "costguard", "Pub/Sub"]], tx: "La alerta avisa a cost-guard por un canal de Pub/Sub, y cost-guard apaga esa VM." },
+      { n: ["workbench"], a: [], tx: "El Workbench tiene además su propio apagado por inactividad. En la prueba se detuvo solo a los 62 minutos." }
+    ] }
+  ];
+
+  var CRITERIOS = [
+    { tx: "La plataforma se despliega desde cero y un segundo plan no reporta cambios", e: "cumplido",
+      ev: "terraform plan -detailed-exitcode sale en 0 en las 6 etapas, en local y en el pipeline.", n: ["github", "terraform", "wif", "cuentas", "tfstate"] },
+    { tx: "Un sandbox nuevo se crea desde un YAML en menos de 30 minutos y se borra al vencer", e: "parcial",
+      ev: "analitica se creó en unos 20 minutos. El borrado al vencer abre un PR automático cada día; no se probó porque analitica vence en marzo de 2027.", n: ["nuevo", "github", "cuentas"] },
+    { tx: "Prototipo RAG con Gemini y Vector Search sobre datos curated", e: "fuera",
+      ev: "Vector Search no cabe en el free trial. El módulo está listo.", n: ["vectorsearch", "vertex", "curated"] },
+    { tx: "Ajuste fino en GPU Spot, registrado en Model Registry", e: "fuera",
+      ev: "El free trial no da GPU. El pool L4 Spot está declarado en 0.", n: ["gpu", "gke", "mlops"] },
+    { tx: "Modelo abierto de Model Garden en un endpoint privado por PSC", e: "parcial",
+      ev: "El endpoint privado por Private Service Connect existe. Servir el modelo necesita GPU.", n: ["vertexeq", "psc", "gpu"] },
+    { tx: "Un modelo fuera de la lista permitida es rechazado", e: "cumplido",
+      ev: "gemini-3.7-flash: 400 FAILED_PRECONDITION, constraints/vertexai.allowedModels violated.", n: ["vertex", "orgpol"] },
+    { tx: "Model Armor bloquea inyección de prompts y fuga de datos personales", e: "parcial",
+      ev: "La inyección se bloquea con blockReason MODEL_ARMOR. El filtro de datos personales pide una cuenta de pago.", n: ["armor", "vertex", "guardlog"] },
+    { tx: "Copiar datos fuera del perímetro VPC-SC falla y queda registrado", e: "cumplido",
+      ev: "403 Request is prohibited by organization’s policy, y la violación queda en auditoria-org.", n: ["acm", "curated", "tfstate", "auditbucket", "logsink"] },
+    { tx: "Al agotar el presupuesto, las GPU y endpoints del sandbox se detienen", e: "cumplido",
+      ev: "Con un aviso al 100 %, el Workbench pasó a STOPPED en 47 segundos con el perímetro aplicado.", n: ["budget", "pubsubcost", "costguard", "workbench"] },
+    { tx: "Una instancia de Workbench inactiva se apaga a los 60 minutos", e: "cumplido",
+      ev: "Encendida a las 00:36 UTC y sin uso, se detuvo a las 01:38 UTC.", n: ["workbench"] }
+  ];
+
+
+  var ESTADOS = { ok: ["Desplegado", "e-ok"], pend: ["En código, sin desplegar", "e-pend"], extra: ["Agregado por nosotros", "e-extra"], plant: ["Plantilla", "e-plant"], consol: ["Consolidado", "e-consol"] };
+  var NOMBRE_ESTADO = { cumplido: "Cumplido", parcial: "Parcial", fuera: "Fuera del free trial" };
+
+  var MAPA = {};
+  NODOS.forEach(function (n) { MAPA[n.id] = n; });
+  PROYECTOS.forEach(function (p) { MAPA[p.id] = p; });
+
+  var estado = { recorrido: null, paso: 0, criterio: null, sel: null, capa: "todo", comparar: false };
+
+  function el(tag, attrs, padre) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) { if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]); }
+    if (padre) padre.appendChild(e);
+    return e;
+  }
+  function txt(tag, attrs, contenido, padre) { var e = el(tag, attrs, padre); e.textContent = contenido; return e; }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+  // Marcas que no vienen en el paquete de Google Cloud (Simple Icons)
+  var GITHUB = "M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12";
+  var TERRAFORM = "M1.44 0v7.575l6.561 3.79V3.787zm21.12 4.227l-6.561 3.791v7.574l6.56-3.787zM8.72 4.23v7.575l6.561 3.787V8.018zm0 8.405v7.575L15.28 24v-7.578z";
+
+  function icono(n, cx, cy, tam, padre) {
+    var h = tam / 2;
+    if (n.ic === "github" || n.ic === "terraform") {
+      var g = el("g", { transform: "translate(" + (cx - h) + " " + (cy - h) + ") scale(" + (tam / 24) + ")", "class": "glifo" }, padre);
+      el("path", { d: n.ic === "github" ? GITHUB : TERRAFORM, fill: n.ic === "github" ? "var(--fg)" : "var(--tf)" }, g);
+      return;
+    }
+    if (n.ic === "internet") {
+      var gi = el("g", { "class": "glifo", fill: "none", stroke: "var(--fg2)", "stroke-width": 1.6 }, padre);
+      var r = h - 2;
+      el("circle", { cx: cx, cy: cy, r: r }, gi);
+      el("ellipse", { cx: cx, cy: cy, rx: r * 0.45, ry: r }, gi);
+      el("line", { x1: cx - r, y1: cy, x2: cx + r, y2: cy }, gi);
+      el("path", { d: "M" + (cx - r * 0.86) + " " + (cy - r * 0.5) + " H" + (cx + r * 0.86) + " M" + (cx - r * 0.86) + " " + (cy + r * 0.5) + " H" + (cx + r * 0.86) }, gi);
+      return;
+    }
+    el("image", { href: "iconos/" + n.ic + ".svg", x: cx - h, y: cy - h, width: tam, height: tam }, padre);
+  }
+  function iconoHTML(n) {
+    if (!n.ic) return "";
+    if (n.ic === "github" || n.ic === "terraform") return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="' + (n.ic === "github" ? "var(--fg)" : "var(--tf)") + '" d="' + (n.ic === "github" ? GITHUB : TERRAFORM) + '"/></svg>';
+    if (n.ic === "internet") return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--fg2)" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M3.4 7h17.2M3.4 17h17.2"/></svg>';
+    return '<img src="iconos/' + n.ic + '.svg" alt="">';
+  }
+
+  function lineasEtiqueta(n) { return n.t.length + (n.s ? 1 : 0); }
+
+  var capaNodos = document.getElementById("nodos");
+  var capaFijas = document.getElementById("fijas");
+  var capaFlujo = document.getElementById("flujo");
+  var capaProy = document.getElementById("proyectos");
+  var svg = document.getElementById("diagrama");
+  var escena = document.getElementById("escena");
+  var ficha = document.getElementById("ficha");
+  var tarjetaPaso = document.getElementById("tarjeta-paso");
+
+  function hacerInteractivo(g, id, etiqueta) {
+    g.setAttribute("tabindex", "0");
+    g.setAttribute("role", "button");
+    g.setAttribute("aria-label", etiqueta);
+    g.addEventListener("click", function (ev) { ev.stopPropagation(); seleccionar(id); });
+    g.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); seleccionar(id); }
+    });
+  }
+
+  function dibujarNodos() {
+    NODOS.forEach(function (n) {
+      var g = el("g", { "class": "nodo" + (n.est ? " est-" + n.est : ""), "data-id": n.id }, capaNodos);
+      hacerInteractivo(g, n.id, n.nombre);
+      txt("title", {}, n.nombre, g);
+      if (n.hz) {
+        el("rect", { "class": "hit", x: n.x - 24, y: n.y - 22, width: 214, height: 44, rx: 11 }, g);
+        el("circle", { "class": "halo", cx: n.x, cy: n.y, r: 21 }, g);
+        icono(n, n.x, n.y, 28, g);
+        txt("text", { "class": "n1", x: n.x + 24, y: n.y - 2 }, n.t[0], g);
+        txt("text", { "class": "n2", x: n.x + 24, y: n.y + 12 }, n.s, g);
+      } else if (n.pill) {
+        var ancho = n.ancho;
+        var gp = el("g", { "class": "vista-pill" }, g);
+        el("rect", { x: n.cx - ancho / 2, y: n.cy - 13, width: ancho, height: 26, rx: 13 }, gp);
+        el("circle", { "class": "halo", cx: n.cx - ancho / 2 + 16, cy: n.cy, r: 15 }, g);
+        icono(n, n.cx - ancho / 2 + 16, n.cy, 16, g);
+        txt("text", { x: n.cx - ancho / 2 + 32, y: n.cy + 4 }, n.t[0], gp);
+        el("rect", { "class": "hit", x: n.cx - ancho / 2 - 2, y: n.cy - 15, width: ancho + 4, height: 30, rx: 15 }, g);
+      } else if (n.card) {
+        el("rect", { "class": "c-nuevo", x: 1268, y: 220, width: 276, height: 160, rx: 14 }, g);
+        el("rect", { "class": "hit", x: 1268, y: 220, width: 276, height: 160, rx: 14 }, g);
+        txt("text", { "class": "proy", x: 1282, y: 239, style: "fill:var(--fg2)" }, "aisbx-‹equipo›", g);
+        el("circle", { "class": "halo", cx: n.cx, cy: n.cy - 12, r: 26 }, g);
+        icono(n, n.cx, n.cy - 12, 34, g);
+        txt("text", { "class": "n1", x: n.cx, y: n.cy + 26, "text-anchor": "middle" }, "Otro equipo: un YAML y un PR", g);
+        txt("text", { "class": "n2", x: n.cx, y: n.cy + 41, "text-anchor": "middle" }, "listo en unos 20 minutos", g);
+      } else {
+        var lineas = lineasEtiqueta(n);
+        el("rect", { "class": "hit", x: n.x - 56, y: n.y - 27, width: 112, height: 27 + 34 + (lineas - 1) * 13 + 9, rx: 12 }, g);
+        el("circle", { "class": "halo", cx: n.x, cy: n.y, r: 26 }, g);
+        icono(n, n.x, n.y, 38, g);
+        var y = n.y + 34;
+        n.t.forEach(function (l) { txt("text", { "class": "n1", x: n.x, y: y, "text-anchor": "middle" }, l, g); y += 13; });
+        if (n.s) txt("text", { "class": "n2", x: n.x, y: y, "text-anchor": "middle" }, n.s, g);
+      }
+    });
+  }
+
+  function dibujarProyectos() {
+    PROYECTOS.forEach(function (p) {
+      var g = el("g", { "class": "proy-g", "data-id": p.id }, capaProy);
+      hacerInteractivo(g, p.id, "Proyecto " + p.nombre);
+      txt("text", { "class": "proy h-tarjeta", x: p.x, y: p.y }, p.texto, g);
+      if (p.insignia) {
+        var ox = p.x + p.texto.length * 7 + 8;
+        var gi = el("g", { "class": "insignia" }, g);
+        el("rect", { x: ox, y: p.y - 11, width: 62, height: 15, rx: 7.5 }, gi);
+        txt("text", { x: ox + 31, y: p.y - 0.5, "text-anchor": "middle" }, p.insignia, gi);
+      }
+    });
+  }
+
+  function centro(id) {
+    var n = MAPA[id];
+    if (n.cx !== undefined) return [n.cx, n.card ? n.cy - 12 : n.cy];
+    return [n.x, n.y];
+  }
+  function recorte(id, haciaX, haciaY) {
+    var n = MAPA[id];
+    var c = centro(id);
+    if (n.card) return 48;
+    if (n.pill) return 16;
+    if (n.hz) return 20;
+    var dx = haciaX - c[0], dy = haciaY - c[1];
+    if (dy > 0 && dy > Math.abs(dx) * 0.6) return 30 + 13 * lineasEtiqueta(n);
+    return 27;
+  }
+  function ruta(a, b, f) {
+    if (f === undefined) f = 0.5;
+    var p = centro(a), q = centro(b);
+    var dx = q[0] - p[0], dy = q[1] - p[1];
+    var largo = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / largo, uy = dy / largo;
+    var ra = recorte(a, q[0], q[1]), rb = recorte(b, p[0], p[1]);
+    var x0 = p[0] + ux * ra, y0 = p[1] + uy * ra, x1 = q[0] - ux * rb, y1 = q[1] - uy * rb;
+    if (largo < 260) {
+      return { d: "M" + x0.toFixed(1) + " " + y0.toFixed(1) + " L" + x1.toFixed(1) + " " + y1.toFixed(1), m: [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f] };
+    }
+    var off = Math.min(largo * 0.14, 120);
+    var cxq = (x0 + x1) / 2 + uy * off, cyq = (y0 + y1) / 2 - ux * off;
+    var g = 1 - f;
+    return {
+      d: "M" + x0.toFixed(1) + " " + y0.toFixed(1) + " Q" + cxq.toFixed(1) + " " + cyq.toFixed(1) + " " + x1.toFixed(1) + " " + y1.toFixed(1),
+      m: [g * g * x0 + 2 * g * f * cxq + f * f * x1, g * g * y0 + 2 * g * f * cyq + f * f * y1]
+    };
+  }
+  function etiqueta(texto, m, clase, padre) {
+    if (!texto) return;
+    var ancho = texto.length * 5.9 + 14;
+    var g = el("g", { "class": clase }, padre);
+    el("rect", { x: m[0] - ancho / 2, y: m[1] - 9, width: ancho, height: 18, rx: 9 }, g);
+    txt("text", { x: m[0], y: m[1] + 3.5, "text-anchor": "middle" }, texto, g);
+  }
+
+  function dibujarFijas() {
+    FIJAS.forEach(function (f) {
+      var r = ruta(f.de, f.a, f.f);
+      el("path", { "class": "arista" + (f.fantasma ? " fantasma" : ""), d: r.d, "marker-end": f.inversa ? null : "url(#punta-gris)", "marker-start": f.inversa ? "url(#punta-gris)" : null }, capaFijas);
+      if (f.etq) etiqueta(f.etq, r.m, "etq-fija", capaFijas);
+    });
+    // Shared VPC: el hub entrega subredes a los proyectos del perímetro
+    el("path", { "class": "arista", d: "M624 352 H642 V296 H674", "marker-end": "url(#punta-gris)" }, capaFijas);
+    el("path", { "class": "arista", d: "M642 352 V560 H662", "marker-end": "url(#punta-gris)" }, capaFijas);
+  }
+
+  function dibujarFlujo(aristas) {
+    while (capaFlujo.firstChild) capaFlujo.removeChild(capaFlujo.firstChild);
+    (aristas || []).forEach(function (a) {
+      var bloq = a[3] === "bloq";
+      var r = ruta(a[0], a[1]);
+      el("path", { "class": "flujo" + (bloq ? " bloq" : ""), d: r.d, "marker-end": bloq ? "url(#punta-bloq)" : "url(#punta-acento)" }, capaFlujo);
+      etiqueta(a[2], r.m, "etq" + (bloq ? " bloq" : ""), capaFlujo);
+    });
+  }
+
+  function buscarRecorrido(id) { return RECORRIDOS.filter(function (r) { return r.id === id; })[0]; }
+
+  // Decide qué se resalta, qué se atenúa y qué flota
+  function render() {
+    var activos = null, vistos = null, sinHalo = false, aristas = [];
+    if (estado.recorrido) {
+      var rec = buscarRecorrido(estado.recorrido);
+      var paso = rec.pasos[estado.paso];
+      activos = new Set(paso.n);
+      vistos = new Set();
+      for (var i = 0; i < estado.paso; i++) rec.pasos[i].n.forEach(function (id) { if (!activos.has(id)) vistos.add(id); });
+      aristas = paso.a;
+    } else if (estado.criterio !== null) {
+      activos = new Set(CRITERIOS[estado.criterio].n);
+    } else if (estado.sel && MAPA[estado.sel].nodos) {
+      activos = new Set(MAPA[estado.sel].nodos);
+      sinHalo = true;
+    } else if (estado.capa !== "todo") {
+      activos = new Set(NODOS.filter(function (n) { return n.capas.indexOf(estado.capa) >= 0; }).map(function (n) { return n.id; }));
+      sinHalo = true;
+    }
+    capaNodos.querySelectorAll(".nodo").forEach(function (g) {
+      var id = g.getAttribute("data-id");
+      var esActivo = activos && activos.has(id);
+      var esVisto = vistos && vistos.has(id);
+      g.classList.toggle("activo", !!esActivo && !sinHalo);
+      g.classList.toggle("visto", !!esVisto);
+      g.classList.toggle("tenue", !!activos && !esActivo && !esVisto && id !== estado.sel);
+      g.classList.toggle("sel", id === estado.sel);
+    });
+    capaProy.querySelectorAll(".proy-g").forEach(function (g) { g.classList.toggle("sel", g.getAttribute("data-id") === estado.sel); });
+    capaFijas.classList.toggle("tenue-g", !!activos);
+    dibujarFlujo(aristas);
+    pintarTarjetaPaso();
+    pintarFicha();
+    marcarChips();
+    marcarCriterios();
+  }
+
+  function pintarTarjetaPaso() {
+    if (estado.recorrido) {
+      var rec = buscarRecorrido(estado.recorrido);
+      var total = rec.pasos.length, i = estado.paso;
+      var puntos = rec.pasos.map(function (_, k) { return '<button type="button" data-paso="' + k + '" aria-label="Paso ' + (k + 1) + '"' + (k === i ? ' aria-current="true"' : "") + "></button>"; }).join("");
+      tarjetaPaso.innerHTML =
+        '<div class="f-cabeza"><span class="f-eyebrow">Recorrido · Paso ' + (i + 1) + " de " + total + '</span><button class="cerrar" type="button" data-cerrar aria-label="Cerrar recorrido">×</button></div>' +
+        "<h3>" + esc(rec.titulo) + "</h3>" +
+        '<p class="tp-texto">' + esc(rec.pasos[i].tx) + "</p>" +
+        '<div class="tp-pie"><div class="puntos-paso">' + puntos + '</div><div class="nav-paso"><button type="button" data-mover="-1"' + (i === 0 ? " disabled" : "") + '>Anterior</button><button type="button" class="primario" data-mover="1">' + (i === total - 1 ? "Terminar" : "Siguiente") + "</button></div></div>";
+      tarjetaPaso.hidden = false;
+    } else if (estado.criterio !== null) {
+      var c = CRITERIOS[estado.criterio];
+      tarjetaPaso.innerHTML =
+        '<div class="f-cabeza"><span class="f-eyebrow">Criterio de aceptación · <span class="e-' + c.e + '">' + NOMBRE_ESTADO[c.e] + '</span></span><button class="cerrar" type="button" data-cerrar aria-label="Cerrar criterio">×</button></div>' +
+        "<h3>" + esc(c.tx) + "</h3>" +
+        '<p class="tp-texto">' + esc(c.ev) + "</p>";
+      tarjetaPaso.hidden = false;
+    } else {
+      tarjetaPaso.hidden = true;
+      tarjetaPaso.innerHTML = "";
+    }
+  }
+
+  tarjetaPaso.addEventListener("click", function (ev) {
+    var b = ev.target.closest("button");
+    if (!b) return;
+    if (b.hasAttribute("data-cerrar")) { estado.recorrido = null; estado.criterio = null; render(); return; }
+    if (b.hasAttribute("data-mover")) { mover(+b.getAttribute("data-mover")); return; }
+    if (b.hasAttribute("data-paso")) { estado.paso = +b.getAttribute("data-paso"); render(); }
+  });
+
+  function pintarFicha() {
+    var n = estado.sel ? MAPA[estado.sel] : null;
+    if (!n) { ficha.hidden = true; ficha.innerHTML = ""; return; }
+    var est = ESTADOS[n.est || "ok"];
+    var html = '<div class="f-cabeza"><div class="cabeza-detalle">' + iconoHTML(n) + "<div><h3>" + esc(n.nombre) + '</h3><span class="pill ' + est[1] + '">' + est[0] + '</span></div></div><button class="cerrar" type="button" data-cerrar aria-label="Cerrar detalle">×</button></div>' +
+      '<p class="ubic">' + esc(n.ubic) + "</p>" +
+      "<p>" + esc(n.que) + "</p>";
+    if (n.cfg && n.cfg.length) html += "<h4>Cómo lo configuramos</h4><ul>" + n.cfg.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>";
+    if (n.tf && n.tf.length) html += '<h4>En el repositorio</h4><ul class="enlaces">' + n.tf.map(function (p) { return '<li><a href="' + REPO + p + '" target="_blank" rel="noopener">' + esc(p) + "</a></li>"; }).join("") + "</ul>";
+    if (n.reto && n.reto.length) html += '<h4>Requisito del reto</h4><ul class="etiquetas">' + n.reto.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>";
+    ficha.innerHTML = html;
+    ficha.hidden = false;
+    colocarFicha();
+  }
+
+  function colocarFicha() {
+    if (ficha.hidden || !estado.sel) return;
+    if (window.matchMedia("(max-width: 1060px)").matches) { ficha.style.left = ""; ficha.style.top = ""; return; }
+    var g = svg.querySelector('[data-id="' + estado.sel + '"]');
+    if (!g) return;
+    var er = escena.getBoundingClientRect(), nr = g.getBoundingClientRect();
+    var fw = ficha.offsetWidth, fh = ficha.offsetHeight;
+    var izq = nr.right - er.left + 12;
+    if (izq + fw > er.width - 8) izq = nr.left - er.left - fw - 12;
+    if (izq < 8) izq = Math.max(8, Math.min(er.width - fw - 8, nr.left - er.left));
+    var arriba = nr.top - er.top - 10;
+    arriba = Math.max(8, Math.min(arriba, er.height - fh - 8));
+    ficha.style.left = izq + "px";
+    ficha.style.top = arriba + "px";
+  }
+  window.addEventListener("resize", colocarFicha);
+
+  ficha.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-cerrar]");
+    if (b) { cerrarFicha(); }
+  });
+  function cerrarFicha() {
+    var previo = estado.sel;
+    estado.sel = null;
+    render();
+    var g = previo && svg.querySelector('[data-id="' + previo + '"]');
+    if (g) g.focus({ preventScroll: true });
+  }
+
+  svg.addEventListener("click", function () { if (estado.sel) { estado.sel = null; render(); } });
+
+  function seleccionar(id) {
+    estado.sel = estado.sel === id ? null : id;
+    render();
+  }
+
+  function mover(d) {
+    var rec = buscarRecorrido(estado.recorrido);
+    var nuevo = estado.paso + d;
+    if (nuevo >= rec.pasos.length) { estado.recorrido = null; render(); return; }
+    if (nuevo < 0) return;
+    estado.paso = nuevo;
+    render();
+  }
+
+  // Capas
+  var chips = document.getElementById("chips");
+  CAPAS.forEach(function (c) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = c[1];
+    b.setAttribute("data-capa", c[0]);
+    b.onclick = function () {
+      estado.capa = c[0]; estado.recorrido = null; estado.criterio = null; estado.sel = null;
+      render();
+    };
+    chips.appendChild(b);
+  });
+
+  // Recorridos
+  var chipsRec = document.getElementById("chips-rec");
+  RECORRIDOS.forEach(function (r) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip chip-rec";
+    b.setAttribute("data-rec", r.id);
+    b.title = r.resumen;
+    b.innerHTML = esc(r.titulo) + "<small>" + r.pasos.length + "</small>";
+    b.onclick = function () {
+      if (estado.recorrido === r.id) { estado.recorrido = null; }
+      else { estado.recorrido = r.id; estado.paso = 0; }
+      estado.criterio = null; estado.sel = null; estado.capa = "todo";
+      render();
+    };
+    chipsRec.appendChild(b);
+  });
+
+  function marcarChips() {
+    chips.querySelectorAll(".chip").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-capa") === estado.capa && !estado.recorrido && estado.criterio === null)); });
+    chipsRec.querySelectorAll(".chip").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-rec") === estado.recorrido)); });
+  }
+
+  // Criterios
+  var listaCriterios = document.getElementById("lista-criterios");
+  var cuenta = { cumplido: 0, parcial: 0, fuera: 0 };
+  CRITERIOS.forEach(function (c) { cuenta[c.e]++; });
+  document.getElementById("resumen-criterios").innerHTML =
+    "<li><b>" + cuenta.cumplido + "</b>cumplidos</li><li><b>" + cuenta.parcial + "</b>parciales</li><li><b>" + cuenta.fuera + "</b>fuera del free trial</li>";
+  listaCriterios.innerHTML = CRITERIOS.map(function (c, i) {
+    return '<li class="criterio" data-i="' + i + '"><i class="punto p-' + c.e + '" aria-hidden="true"></i><b>' + esc(c.tx) + '</b><p class="ev">' + esc(c.ev) + '</p>' +
+      '<div class="pie-crit"><span class="pill e-' + c.e + '">' + NOMBRE_ESTADO[c.e] + '</span><button class="ver" type="button" data-crit="' + i + '">Ver en el diagrama</button></div></li>';
+  }).join("");
+  listaCriterios.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-crit]");
+    if (!b) return;
+    estado.criterio = +b.getAttribute("data-crit");
+    estado.recorrido = null; estado.sel = null; estado.capa = "todo";
+    render();
+    var reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("lienzo").scrollIntoView({ behavior: reducir ? "auto" : "smooth", block: "start" });
+  });
+  function marcarCriterios() {
+    listaCriterios.querySelectorAll(".criterio").forEach(function (li) {
+      if (+li.getAttribute("data-i") === estado.criterio) li.setAttribute("aria-current", "true"); else li.removeAttribute("aria-current");
+    });
+  }
+
+  // Comparar con la referencia
+  var bComparar = document.getElementById("b-comparar");
+  bComparar.onclick = function () {
+    estado.comparar = !estado.comparar;
+    bComparar.setAttribute("aria-pressed", String(estado.comparar));
+    svg.classList.toggle("comparar", estado.comparar);
+    document.getElementById("leyenda-comparar").hidden = !estado.comparar;
+  };
+
+  // Pantalla completa
+  document.getElementById("b-pantalla").onclick = function () {
+    var z = document.getElementById("lienzo");
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (z.requestFullscreen) { var p = z.requestFullscreen(); if (p && p.catch) p.catch(function () {}); }
+    } catch (e) { /* sin pantalla completa en este navegador */ }
+  };
+  document.addEventListener("fullscreenchange", function () { setTimeout(colocarFicha, 50); });
+
+  // Vista para captura: #captura, #captura-claro o #captura-oscuro
+  function revisarHash() {
+    var h = location.hash;
+    var cap = h === "#captura" || h === "#captura-claro" || h === "#captura-oscuro";
+    document.body.classList.toggle("captura", cap);
+    if (h === "#captura-oscuro") document.documentElement.setAttribute("data-theme", "dark");
+    else if (h === "#captura-claro") document.documentElement.setAttribute("data-theme", "light");
+  }
+  document.getElementById("b-captura").onclick = function () { location.hash = "captura"; };
+  window.addEventListener("hashchange", revisarHash);
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") {
+      if (document.body.classList.contains("captura")) { history.replaceState(null, "", location.pathname + location.search); revisarHash(); return; }
+      if (estado.sel) { cerrarFicha(); return; }
+      estado.recorrido = null; estado.criterio = null; estado.capa = "todo";
+      render();
+      return;
+    }
+    if (estado.recorrido && (ev.key === "ArrowRight" || ev.key === "ArrowLeft")) {
+      ev.preventDefault();
+      mover(ev.key === "ArrowRight" ? 1 : -1);
+    }
+  });
+
+  dibujarProyectos();
+  dibujarFijas();
+  dibujarNodos();
+  revisarHash();
+  render();
+})();
+</script>
+</body>
+</html>
