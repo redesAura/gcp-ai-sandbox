@@ -4,7 +4,7 @@ Sandbox de IA sobre Google Cloud definido con Terraform: una *landing zone* (org
 
 ## Estado
 
-Las seis etapas (`0-bootstrap` a `5-sandboxes`) y todos los módulos están implementados y probados con proveedores simulados. **Desplegado por primera vez en noviembre de 2026** en una cuenta de free trial (sin GPU y con 5 proyectos como máximo), con los ajustes que explica [`docs/despliegue.md`](docs/despliegue.md#despliegue-en-una-cuenta-de-free-trial). Cómo entrar a lo desplegado: [`docs/acceso.md`](docs/acceso.md). Los cambios a la infraestructura entran por pull request; no apliques nada a mano contra la organización fuera del procedimiento de esa guía.
+Las seis etapas (`0-bootstrap` a `5-sandboxes`) y todos los módulos están implementados y probados con proveedores simulados. **Desplegado por primera vez en noviembre de 2026** en una cuenta de free trial (sin GPU y con 5 proyectos como máximo), con los ajustes que explica [`docs/despliegue.md`](docs/despliegue.md#despliegue-en-una-cuenta-de-free-trial). Cómo entrar a lo desplegado: [`docs/acceso.md`](docs/acceso.md). Diagrama interactivo de la arquitectura desplegada: [redesaura.github.io/gcp-ai-sandbox](https://redesaura.github.io/gcp-ai-sandbox/) (código en [`docs/arquitectura`](docs/arquitectura/index.html)). Los cambios a la infraestructura entran por pull request; no apliques nada a mano contra la organización fuera del procedimiento de esa guía.
 
 Lo que sí se valida en cada pull request: `terraform fmt`, `validate` y `test` con `mock_provider`, tflint, checkov, las políticas de los archivos de equipo con OPA y Conftest, y la función de apagado por costo con pytest. Los proveedores simulados no revisan valores (roles, APIs, tipos de máquina), así que el primer despliegue real puede encontrar errores que las pruebas no ven. Los huecos conocidos están en [`decisions.md`](decisions.md).
 
@@ -17,6 +17,7 @@ gcp-ai-sandbox/
 │   ├── dependabot.yml            # actualizaciones de las GitHub Actions fijadas por commit
 │   ├── scripts/                  # etapas afectadas, costo contra presupuesto, vencimientos
 │   └── workflows/
+│       ├── pages.yml             # publica el diagrama de docs/arquitectura en GitHub Pages
 │       ├── terraform-ci.yml      # checks estáticos, políticas y pytest en cada PR
 │       ├── terraform-plan.yml    # plan con estimación de costo en cada PR (con GCP_HABILITADO)
 │       ├── terraform-apply.yml   # apply en orden después del merge (con GCP_HABILITADO)
@@ -26,6 +27,7 @@ gcp-ai-sandbox/
 ├── decisions.md                  # lo que decidimos donde el reto era ambiguo
 ├── docs/
 │   ├── adr/                      # registros de decisiones de arquitectura
+│   ├── arquitectura/             # diagrama interactivo de lo desplegado, con capturas 16:9
 │   ├── contratos-entre-etapas.md # entradas, salidas y orden de aplicación de cada etapa
 │   ├── despliegue.md             # de una organización vacía al primer sandbox
 │   ├── guia-equipos.md           # cómo pedir un sandbox y usar GPU sin gastar de más
@@ -153,6 +155,7 @@ Después abre el pull request en GitHub y espera a que los checks estén en verd
 
 ## Documentación
 
+- [Arquitectura desplegada](https://redesaura.github.io/gcp-ai-sandbox/): diagrama interactivo con recorridos y criterios de aceptación; capturas en [`docs/arquitectura`](docs/arquitectura/).
 - [Despliegue](docs/despliegue.md): de una organización vacía al primer sandbox.
 - [Guía para equipos](docs/guia-equipos.md): cómo pedir un sandbox y usar GPU sin gastar de más.
 - [Runbooks](docs/runbooks.md): presupuesto al 100 %, drift, vencimientos, modelos, VPN, VPC-SC, DLP, cuotas y alta de equipos.
@@ -166,3 +169,5 @@ Después abre el pull request en GitHub y espera a que los checks estén en verd
 `1-org` adapta partes de [terraform-example-foundation](https://github.com/terraform-google-modules/terraform-example-foundation) (Google LLC, licencia Apache-2.0), versión `v7.0.0`. Los archivos adaptados conservan el encabezado de licencia original y la nota "Modificado por redesAura"; el texto completo de la licencia está en [`stages/1-org/LICENSE-terraform-example-foundation.txt`](stages/1-org/LICENSE-terraform-example-foundation.txt).
 
 Las demás etapas y módulos son código propio.
+
+El diagrama de [`docs/arquitectura`](docs/arquitectura/) usa los [íconos oficiales de Google Cloud](https://cloud.google.com/icons) y las marcas de GitHub y Terraform de [Simple Icons](https://simpleicons.org/) (CC0); cada marca pertenece a su dueño.
