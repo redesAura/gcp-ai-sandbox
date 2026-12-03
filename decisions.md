@@ -346,3 +346,8 @@ Creating a team's agent service failed because Cloud Run checks that whoever dep
 The perimeter is enforced with the Tec network as access level
 
 The dry-run logs showed three more things an enforced perimeter would break, all fixed before enforcing: the cost-guard function calls the sandbox APIs from outside the perimeter network (new cuentas_cost_guard ingress rule, without it the budget shutdown would stop nothing), and Workbench's agent uses agentcommunication.googleapis.com from the VPC (now an accessible service). The access level is the Tec network (131.178.0.0/16), where the platform is administered and presented; campus egress IPs change between sessions, so a single address would lock the administrator out. Another network is one more entry in rangos_ip_corporativos. The pipeline and stage accounts already enter from anywhere by identity.
+
+
+Billing export works inside the perimeter, queries need an explicit key
+
+The open question about the logging project is settled: Cloud Billing writes its export into the dataset inside the enforced perimeter without any ingress rule, so identidades_facturacion stays empty. Two things came up creating the cost view. Its dataset_facturacion input still pointed at the old logging project after the consolidation, and VPC-SC blocked the view as an egress to a project outside the perimeter; inputs that come from another stage's outputs have to be refreshed after a change like that. And restrictNonCmekServices on BigQuery wants every query in ai-sandbox to name its key for the results table: setting a default key on the project doesn't satisfy it, so people pick the bigquery key in the query settings.
