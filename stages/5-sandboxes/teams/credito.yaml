@@ -1,0 +1,15 @@
+# Sandbox del equipo de crédito. Un archivo = un proyecto redesaura-aisbx-credito.
+team: credito                                 # igual al nombre del archivo
+owner_group: gcp-ai-credito@empresa.com       # líder del equipo
+expires: 2027-03-31                           # después de esta fecha el sandbox se borra solo
+monthly_budget_usd: 1000                      # alertas al 50, 80 y 100 %; al 100 % se apaga
+subnet_index: 1                               # subred propia; 0 a 31, sin repetir con otro equipo
+gpu_quota:
+  nvidia-l4: 2                                # hasta 4 L4 y 1 A100 sin aprobación extra
+accelerator_approval: ""
+allowed_services: [workbench, vertex-training, vertex-endpoints, vector-search, agents]
+data_access: [curated/ventas, curated/clientes_anon]   # solo zona curated, ya anonimizada
+groups:
+  cientifico_datos: [gcp-ai-credito-ds@empresa.com]
+  ingeniero_ml: [gcp-ai-credito-ml@empresa.com]
+  revisor: [gcp-ai-credito-rev@empresa.com]
