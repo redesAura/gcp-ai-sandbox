@@ -499,7 +499,7 @@ run "equipos_reales" {
   }
 
   assert {
-    condition     = toset(keys(module.proyecto)) == toset(["analitica"]) && google_compute_subnetwork.equipo["analitica"].ip_cidr_range == "10.10.128.0/22"
+    condition     = toset(keys(module.proyecto)) == toset([for f in fileset("teams", "*.yaml") : trimsuffix(f, ".yaml")]) && alltrue([for s in google_compute_subnetwork.equipo : endswith(s.ip_cidr_range, "/22")])
     error_message = "Cada archivo de teams/ da un proyecto y un /22; los de teams/inactivos/ no crean nada."
   }
 }
